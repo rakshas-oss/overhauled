@@ -11,6 +11,8 @@
 [![Release](https://img.shields.io/badge/Release-v1.11.2-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.11.2)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
+> **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
+
 ## Who this is for
 
 - **C++ and systems developers** embedding placement, worker-fabric, or numeric aggregation components in native applications.
