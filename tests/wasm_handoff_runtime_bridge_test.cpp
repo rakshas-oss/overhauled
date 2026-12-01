@@ -33,8 +33,9 @@ int main() {
     CHECK(policy.allow_trusted_shared_store_workloads);
     CHECK(policy.engine == "wasmtime");
     CHECK(policy.engine_version == "test-wasmtime-version");
-    CHECK(static_cast<bool>(policy.module_validator));
-    CHECK(static_cast<bool>(policy.activate_release));
+    CHECK(static_cast<bool>(policy.module_validator_until));
+    CHECK(static_cast<bool>(policy.activate_release_until));
+    CHECK(policy.require_deadline_aware_callbacks);
 
     ModuleDescriptor descriptor;
     descriptor.module_id = "provider";
