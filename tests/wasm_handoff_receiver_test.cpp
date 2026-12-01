@@ -166,9 +166,14 @@ int main() {
     policy.engine_version = "51.0.0";
     policy.backend_id = "wasmtime-test";
     policy.available_capabilities = {"wasm-core-1"};
-    policy.module_validator = [](const ModuleDescriptor&,
-                                 const std::vector<std::uint8_t>& bytes,
-                                 std::string* validation_error) {
+    policy.module_validator_until = [](const ModuleDescriptor&,
+                                        const std::vector<std::uint8_t>& bytes,
+                                        std::chrono::steady_clock::time_point deadline,
+                                        std::string* validation_error) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            if (validation_error) *validation_error = "validation deadline exceeded";
+            return false;
+        }
         if (bytes.size() < 8 ||
             bytes[0] != 0x00 || bytes[1] != 0x61 || bytes[2] != 0x73 ||
             bytes[3] != 0x6d || bytes[4] != 0x01 || bytes[5] != 0x00 ||
@@ -179,9 +184,14 @@ int main() {
         return true;
     };
     bool runtime_promoted = false;
-    policy.activate_release = [&runtime_promoted](
+    policy.activate_release_until = [&runtime_promoted](
         const std::string& deployment, const std::string& release,
-        const std::vector<VerifiedModuleView>& modules, std::string* activation_error) {
+        const std::vector<VerifiedModuleView>& modules,
+        std::chrono::steady_clock::time_point deadline, std::string* activation_error) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            if (activation_error) *activation_error = "activation deadline exceeded";
+            return false;
+        }
         if (deployment.empty() || release.empty() || modules.empty()) {
             if (activation_error) *activation_error = "empty release";
             return false;
