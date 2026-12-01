@@ -84,3 +84,26 @@ Run the receiver tests with
 `cmake --build build --target wasm_handoff_receiver_test --parallel 2`,
 and
 `ctest --test-dir build --output-on-failure --timeout 180 -R wasm_handoff_receiver_test`.
+
+
+## Supervised worker implementation status
+
+Overhauled now provides an opt-in-runtime WasmWorkerSupervisor process
+runner. It starts a configured operator-owned executable directly (never via a
+shell), admits at most the configured number of concurrent jobs, and rejects
+saturation immediately with the busy error. Each job has bounded stdin/stdout,
+address-space, CPU-time and monotonic wall-time budgets. On timeout or output
+overflow the supervisor kills the worker process group and reaps the child.
+The runner is synchronous, so callers must invoke it only from a dedicated
+bounded deployment executor, never from broker listener, crawler, or native
+scheduler threads.
+
+The current runner is a process-isolation primitive, not yet a complete WASM
+sandbox or a drop-in replacement for the in-process Wasmtime runtime bridge.
+It does not yet impose filesystem/network namespaces, seccomp policy, UID/GID
+dropping, or Windows Job Object limits. The runtime bridge still needs a
+separate worker-service protocol and activation/publication integration before
+hard isolation can be claimed for actual artifact compilation. Until that
+integration is complete, the in-process Wasmtime bridge retains the cooperative
+deadline limitation described above. Do not enable this runner with an
+untrusted executable path or expose executable/argument selection to requests.
