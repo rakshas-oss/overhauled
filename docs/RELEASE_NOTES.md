@@ -1,3 +1,28 @@
+## v1.12.0 (release candidate; not yet published)
+Date: release candidate; publication date not assigned
+
+### Highlights
+
+- Add deadline-aware, non-blocking authenticated WASM handoff activation. Concurrent activation admission returns `activation_busy` rather than waiting behind an active callback.
+- Add cooperative callback deadlines to validation and activation; the Wasmtime bridge checks between module compilations and immediately before atomic runtime publication.
+- Add an opt-in `WasmWorkerSupervisor` process runner with immediate bounded admission, input/output ceilings, address-space and CPU-time limits, monotonic wall-time enforcement, process-group termination and child reaping.
+- Add CPU-only tests for worker IPC, admission saturation, timeout termination, and input/output limits; include the supervisor test in the Wasmtime CTest smoke fixture.
+
+### Compatibility and limitations
+
+- Existing BRK1/BRK2/WSM1/NXR1/MED1 wire identities remain unchanged.
+- The worker supervisor is a process-isolation primitive, not yet the production Wasmtime worker service. The runtime bridge still compiles in-process until worker-service protocol and atomic activation integration are completed.
+- Filesystem/network namespaces, seccomp, UID/GID dropping and Windows Job Object limits are not yet provided. Windows reports the process runner as unsupported.
+- Callback deadlines are cooperative; a single blocking C++/Wasmtime call is not forcibly interrupted by the callback API.
+- No external vcpkg registry, Homebrew formula, Conan remote, Debian/RPM repository or other package publication is implied.
+- The 1.12.0 package version is a candidate only; no tag or GitHub Release has been published.
+
+### Release and package boundary
+
+CMake, Conan and the root vcpkg manifest are synchronized at 1.12.0 for this candidate. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline pending exact checksums and downstream validation.
+
+---
+
 ## v1.11.2 (published 2026-11-28)
 Date: 2026-11-28
 
