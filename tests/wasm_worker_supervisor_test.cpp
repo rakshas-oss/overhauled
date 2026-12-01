@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
     using namespace nvlink::broker::wasm_handoff;
 #if defined(_WIN32)
     (void)argc;
-    (void)argv
+    (void)argv;
     std::cout << "WASM worker supervisor test skipped on Windows\n";
     return EXIT_SUCCESS;
 #else
@@ -63,7 +63,18 @@ int main(int argc, char** argv) {
     CHECK(echo.active_workers() == 0);
 
     WasmWorkerSupervisor sleeper(argv[0], {"--worker-sleep"}, limits);
-    const auto timed_out = sleeper.execute({});
+    WasmWorkerResult sleeping_result;
+    std::thread running([&] { sleeping_result = sleeper.execute({}); });
+    const auto admission_deadline = std::chrono::steady_clock::now() +
+                                    std::chrono::seconds(1);
+    while (sleeper.active_workers() == 0 &&
+           std::chrono::steady_clock::now() < admission_deadline) {
+        std::this_thread::yield();
+    }
+    CHECK(sleeper.active_workers() == 1);
+    CHECK(sleeper.execute({}).error == WasmWorkerError::busy);
+    running.join();
+    const auto timed_out = sleeping_result;
     CHECK(timed_out.error == WasmWorkerError::timeout);
     CHECK(sleeper.active_workers() == 0);
 
