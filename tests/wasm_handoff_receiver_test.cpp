@@ -11,6 +11,9 @@
 #include <iostream>
 #include <utility>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -166,9 +169,14 @@ int main() {
     policy.engine_version = "51.0.0";
     policy.backend_id = "wasmtime-test";
     policy.available_capabilities = {"wasm-core-1"};
-    policy.module_validator = [](const ModuleDescriptor&,
-                                 const std::vector<std::uint8_t>& bytes,
-                                 std::string* validation_error) {
+    policy.module_validator_until = [](const ModuleDescriptor&,
+                                        const std::vector<std::uint8_t>& bytes,
+                                        std::chrono::steady_clock::time_point deadline,
+                                        std::string* validation_error) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            if (validation_error) *validation_error = "validation deadline exceeded";
+            return false;
+        }
         if (bytes.size() < 8 ||
             bytes[0] != 0x00 || bytes[1] != 0x61 || bytes[2] != 0x73 ||
             bytes[3] != 0x6d || bytes[4] != 0x01 || bytes[5] != 0x00 ||
@@ -179,12 +187,33 @@ int main() {
         return true;
     };
     bool runtime_promoted = false;
-    policy.activate_release = [&runtime_promoted](
+    std::mutex activation_gate_mutex;
+    std::condition_variable activation_gate_cv;
+    bool activation_callback_entered = false;
+    bool release_activation_callback = false;
+    policy.activate_release_until = [&runtime_promoted, &activation_gate_mutex,
+                                     &activation_gate_cv, &activation_callback_entered,
+                                     &release_activation_callback](
         const std::string& deployment, const std::string& release,
-        const std::vector<VerifiedModuleView>& modules, std::string* activation_error) {
+        const std::vector<VerifiedModuleView>& modules,
+        std::chrono::steady_clock::time_point deadline, std::string* activation_error) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            if (activation_error) *activation_error = "activation deadline exceeded";
+            return false;
+        }
         if (deployment.empty() || release.empty() || modules.empty()) {
             if (activation_error) *activation_error = "empty release";
             return false;
+        }
+        {
+            std::unique_lock<std::mutex> gate_lock(activation_gate_mutex);
+            activation_callback_entered = true;
+            activation_gate_cv.notify_all();
+            if (!activation_gate_cv.wait_until(
+                    gate_lock, deadline, [&] { return release_activation_callback; })) {
+                if (activation_error) *activation_error = "test activation deadline elapsed";
+                return false;
+            }
         }
         runtime_promoted = true;
         return true;
@@ -305,7 +334,41 @@ int main() {
         reinterpret_cast<const std::uint8_t*>(activation_canonical.data()),
         activation_canonical.size());
     HandoffReceipt receipt;
-    CHECK(handoff.activate(activation, &receipt, &handoff_error, now_tp));
+    bool first_activation_succeeded = false;
+    std::thread first_activation([&] {
+        first_activation_succeeded =
+            handoff.activate(activation, &receipt, &handoff_error, now_tp);
+    });
+    bool callback_started = false;
+    {
+        std::unique_lock<std::mutex> gate_lock(activation_gate_mutex);
+        callback_started = activation_gate_cv.wait_for(
+            gate_lock, std::chrono::seconds(2),
+            [&] { return activation_callback_entered; });
+    }
+    if (!callback_started) {
+        {
+            std::lock_guard<std::mutex> gate_lock(activation_gate_mutex);
+            release_activation_callback = true;
+        }
+        activation_gate_cv.notify_all();
+        first_activation.join();
+        CHECK(callback_started);
+    }
+
+    // A concurrent activation must fail immediately instead of queueing
+    // behind the in-progress runtime callback.
+    HandoffReceipt competing_receipt;
+    std::string competing_error;
+    CHECK(!handoff.activate(activation, &competing_receipt, &competing_error, now_tp));
+    CHECK(competing_error == "activation_busy");
+    {
+        std::lock_guard<std::mutex> gate_lock(activation_gate_mutex);
+        release_activation_callback = true;
+    }
+    activation_gate_cv.notify_all();
+    first_activation.join();
+    CHECK(first_activation_succeeded);
     CHECK(runtime_promoted);
     CHECK(receipt.state == "activated");
     CHECK(receipt.backend_id == "wasmtime-test");
@@ -317,6 +380,63 @@ int main() {
     HandoffReceipt active_receipt;
     CHECK(handoff.get_active_release("deployment-1", &active_receipt));
     CHECK(active_receipt.release_id == "release-1");
+
+    // A validator that returns after its shared deadline must fail closed,
+    // discard the staged transfer and leave the active-release map untouched.
+    HandoffPolicy timed_policy = policy;
+    timed_policy.callback_timeout_ms = 1;
+    timed_policy.module_validator_until = [](
+        const ModuleDescriptor&, const std::vector<std::uint8_t>&,
+        std::chrono::steady_clock::time_point, std::string*) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        return true;
+    };
+    timed_policy.activate_release_until = [](
+        const std::string&, const std::string&,
+        const std::vector<VerifiedModuleView>&,
+        std::chrono::steady_clock::time_point, std::string*) {
+        return true;
+    };
+    ReplayGuard timed_replay(64);
+    HandoffReceiver timed_receiver(sender_trust, publisher_trust, timed_replay,
+                                   timed_policy, receipt_signer);
+    PrepareRequest timed_prepare = make_prepare(
+        wasm_v1, "release-timeout", 'j',
+        "99999999-9999-4999-8999-999999999999");
+    const PrepareDecision timed_decision = timed_receiver.prepare(timed_prepare, now_tp);
+    CHECK(timed_decision.accepted);
+    ArtifactChunkMessage timed_chunk;
+    timed_chunk.envelope = envelope_for(
+        deployment_signer, "overhauled", 'k',
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    timed_chunk.transfer_id = timed_decision.transfer_id;
+    timed_chunk.artifact_digest = timed_prepare.modules[0].digest;
+    timed_chunk.offset = 0;
+    timed_chunk.total_length = wasm_v1.size();
+    timed_chunk.data = wasm_v1;
+    timed_chunk.chunk_digest = sha256_hex(timed_chunk.data.data(), timed_chunk.data.size());
+    timed_chunk.final = true;
+    const std::string timed_chunk_canonical = canonical_chunk_message(timed_chunk);
+    timed_chunk.envelope.signature = deployment_signer.sign(
+        reinterpret_cast<const std::uint8_t*>(timed_chunk_canonical.data()),
+        timed_chunk_canonical.size());
+    CHECK(timed_receiver.append_chunk(timed_chunk, &handoff_error, now_tp));
+    ActivationRequest timed_activation;
+    timed_activation.envelope = envelope_for(
+        deployment_signer, "overhauled", 'l',
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    timed_activation.request_id = timed_prepare.request_id;
+    timed_activation.transfer_id = timed_decision.transfer_id;
+    const std::string timed_activation_canonical =
+        canonical_activation_message(timed_activation);
+    timed_activation.envelope.signature = deployment_signer.sign(
+        reinterpret_cast<const std::uint8_t*>(timed_activation_canonical.data()),
+        timed_activation_canonical.size());
+    HandoffReceipt timed_receipt;
+    CHECK(!timed_receiver.activate(
+        timed_activation, &timed_receipt, &handoff_error, now_tp));
+    CHECK(handoff_error.find("deadline exceeded") != std::string::npos);
+    CHECK(!timed_receiver.get_active_release("deployment-1", &timed_receipt));
 
     // The receiver rate-limits attempts by signed sender identity as well as
     // globally. A burst over the sender's configured token budget is rejected

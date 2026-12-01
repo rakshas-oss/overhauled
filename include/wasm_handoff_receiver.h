@@ -197,11 +197,22 @@ struct HandoffPolicy {
     std::string engine_version;
     std::string abi_profile = "wasm-core-1";
     bool wasmtime_available = false;
-    // Must perform real Wasmtime compile/validation without activating the module.
-    // The receiver fails closed when no validator is installed.
+    // Activation callbacks receive one monotonic deadline for the complete
+    // validation + promotion phase. They must cooperatively stop work at it.
+    std::uint64_t callback_timeout_ms = 30000;
+    // Strict by default: reject policies that provide only legacy callbacks,
+    // which cannot observe cancellation/deadline context.
+    bool require_deadline_aware_callbacks = true;
+    std::function<bool(const ModuleDescriptor&, const std::vector<std::uint8_t>&,
+                       std::chrono::steady_clock::time_point, std::string*)>
+        module_validator_until;
+    std::function<bool(const std::string&, const std::string&,
+                       const std::vector<VerifiedModuleView>&,
+                       std::chrono::steady_clock::time_point, std::string*)>
+        activate_release_until;
+    // Legacy callbacks remain available only when strict deadline-aware mode
+    // is explicitly disabled. They provide no wall-clock bound.
     std::function<bool(const ModuleDescriptor&, const std::vector<std::uint8_t>&, std::string*)> module_validator;
-    // Must stage the complete validated release and atomically make it active.
-    // Return false without changing the previous active release on any failure.
     std::function<bool(const std::string&, const std::string&,
                        const std::vector<VerifiedModuleView>&, std::string*)> activate_release;
     // The current shared-Store Wasmtime embedding is only suitable for
