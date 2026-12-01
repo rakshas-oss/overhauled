@@ -1,50 +1,56 @@
-# RFC-001: Overhauled execution-tier integration
+# RFC-001: Overhauled execution service interoperability
 
-This document implements the Overhauled side of the Rakshas WASM-native operating-environment proposal. YuKKi-OS remains the policy/control-plane owner; Overhauled remains the bounded broker, local scheduler and backend-selection owner.
+Overhauled provides the WASM execution service used optionally by YuKKi-OS. This RFC defines the cross-repository boundary; it does not redefine YuKKi-OS as a WASM operating system.
 
-## Responsibilities
+## Responsibility boundary
 
-- Validate execution requests against a versioned, pinned component profile.
-- Verify artifact digest and deployment authorization before staging.
-- Select only enabled and compatible execution backends.
-- Enforce broker admission, queue, worker, memory, fuel, deadline and output limits.
-- Report the actual backend and execution outcome in a receipt.
-- Preserve BRK1/BRK2 framing and existing WSM1/NXR1/MED1 semantics.
+Overhauled owns:
+- WASM runtime integration, component validation and runtime compatibility.
+- Component composition and execution lifecycle.
+- Artifact staging, integrity and deployment authorization.
+- Host-enforced resource quotas and capability mediation.
+- Runtime/backend selection, execution receipts and telemetry.
+- Bounded execution queues and optional accelerator dispatch.
 
-## Runtime profiles
+YuKKi-OS owns native OS functionality, workload intent, NUMA-aware native scheduling, node identity, mesh policy and the decision whether to delegate a workload. It uses a narrow client/adapter; it does not embed a second general-purpose WASM runtime manager.
 
-The integration must distinguish core modules (including legacy WASI Preview 1) from Component Model components. WASI 0.2 is the conservative component profile. WASI 0.3 async functions, streams and futures require an explicitly pinned Wasmtime/toolchain/WIT set and a runtime capability advertisement. Never infer support from a generic WASM flag.
+## Interoperability contract
 
-Wasmtime embedding is optional and build-gated. CPU-only broker builds must remain supported without Wasmtime or accelerator SDKs.
+The versioned request/receipt boundary includes request, deployment and release IDs; artifact digest and profile; bounded resource requirements; a host-resolved capability profile; placement hints; lifecycle/cancellation; actual backend and outcome.
 
-## Request lifecycle
+A requested accelerator or remote-placement preference is advisory. The receipt must report actual runtime/backend selection. Unknown contract versions, unknown fields where strict decoding is required, invalid limits, unsupported component profiles and malformed digests are rejected before staging.
 
-1. **Inspect:** parse bounded manifest and reject unsupported profile, WIT lock or resource request.
-2. **Authorize:** verify artifact digest, signature, publisher/audience, expiry and replay state. Transport mTLS identity is not a substitute for artifact authorization.
-3. **Prepare:** reserve bounded queue/resource permits and stage the verified artifact.
-4. **Select:** choose an enabled runtime/backend satisfying policy; record the actual selection.
-5. **Activate:** instantiate under host-enforced limits and cancellation supervision.
-6. **Receipt:** return state, artifact digest, selected backend, byte counts, elapsed time and stable error code.
-7. **Release:** release permits, handles and staged data on every terminal path.
+## Security
 
-## Required invariants
+- mTLS authenticates the transport peer; it is not artifact authorization.
+- Verify artifact digest and publisher signature, audience, expiry and replay state before activation.
+- Resolve capability-set identifiers against trusted host policy; never interpret guest-declared capability strings as grants.
+- Enforce memory, fuel/instruction, wall-clock, instance, input/output and queue limits in the host.
+- Cancellation and every terminal failure path release all permits and staged resources.
+- Untrusted crawler content is data only and cannot authorize deployment.
 
-- No ambient guest access by default.
-- No unlimited fuel, memory, queue, concurrency or output setting.
-- No partial admission on failed validation.
-- Cancellation and timeout release all permits and host resources.
-- A requested accelerator is only a hint; report the actual backend.
-- Remote delegation is not performed by the broker without an authenticated control-plane decision.
-- Existing native broker operations are not forced through WASM.
+## Runtime compatibility
 
-## Stage gates
+Keep legacy core-module/WASI Preview 1 support separate from Component Model execution. Pin the Component Model/WIT and WASI profile to the actual supported runtime build. Do not advertise WASI 0.3 async/streams merely because the manifest has a profile enum; enable it only after the selected Wasmtime release, WIT package lock and conformance tests are pinned together.
 
-1. Shared WIT/manifest fixtures and version negotiation.
-2. Runtime-selection abstraction and compile/instantiate boundary.
-3. Capability enforcement, signed artifact authorization and lifecycle receipts.
-4. NUMA/backend-aware placement and remote-eligibility reporting.
-5. Bounded stream adapters and crawler transform integration.
-6. Verified cache, package deployment and rollback.
-7. Cross-repository conformance, adversarial resource tests and performance validation.
+## Staged delivery
 
-Every stage must pass CPU-only build/test coverage. Accelerator tests remain opt-in and must not gate ordinary CPU-only contributors on unavailable hardware.
+1. Canonical manifest, strict validation and shared golden fixtures.
+2. Runtime-selection and lifecycle adapter using existing Overhauled sandbox/composition foundations.
+3. Artifact authorization, capability mediation, quotas and receipts.
+4. Backend eligibility and actual placement reporting.
+5. Bounded stream transformation for opt-in crawler workloads.
+6. Verified artifact cache, package deployment, rollout and rollback.
+7. Cross-repository adversarial, compatibility and performance qualification.
+
+## Compatibility constraints
+
+Preserve existing native broker operations and BRK1/BRK2, NXR1, WSM1 and MED1 contracts. CPU-only builds remain supported. Hardware-specific backends are optional and report actual selection. Do not weaken existing tests or require unavailable accelerator hardware for ordinary CI.
+
+## Non-goals
+
+- Owning YuKKi-OS kernel or system-service architecture.
+- Requiring YuKKi-OS to host Wasmtime.
+- Replacing native execution with WASM.
+- Automatically executing crawled content.
+- Treating transport authentication as code-signing authorization.
