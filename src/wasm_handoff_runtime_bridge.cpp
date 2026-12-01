@@ -38,21 +38,33 @@ void WasmHandoffRuntimeBridge::bind_policy(
     policy.abi_profile = "wasm-core-1";
     policy.allow_trusted_shared_store_workloads = allow_trusted_shared_store_workloads;
 
-    policy.module_validator = [state](
+    policy.require_deadline_aware_callbacks = true;
+    policy.module_validator_until = [state](
         const ModuleDescriptor& descriptor,
         const std::vector<std::uint8_t>& bytes,
+        std::chrono::steady_clock::time_point deadline,
         std::string* error) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            if (error) *error = "module validation deadline exceeded";
+            return false;
+        }
         if (descriptor.format != "wasm-core-1") {
             if (error) *error = "unsupported module format";
             return false;
         }
-        return state->validator->validate_module(bytes, error);
+        const bool valid = state->validator->validate_module(bytes, error);
+        if (std::chrono::steady_clock::now() >= deadline) {
+            if (error) *error = "module validation deadline exceeded";
+            return false;
+        }
+        return valid;
     };
 
-    policy.activate_release = [state](
+    policy.activate_release_until = [state](
         const std::string& deployment_id,
         const std::string& release_id,
         const std::vector<VerifiedModuleView>& modules,
+        std::chrono::steady_clock::time_point deadline,
         std::string* error) {
         auto fail = [&](const std::string& message) {
             if (error) *error = message;
@@ -72,6 +84,8 @@ void WasmHandoffRuntimeBridge::bind_policy(
         }
 
         for (const auto& module : modules) {
+            if (std::chrono::steady_clock::now() >= deadline)
+                return fail("activation deadline exceeded during compilation");
             if (!module.descriptor || !module.bytes ||
                 module.descriptor->format != "wasm-core-1" ||
                 module.bytes->empty() ||
@@ -83,11 +97,15 @@ void WasmHandoffRuntimeBridge::bind_policy(
                     module.descriptor->module_id, *module.bytes, error)) {
                 return false;
             }
+            if (std::chrono::steady_clock::now() >= deadline)
+                return fail("activation deadline exceeded during compilation");
         }
 
         // Atomic pointer publication is the runtime promotion point. Any
         // caller already holding the previous shared_ptr can finish using it;
         // new callers see only the newly staged release.
+        if (std::chrono::steady_clock::now() >= deadline)
+            return fail("activation deadline exceeded before runtime promotion");
         {
             std::lock_guard<std::mutex> lock(state->mutex);
             state->active = std::move(staged);
