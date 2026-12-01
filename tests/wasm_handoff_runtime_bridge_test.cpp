@@ -44,12 +44,14 @@ int main() {
     descriptor.format = "wasm-core-1";
     descriptor.digest = sha256_hex(provider.data(), provider.size());
     std::string error;
-    CHECK(policy.module_validator(descriptor, provider, &error));
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    CHECK(policy.module_validator_until(descriptor, provider, deadline, &error));
 
     const std::vector<VerifiedModuleView> views = {
         VerifiedModuleView{&descriptor, &provider}
     };
-    CHECK(policy.activate_release("deployment-1", "release-1", views, &error));
+    CHECK(policy.activate_release_until(
+        "deployment-1", "release-1", views, deadline, &error));
     const auto release_one = bridge.active_runtime();
     CHECK(release_one != nullptr);
     CHECK(release_one->contains("provider"));
@@ -68,13 +70,15 @@ int main() {
     const std::vector<VerifiedModuleView> invalid_views = {
         VerifiedModuleView{&invalid_descriptor, &invalid}
     };
-    CHECK(!policy.activate_release("deployment-1", "release-bad", invalid_views, &error));
+    CHECK(!policy.activate_release_until(
+        "deployment-1", "release-bad", invalid_views, deadline, &error));
     CHECK(bridge.active_runtime() == release_one);
     CHECK(bridge.active_release().second == "release-1");
 
     // Promotion stages an entirely new runtime. Existing readers may retain
     // the previous shared_ptr while new readers observe the new release.
-    CHECK(policy.activate_release("deployment-1", "release-2", views, &error));
+    CHECK(policy.activate_release_until(
+        "deployment-1", "release-2", views, deadline, &error));
     const auto release_two = bridge.active_runtime();
     CHECK(release_two != nullptr);
     CHECK(release_two != release_one);
