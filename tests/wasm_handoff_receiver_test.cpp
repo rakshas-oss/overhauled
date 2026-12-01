@@ -11,6 +11,9 @@
 #include <iostream>
 #include <utility>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -184,7 +187,13 @@ int main() {
         return true;
     };
     bool runtime_promoted = false;
-    policy.activate_release_until = [&runtime_promoted](
+    std::mutex activation_gate_mutex;
+    std::condition_variable activation_gate_cv;
+    bool activation_callback_entered = false;
+    bool release_activation_callback = false;
+    policy.activate_release_until = [&runtime_promoted, &activation_gate_mutex,
+                                     &activation_gate_cv, &activation_callback_entered,
+                                     &release_activation_callback](
         const std::string& deployment, const std::string& release,
         const std::vector<VerifiedModuleView>& modules,
         std::chrono::steady_clock::time_point deadline, std::string* activation_error) {
@@ -195,6 +204,16 @@ int main() {
         if (deployment.empty() || release.empty() || modules.empty()) {
             if (activation_error) *activation_error = "empty release";
             return false;
+        }
+        {
+            std::unique_lock<std::mutex> gate_lock(activation_gate_mutex);
+            activation_callback_entered = true;
+            activation_gate_cv.notify_all();
+            if (!activation_gate_cv.wait_until(
+                    gate_lock, deadline, [&] { return release_activation_callback; })) {
+                if (activation_error) *activation_error = "test activation deadline elapsed";
+                return false;
+            }
         }
         runtime_promoted = true;
         return true;
@@ -315,7 +334,41 @@ int main() {
         reinterpret_cast<const std::uint8_t*>(activation_canonical.data()),
         activation_canonical.size());
     HandoffReceipt receipt;
-    CHECK(handoff.activate(activation, &receipt, &handoff_error, now_tp));
+    bool first_activation_succeeded = false;
+    std::thread first_activation([&] {
+        first_activation_succeeded =
+            handoff.activate(activation, &receipt, &handoff_error, now_tp);
+    });
+    bool callback_started = false;
+    {
+        std::unique_lock<std::mutex> gate_lock(activation_gate_mutex);
+        callback_started = activation_gate_cv.wait_for(
+            gate_lock, std::chrono::seconds(2),
+            [&] { return activation_callback_entered; });
+    }
+    if (!callback_started) {
+        {
+            std::lock_guard<std::mutex> gate_lock(activation_gate_mutex);
+            release_activation_callback = true;
+        }
+        activation_gate_cv.notify_all();
+        first_activation.join();
+        CHECK(callback_started);
+    }
+
+    // A concurrent activation must fail immediately instead of queueing
+    // behind the in-progress runtime callback.
+    HandoffReceipt competing_receipt;
+    std::string competing_error;
+    CHECK(!handoff.activate(activation, &competing_receipt, &competing_error, now_tp));
+    CHECK(competing_error == "activation_busy");
+    {
+        std::lock_guard<std::mutex> gate_lock(activation_gate_mutex);
+        release_activation_callback = true;
+    }
+    activation_gate_cv.notify_all();
+    first_activation.join();
+    CHECK(first_activation_succeeded);
     CHECK(runtime_promoted);
     CHECK(receipt.state == "activated");
     CHECK(receipt.backend_id == "wasmtime-test");
