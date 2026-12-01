@@ -6,7 +6,7 @@ binary.
 
 > **Release state (2026-11-28):** v1.11.2 remains the latest published GitHub release; the CMake/Conan/root vcpkg metadata is staged at 1.12.0 as an unpublished candidate;
 > no binary assets are manually attached. CMake, Conan and the root vcpkg manifest
-> are versioned at 1.11.2; the
+> are staged at 1.12.0 as an unpublished candidate; the
 > vcpkg registry and Homebrew formula remain pinned to the verified 1.6.0 archive.
 
 ## Recommended channels
