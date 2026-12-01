@@ -109,3 +109,24 @@ bytes, prepared sessions, active-release metadata, or runtime state. A clean
 restart-safe handoff still requires a transactional staging store and durable
 activation state machine. Journal write, sync, or capacity errors fail closed:
 `consume` returns false and the caller must not acknowledge acceptance.
+
+
+## Latency isolation and callback deadlines
+
+The receiver now uses non-blocking activation admission: if another activation
+is already validating or promoting a release, a concurrent activation returns
+`activation_busy` rather than waiting on the activation mutex.
+
+`HandoffPolicy` requires deadline-aware callbacks by default. The shared
+monotonic callback deadline is passed to `module_validator_until` and
+`activate_release_until`; the default budget is 30 seconds. The Wasmtime
+bridge checks between module compilations and immediately before atomic
+runtime publication. Legacy callbacks require an explicit opt-out and do not
+provide a wall-clock bound.
+
+This is cooperative deadline enforcement, not arbitrary C++ thread
+preemption. A single Wasmtime compilation call cannot currently be forcibly
+interrupted by this callback contract. A hard wall-clock boundary for hostile
+compilation requires a supervised worker process or a verified engine
+interruption mechanism. See [execution latency isolation](EXECUTION_LATENCY_ISOLATION.md)
+for guarantees, limitations and the required saturation/timeout test matrix.
