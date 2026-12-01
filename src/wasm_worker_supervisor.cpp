@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 #include "wasm_worker_supervisor.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <stdexcept>
 #include <limits>
 #include <thread>
 #include <utility>
@@ -122,6 +124,12 @@ WasmWorkerResult WasmWorkerSupervisor::execute(
         return failure(WasmWorkerError::spawn_failed, "failed to create worker IPC");
     }
 
+#if !defined(MSG_NOSIGNAL)
+    const int no_sigpipe = 1;
+    (void)::setsockopt(input_pair[0], SOL_SOCKET, SO_NOSIGPIPE,
+                       &no_sigpipe, sizeof(no_sigpipe));
+#endif
+
     const pid_t pid = ::fork();
     if (pid < 0) {
         close_fd(&input_pair[0]); close_fd(&input_pair[1]);
@@ -225,7 +233,13 @@ WasmWorkerResult WasmWorkerSupervisor::execute(
             (descriptors[input_index].revents & (POLLOUT | POLLERR | POLLHUP))) {
             const auto remaining = input.size() - input_offset;
             const ssize_t written = ::send(input_pair[0], input.data() + input_offset,
-                                           remaining, MSG_NOSIGNAL);
+                                           remaining,
+#if defined(MSG_NOSIGNAL)
+                                           MSG_NOSIGNAL
+#else
+                                           0
+#endif
+                                           );
             if (written > 0) input_offset += static_cast<std::size_t>(written);
             else if (written < 0 && errno != EAGAIN && errno != EWOULDBLOCK &&
                      errno != EINTR) {
