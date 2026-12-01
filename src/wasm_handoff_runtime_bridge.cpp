@@ -104,10 +104,12 @@ void WasmHandoffRuntimeBridge::bind_policy(
         // Atomic pointer publication is the runtime promotion point. Any
         // caller already holding the previous shared_ptr can finish using it;
         // new callers see only the newly staged release.
-        if (std::chrono::steady_clock::now() >= deadline)
-            return fail("activation deadline exceeded before runtime promotion");
         {
             std::lock_guard<std::mutex> lock(state->mutex);
+            // Check while holding the publication lock so a release cannot
+            // be promoted after its cooperative deadline while waiting here.
+            if (std::chrono::steady_clock::now() >= deadline)
+                return fail("activation deadline exceeded before runtime promotion");
             state->active = std::move(staged);
             state->deployment_id = deployment_id;
             state->release_id = release_id;
