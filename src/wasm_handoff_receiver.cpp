@@ -1069,8 +1069,14 @@ PrepareDecision HandoffReceiver::prepare(const PrepareRequest& request,
     if ((request.runtime_policy != "auto" && request.runtime_policy != "wasmtime") ||
         !pimpl_->policy.wasmtime_available ||
         !pimpl_->policy.allow_trusted_shared_store_workloads ||
-        !pimpl_->policy.module_validator ||
-        !pimpl_->policy.activate_release ||
+        pimpl_->policy.callback_timeout_ms == 0 ||
+        pimpl_->policy.callback_timeout_ms > 3600000 ||
+        (pimpl_->policy.require_deadline_aware_callbacks &&
+         (!pimpl_->policy.module_validator_until ||
+          !pimpl_->policy.activate_release_until)) ||
+        (!pimpl_->policy.require_deadline_aware_callbacks &&
+         ((!pimpl_->policy.module_validator_until && !pimpl_->policy.module_validator) ||
+          (!pimpl_->policy.activate_release_until && !pimpl_->policy.activate_release))) ||
         pimpl_->policy.maximum_concurrent_sessions == 0 ||
         pimpl_->policy.maximum_staged_bytes == 0 ||
         pimpl_->policy.engine != "wasmtime" || pimpl_->policy.engine_version.empty())
@@ -1209,7 +1215,11 @@ bool HandoffReceiver::activate(const ActivationRequest& request,
     auto fail = [&](const char* why) { if (error) *error = why; return false; };
     if (!pimpl_->admit_global_message())
         return fail("global handoff message rate limit exceeded");
-    std::unique_lock<std::mutex> activation_lock(pimpl_->activation_mutex);
+    // Never queue activations behind a slow compiler/runtime callback.
+    // Contention is an explicit retryable failure, not an unbounded wait.
+    std::unique_lock<std::mutex> activation_lock(pimpl_->activation_mutex, std::try_to_lock);
+    if (!activation_lock.owns_lock())
+        return fail("activation_busy");
     if (!receipt || !valid_uuid(request.request_id) || !valid_uuid(request.transfer_id))
         return fail("invalid activation request");
     const std::string canonical = canonical_activation_message(request);
@@ -1261,10 +1271,28 @@ bool HandoffReceiver::activate(const ActivationRequest& request,
 
     std::string validation_error;
     bool validated = true;
+    const auto callback_deadline = std::chrono::steady_clock::now() +
+        std::chrono::milliseconds(pimpl_->policy.callback_timeout_ms);
+    auto deadline_expired = [&] {
+        return std::chrono::steady_clock::now() >= callback_deadline;
+    };
     try {
         for (const auto& item : modules) {
-            if (!pimpl_->policy.module_validator(*item.descriptor, *item.bytes,
-                                                  &validation_error)) {
+            if (deadline_expired()) {
+                validation_error = "module validation deadline exceeded";
+                validated = false;
+                break;
+            }
+            const bool module_ok = pimpl_->policy.module_validator_until
+                ? pimpl_->policy.module_validator_until(
+                    *item.descriptor, *item.bytes, callback_deadline, &validation_error)
+                : pimpl_->policy.module_validator(
+                    *item.descriptor, *item.bytes, &validation_error);
+            if (!module_ok || deadline_expired()) {
+                if (validation_error.empty())
+                    validation_error = deadline_expired()
+                        ? "module validation deadline exceeded"
+                        : "module validation failed";
                 validated = false;
                 break;
             }
@@ -1318,8 +1346,20 @@ bool HandoffReceiver::activate(const ActivationRequest& request,
     // previous release untouched.
     if (validated) {
         try {
-            validated = pimpl_->policy.activate_release(
-                deployment_id, release_id, modules, &validation_error);
+            if (deadline_expired()) {
+                validation_error = "activation deadline exceeded before promotion";
+                validated = false;
+            } else {
+                validated = pimpl_->policy.activate_release_until
+                    ? pimpl_->policy.activate_release_until(
+                        deployment_id, release_id, modules, callback_deadline, &validation_error)
+                    : pimpl_->policy.activate_release(
+                        deployment_id, release_id, modules, &validation_error);
+                if (deadline_expired()) {
+                    validation_error = "activation deadline exceeded";
+                    validated = false;
+                }
+            }
         } catch (const std::exception& exception) {
             validation_error = exception.what();
             validated = false;
