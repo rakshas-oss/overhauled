@@ -44,6 +44,12 @@ int main(int argc, char** argv) {
         }
     }
     if (argc > 1 && std::string(argv[1]) == "--worker-sleep") {
+        const pid_t descendant = ::fork();
+        if (descendant == 0) {
+            std::this_thread::sleep_for(std::chrono::seconds(5));
+            _exit(0);
+        }
+        if (descendant < 0) return 4;
         std::this_thread::sleep_for(std::chrono::seconds(5));
         return 0;
     }
@@ -51,7 +57,7 @@ int main(int argc, char** argv) {
     limits.maximum_concurrent_workers = 1;
     limits.maximum_input_bytes = 1024;
     limits.maximum_output_bytes = 1024;
-    limits.wall_time = std::chrono::milliseconds(150);
+    limits.wall_time = std::chrono::milliseconds(1500);
     limits.address_space_bytes = 256U * 1024U * 1024U;
     limits.cpu_time_seconds = 2;
 
