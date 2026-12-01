@@ -22,6 +22,12 @@
 
 int main(int argc, char** argv) {
     using namespace nvlink::broker::wasm_handoff;
+#if defined(_WIN32)
+    (void)argc;
+    (void)argv
+    std::cout << "WASM worker supervisor test skipped on Windows\n";
+    return EXIT_SUCCESS;
+#else
     if (argc > 1 && std::string(argv[1]) == "--worker-echo") {
         char buffer[4096];
         for (;;) {
@@ -41,10 +47,6 @@ int main(int argc, char** argv) {
         std::this_thread::sleep_for(std::chrono::seconds(5));
         return 0;
     }
-#if defined(_WIN32)
-    std::cout << "WASM worker supervisor test skipped on Windows\n";
-    return EXIT_SUCCESS;
-#else
     WasmWorkerLimits limits;
     limits.maximum_concurrent_workers = 1;
     limits.maximum_input_bytes = 1024;
