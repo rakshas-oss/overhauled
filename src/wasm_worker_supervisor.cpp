@@ -130,6 +130,15 @@ WasmWorkerResult WasmWorkerSupervisor::execute(
                        &no_sigpipe, sizeof(no_sigpipe));
 #endif
 
+    // Build argv before fork: the child of a multi-threaded process must
+    // avoid allocator activity before exec.
+    std::vector<char*> child_argv;
+    child_argv.reserve(arguments_.size() + 2);
+    child_argv.push_back(const_cast<char*>(executable_.c_str()));
+    for (const auto& argument : arguments_)
+        child_argv.push_back(const_cast<char*>(argument.c_str()));
+    child_argv.push_back(nullptr);
+
     const pid_t pid = ::fork();
     if (pid < 0) {
         close_fd(&input_pair[0]); close_fd(&input_pair[1]);
@@ -168,13 +177,7 @@ WasmWorkerResult WasmWorkerSupervisor::execute(
         (void)::prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
 #endif
 
-        std::vector<char*> argv;
-        argv.reserve(arguments_.size() + 2);
-        argv.push_back(const_cast<char*>(executable_.c_str()));
-        for (const auto& argument : arguments_)
-            argv.push_back(const_cast<char*>(argument.c_str()));
-        argv.push_back(nullptr);
-        ::execv(executable_.c_str(), argv.data());
+        ::execv(executable_.c_str(), child_argv.data());
         _exit(127);
     }
 
