@@ -6,7 +6,7 @@
 - **CMake project version:** 1.12.0 (release candidate; not yet published).
 - **Conan recipe version:** 1.12.0 candidate; remote upload is not claimed.
 - **Root vcpkg manifest:** 1.12.0 candidate; the external vcpkg registry remains separately pinned to 1.6.0.
-- **Published vcpkg registry baseline and Homebrew formula:** remain pinned to the last verified immutable source/archive baseline (1.6.0); no 1.11.2 registry port or formula update is included.
+- **Published vcpkg registry baseline and Homebrew formula:** remain pinned to the last verified immutable source/archive baseline (1.6.0); no 1.12.0 registry port or formula update is included.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update, Debian/RPM repository or other package-manager publication is implied by GitHub release metadata.
 
