@@ -1350,15 +1350,16 @@ bool HandoffReceiver::activate(const ActivationRequest& request,
                 validation_error = "activation deadline exceeded before promotion";
                 validated = false;
             } else {
+                // The activation callback owns the atomic commit point and
+                // must check the deadline immediately before publishing. Do
+                // not convert a successful atomic promotion into a reported
+                // failure merely because receipt bookkeeping crossed the
+                // deadline after the commit point.
                 validated = pimpl_->policy.activate_release_until
                     ? pimpl_->policy.activate_release_until(
                         deployment_id, release_id, modules, callback_deadline, &validation_error)
                     : pimpl_->policy.activate_release(
                         deployment_id, release_id, modules, &validation_error);
-                if (deadline_expired()) {
-                    validation_error = "activation deadline exceeded";
-                    validated = false;
-                }
             }
         } catch (const std::exception& exception) {
             validation_error = exception.what();
