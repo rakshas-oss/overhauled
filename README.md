@@ -1,16 +1,14 @@
-# Overhauled v1.12.0 release candidate
+# Overhauled v1.12.0
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 library and broker service for admitting work, scheduling CPU workers, and selecting eligible CPU, GPU, or NPU execution paths. It is designed to work on CPU-only hosts as well as appropriately configured accelerator systems.
 
-> **Latest published release:** [v1.11.2](https://github.com/rakshas-oss/overhauled/releases/tag/v1.11.2) · Published 2026-11-28. No binary assets are manually attached. External package-manager publication is separate.
->
-> **Next release candidate:** 1.12.0 (not yet published). The latest published release remains v1.11.2.
+> **Latest release:** [v1.12.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0) · Published 2026-12-01. The Git tag and GitHub source archives are available; external package-manager publication is separate.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release](https://img.shields.io/badge/Release-v1.11.2-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.11.2)
+[![Release](https://img.shields.io/badge/Release-v1.12.0-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
@@ -48,7 +46,17 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-The latest published GitHub release is v1.11.2 (2026-11-28); no binary assets are manually attached. This is a metadata/documentation-only patch. The vcpkg port and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline; do not infer that a GitHub tag has been published to vcpkg, Homebrew, Conan, or another registry. See [package managers](#package-managers) and [publishing](docs/PUBLISHING.md).
+The latest published GitHub release is v1.12.0 (2026-12-01); use the [tag and source archives](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0). The root CMake, Conan and vcpkg metadata are synchronized at 1.12.0. The vcpkg registry port and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline; the GitHub release does not imply external package-manager publication. See [package managers](#package-managers) and [publishing](docs/PUBLISHING.md).
+
+## What's new in v1.12.0 (published 2026-12-01)
+
+- **Deadline-aware activation:** non-blocking activation admission reports `activation_busy` instead of waiting behind another activation; validation and activation callbacks receive a shared monotonic deadline.
+- **Bounded supervised worker primitive:** add an opt-in POSIX process runner with bounded admission, IPC input/output ceilings, resource limits, wall-time enforcement, process-group termination and child reaping.
+- **CPU-only validation:** add worker IPC, saturation, timeout-cleanup and byte-limit tests to the CTest smoke selection.
+- **Compatibility:** BRK1/BRK2/WSM1/NXR1/MED1 wire identities remain unchanged.
+- **Security boundary:** the worker runner is not yet connected to production Wasmtime compilation/activation and is not a complete OS sandbox. Filesystem/network namespaces, seccomp, UID/GID dropping and Windows Job Objects are not provided; callback deadlines remain cooperative.
+
+[Release notes](docs/RELEASE_NOTES.md) · [Versioning and security boundaries](docs/VERSIONING.md) · [Packaging](docs/PACKAGING.md).
 
 ## What's new in v1.11.2 (published 2026-11-28)
 
