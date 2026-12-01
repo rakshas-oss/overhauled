@@ -1,21 +1,21 @@
 # Overhauled package publishing
 
-This guide distinguishes a published GitHub source release from independent package-manager channels. The latest published GitHub Release is v1.11.2 (2026-11-28); no binary assets are manually attached. External package-manager channels remain separate.
+This guide distinguishes a published GitHub source release from independent package-manager channels. The latest published GitHub Release remains v1.11.2 (2026-11-28); the project metadata is being prepared at 1.12.0 but is not published; no binary assets are manually attached. External package-manager channels remain separate.
 
 ## Current distribution status
 
 | Channel | Current state | Package |
 |---|---|---|
 | GitHub Releases | v1.11.2 published (2026-11-28) | Tag/source archive; no attached binary assets |
-| CMake package | Project version 1.11.2 | OverhauledTensorRuntime |
-| Conan | Recipe version 1.11.2; no remote upload claimed | nvlink_placement/1.11.2 |
-| Root vcpkg manifest | Version 1.11.2; registry port remains separate | nvlink-placement |
+| CMake package | Project version 1.12.0 candidate | OverhauledTensorRuntime |
+| Conan | Recipe version 1.12.0 candidate; no remote upload claimed | nvlink_placement/1.11.2 |
+| Root vcpkg manifest | Version 1.12.0 candidate; registry port remains separate | nvlink-placement |
 | vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; 1.11.2 registry update not prepared | nvlink-placement |
 | Homebrew | Formula remains pinned to verified 1.6.0 source archive; no dedicated maintained tap | nvlink-placement |
 | Conan Center Index | Not submitted; review and CLA required | nvlink_placement |
 | Debian/RPM | CPack can generate local packages on Linux; no hosted apt/dnf repository | OverhauledTensorRuntime |
 
-The v1.11.2 GitHub Release is published. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository, or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
+The v1.11.2 GitHub Release is published; v1.12.0 remains an unpublished candidate. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository, or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
 
 The vcpkg registry port and Homebrew formula remain pinned to this verified archive:
 
