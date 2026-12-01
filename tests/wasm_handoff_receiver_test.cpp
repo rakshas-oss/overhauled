@@ -381,6 +381,63 @@ int main() {
     CHECK(handoff.get_active_release("deployment-1", &active_receipt));
     CHECK(active_receipt.release_id == "release-1");
 
+    // A validator that returns after its shared deadline must fail closed,
+    // discard the staged transfer and leave the active-release map untouched.
+    HandoffPolicy timed_policy = policy;
+    timed_policy.callback_timeout_ms = 1;
+    timed_policy.module_validator_until = [](
+        const ModuleDescriptor&, const std::vector<std::uint8_t>&,
+        std::chrono::steady_clock::time_point, std::string*) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        return true;
+    };
+    timed_policy.activate_release_until = [](
+        const std::string&, const std::string&,
+        const std::vector<VerifiedModuleView>&,
+        std::chrono::steady_clock::time_point, std::string*) {
+        return true;
+    };
+    ReplayGuard timed_replay(64);
+    HandoffReceiver timed_receiver(sender_trust, publisher_trust, timed_replay,
+                                   timed_policy, receipt_signer);
+    PrepareRequest timed_prepare = make_prepare(
+        wasm_v1, "release-timeout", 'j',
+        "99999999-9999-4999-8999-999999999999");
+    const PrepareDecision timed_decision = timed_receiver.prepare(timed_prepare, now_tp);
+    CHECK(timed_decision.accepted);
+    ArtifactChunkMessage timed_chunk;
+    timed_chunk.envelope = envelope_for(
+        deployment_signer, "overhauled", 'k',
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    timed_chunk.transfer_id = timed_decision.transfer_id;
+    timed_chunk.artifact_digest = timed_prepare.modules[0].digest;
+    timed_chunk.offset = 0;
+    timed_chunk.total_length = wasm_v1.size();
+    timed_chunk.data = wasm_v1;
+    timed_chunk.chunk_digest = sha256_hex(timed_chunk.data.data(), timed_chunk.data.size());
+    timed_chunk.final = true;
+    const std::string timed_chunk_canonical = canonical_chunk_message(timed_chunk);
+    timed_chunk.envelope.signature = deployment_signer.sign(
+        reinterpret_cast<const std::uint8_t*>(timed_chunk_canonical.data()),
+        timed_chunk_canonical.size());
+    CHECK(timed_receiver.append_chunk(timed_chunk, &handoff_error, now_tp));
+    ActivationRequest timed_activation;
+    timed_activation.envelope = envelope_for(
+        deployment_signer, "overhauled", 'l',
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    timed_activation.request_id = timed_prepare.request_id;
+    timed_activation.transfer_id = timed_decision.transfer_id;
+    const std::string timed_activation_canonical =
+        canonical_activation_message(timed_activation);
+    timed_activation.envelope.signature = deployment_signer.sign(
+        reinterpret_cast<const std::uint8_t*>(timed_activation_canonical.data()),
+        timed_activation_canonical.size());
+    HandoffReceipt timed_receipt;
+    CHECK(!timed_receiver.activate(
+        timed_activation, &timed_receipt, &handoff_error, now_tp));
+    CHECK(handoff_error.find("deadline exceeded") != std::string::npos);
+    CHECK(!timed_receiver.get_active_release("deployment-1", &timed_receipt));
+
     // The receiver rate-limits attempts by signed sender identity as well as
     // globally. A burst over the sender's configured token budget is rejected
     // without creating another staged deployment.
