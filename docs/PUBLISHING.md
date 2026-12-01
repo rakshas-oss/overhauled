@@ -8,9 +8,9 @@ This guide distinguishes a published GitHub source release from independent pack
 |---|---|---|
 | GitHub Releases | v1.11.2 published (2026-11-28) | Tag/source archive; no attached binary assets |
 | CMake package | Project version 1.12.0 candidate | OverhauledTensorRuntime |
-| Conan | Recipe version 1.12.0 candidate; no remote upload claimed | nvlink_placement/1.11.2 |
+| Conan | Recipe version 1.12.0 candidate; no remote upload claimed | nvlink_placement/1.12.0 candidate |
 | Root vcpkg manifest | Version 1.12.0 candidate; registry port remains separate | nvlink-placement |
-| vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; 1.11.2 registry update not prepared | nvlink-placement |
+| vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; 1.12.0 registry update not prepared | nvlink-placement |
 | Homebrew | Formula remains pinned to verified 1.6.0 source archive; no dedicated maintained tap | nvlink-placement |
 | Conan Center Index | Not submitted; review and CLA required | nvlink_placement |
 | Debian/RPM | CPack can generate local packages on Linux; no hosted apt/dnf repository | OverhauledTensorRuntime |
