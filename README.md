@@ -1,10 +1,12 @@
-# Overhauled v1.11.2
+# Overhauled v1.12.0 release candidate
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 library and broker service for admitting work, scheduling CPU workers, and selecting eligible CPU, GPU, or NPU execution paths. It is designed to work on CPU-only hosts as well as appropriately configured accelerator systems.
 
 > **Latest published release:** [v1.11.2](https://github.com/rakshas-oss/overhauled/releases/tag/v1.11.2) · Published 2026-11-28. No binary assets are manually attached. External package-manager publication is separate.
+>
+> **Next release candidate:** 1.12.0 (not yet published). The latest published release remains v1.11.2.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
@@ -26,6 +28,7 @@
 - **CPU worker fabric:** isolated workload classes, queueing, Linux CPU/NUMA discovery and affinity where supported, plus bounded worker elasticity.
 - **Backend selection:** CPU-first policy with optional CUDA/TensorRT integration and opt-in Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
 - **Reusable C++ components:** standalone fixed-memory crawler metrics and pairwise multivariate statistics libraries.
+- **Supervised worker primitive:** an opt-in POSIX process runner provides bounded admission, IPC byte ceilings, resource limits, monotonic wall-time enforcement, process-group termination and reaping. It is not yet wired into the production Wasmtime compilation/activation path and is not a complete OS sandbox.
 
 ## Where it fits in the ecosystem
 

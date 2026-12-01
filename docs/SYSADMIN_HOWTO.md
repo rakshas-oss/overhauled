@@ -28,6 +28,16 @@ For YuKKi-OS, enable the WSM1 adapter in the YuKKi-OS process, not here: set `YU
 
 **2. Optional native Wasmtime composition API.** Applications may enable `ENABLE_WASM_RUNTIME=ON` to compile and compose core-Wasm modules inside the Overhauled process through `WasmCompositionRuntime`. This is a separate native API, not a WSM1 feature and not automatically connected to YuKKi-OS composition. The CI-qualified C API is Wasmtime v51.0.0 on Linux x86_64. The embedding shares a Store/resource domain and is not a multi-tenant sandbox; see [Native Wasmtime runtime composition](WASM_RUNTIME_COMPOSITION.md).
 
+**Supervised worker process primitive (candidate).** The `WasmWorkerSupervisor`
+API can run an operator-configured executable in a separate POSIX process with
+bounded concurrency, IPC byte limits, address-space/CPU limits, a parent-side
+wall-clock deadline and process-group cleanup. It must be called from a
+dedicated bounded deployment executor, never from broker listener, crawler or
+native scheduler threads. It is not yet connected to the Wasmtime runtime
+bridge; it does not provide filesystem/network namespaces, seccomp, UID/GID
+dropping or Windows Job Object limits. Treat it as an opt-in process runner,
+not a complete WASM sandbox or production hard-preemption guarantee.
+
 **3. Authenticated executable-artifact handoff receiver.** `ENABLE_WASM_HANDOFF=ON` builds the OpenSSL-backed `HandoffReceiver` API. It verifies the deployment sender and publisher through separate Ed25519 trust stores, enforces expiry/replay and bounded sequential chunks, and signs prepare decisions and activation receipts. It does not add a network listener. An integrating application must supply a transport adapter protected by mTLS 1.3 or equivalent, bind transport identity to the signed sender, and decode the shared handoff schema into the typed receiver API.
 
 The feature can be compiled and tested without enabling the native Wasmtime composition runtime:

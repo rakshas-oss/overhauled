@@ -3,10 +3,10 @@
 ## Release state
 
 - **Latest published GitHub release:** [v1.11.2](https://github.com/rakshas-oss/overhauled/releases/tag/v1.11.2) (published 2026-11-28). No binary assets are manually attached.
-- **CMake project version:** 1.11.2.
-- **Conan recipe version:** 1.11.2; remote upload is not claimed.
-- **Root vcpkg manifest:** 1.11.2; the external vcpkg registry remains separately pinned to 1.6.0.
-- **Published vcpkg registry baseline and Homebrew formula:** remain pinned to the last verified immutable source/archive baseline (1.6.0); no 1.11.2 registry port or formula update is included.
+- **CMake project version:** 1.12.0 (release candidate; not yet published).
+- **Conan recipe version:** 1.12.0 candidate; remote upload is not claimed.
+- **Root vcpkg manifest:** 1.12.0 candidate; the external vcpkg registry remains separately pinned to 1.6.0.
+- **Published vcpkg registry baseline and Homebrew formula:** remain pinned to the last verified immutable source/archive baseline (1.6.0); no 1.12.0 registry port or formula update is included.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update, Debian/RPM repository or other package-manager publication is implied by GitHub release metadata.
 
@@ -20,6 +20,18 @@ The published v1.11.2 release synchronizes CMake, Conan and root vcpkg project m
 - Preserve all BRK1, BRK2, WSM1, NXR1 and MED1 wire identities and all library behavior.
 
 This patch increment is not a feature release and does not add a new crawler API, broker operation, GPU/NPU path, or automatic YuKKi-OS integration. YuKKi-OS consumes Overhauled through explicitly configured compatible endpoints; the two repositories remain separately versioned.
+
+## v1.12.0 candidate assessment
+
+The proposed v1.12.0 is a minor feature release for the authenticated WASM handoff and worker-isolation boundary:
+
+- Activation admission uses a non-blocking lock and reports `activation_busy` rather than waiting behind another activation.
+- Validation and activation callbacks receive a shared monotonic deadline; the runtime bridge checks between module compilations and before atomic publication.
+- The opt-in `WasmWorkerSupervisor` starts an operator-configured executable directly, bounds concurrent jobs and IPC bytes, applies POSIX address-space/CPU/file-descriptor/core limits, enforces a parent-side wall-clock deadline, kills the worker process group on timeout/output overflow and reaps the child.
+- The worker runner is not yet connected to production Wasmtime compilation/activation. It is not a complete sandbox: filesystem/network namespaces, seccomp, UID/GID dropping and Windows Job Objects remain future work. Do not describe the current runtime bridge as hard-preemptible or multi-tenant isolated.
+- Existing BRK1/BRK2/WSM1/NXR1/MED1 wire identities remain unchanged.
+
+The latest published release remains v1.11.2 until candidate CI and package checks pass and a release is explicitly approved.
 
 ## Compatibility and security boundaries
 
@@ -47,6 +59,8 @@ The v1.11.2 tag and GitHub Release were published on 2026-11-28. No binary asset
 7. For a future external-registry/formula update, calculate checksums from the immutable v1.11.2 source archive and validate downstream consumers before changing the separately maintained registry/formula files.
 
 ## Published release history
+
+- v1.12.0 — release candidate only; deadline-aware handoff activation and bounded supervised worker process primitive. Not yet tagged or published.
 
 - v1.11.2 — published 2026-11-28; CMake, Conan and root vcpkg metadata synchronization plus documentation refresh. No manually attached binary assets; no external registry upload implied.
 - v1.11.1 — published 2026-11-27; metadata synchronization and audience-focused documentation. No binary assets attached; external package registries remain on their separately verified baselines.
