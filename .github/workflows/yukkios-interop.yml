@@ -47,8 +47,11 @@ jobs:
           cargo metadata --manifest-path yukkios/Cargo.toml --format-version 1 --locked >/dev/null
           cargo metadata --manifest-path yukkios/guest-worker/Cargo.toml --format-version 1 --locked >/dev/null
           cargo metadata --manifest-path yukkios/browser-wasm/Cargo.toml --format-version 1 --locked >/dev/null
+      - name: Run YuKKi-OS authenticated handoff sender tests
+        working-directory: yukkios
+        run: cargo test --locked --lib wasm_handoff::tests -- --nocapture
       - name: Install C++ build tools
-        run: sudo apt-get update && sudo apt-get install -y cmake g++
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ libssl-dev
       - name: Build Overhauled broker and BRK2 tests
         run: |
           cmake -S overhauled -B overhauled/build \
