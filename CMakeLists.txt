@@ -17,12 +17,31 @@ option(BUILD_BROKER "Build broker interoperability service and server" ON)
 option(BUILD_EXAMPLES "Build example binaries" ON)
 option(ENABLE_INTEROP_ENCRYPTION "Enable interop encryption layer" OFF)
 option(ENABLE_ETHOSU_DRM "Enable the mainline Linux Ethos-U DRM executor" OFF)
+option(ENABLE_QNN "Enable Qualcomm ONNX Runtime QNN execution on Windows ARM64" OFF)
+set(ONNXRUNTIME_QNN_ROOT "" CACHE PATH "Extracted Qualcomm.ML.OnnxRuntime.QNN package root")
 option(ENABLE_WASM_RUNTIME "Enable native Wasmtime compilation and runtime composition" OFF)
 option(ENABLE_WASM_HANDOFF "Enable authenticated WASM artifact handoff receiver primitives" OFF)
 set(WASMTIME_ROOT "" CACHE PATH "Root of a Wasmtime C API installation")
 
 if(ENABLE_ETHOSU_DRM AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     message(FATAL_ERROR "ENABLE_ETHOSU_DRM is supported only on Linux.")
+endif()
+
+if(ENABLE_QNN)
+    if(NOT WIN32 OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+        message(FATAL_ERROR "ENABLE_QNN is currently supported only for Windows ARM64 builds.")
+    endif()
+    find_path(ONNXRUNTIME_QNN_INCLUDE_DIR onnxruntime_cxx_api.h
+        HINTS "${ONNXRUNTIME_QNN_ROOT}/build/native/include"
+              "${ONNXRUNTIME_QNN_ROOT}/include" REQUIRED)
+    find_library(ONNXRUNTIME_QNN_LIBRARY NAMES onnxruntime
+        HINTS "${ONNXRUNTIME_QNN_ROOT}/build/native/lib/arm64"
+              "${ONNXRUNTIME_QNN_ROOT}/lib/arm64" REQUIRED)
+    find_file(ONNXRUNTIME_QNN_PROVIDER_DLL onnxruntime_providers_qnn.dll
+        HINTS "${ONNXRUNTIME_QNN_ROOT}/runtimes/win-arm64/native"
+              "${ONNXRUNTIME_QNN_ROOT}/build/native/lib/arm64" REQUIRED)
+    get_filename_component(ONNXRUNTIME_QNN_RUNTIME_DIR
+        "${ONNXRUNTIME_QNN_PROVIDER_DLL}" DIRECTORY)
 endif()
 
 include(CheckLanguage)
@@ -160,6 +179,17 @@ if(BUILD_BROKER)
     if(ENABLE_ETHOSU_DRM)
         target_sources(broker_service PRIVATE src/ethosu_u85_drm_executor.cpp)
         target_compile_definitions(broker_server PRIVATE OVERHAULED_HAS_ETHOSU_DRM=1)
+    endif()
+
+    if(ENABLE_QNN)
+        target_sources(broker_service PRIVATE src/qnn_inference_executor.cpp)
+        target_include_directories(broker_service PRIVATE ${ONNXRUNTIME_QNN_INCLUDE_DIR})
+        target_link_libraries(broker_service PUBLIC ${ONNXRUNTIME_QNN_LIBRARY})
+        target_compile_definitions(broker_service PUBLIC OVERHAULED_HAS_QNN=1)
+        add_custom_command(TARGET broker_server POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${ONNXRUNTIME_QNN_RUNTIME_DIR}"
+                "$<TARGET_FILE_DIR:broker_server>")
     endif()
 endif()
 

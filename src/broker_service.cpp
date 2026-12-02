@@ -156,7 +156,8 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
     policy.gpu_offload_threshold_flops = config_.gpu_offload_threshold_flops;
     policy.force_cpu = config_.force_cpu_fallback || request.worker_class == WorkerClass::ExactCpu ||
                        request.worker_class == WorkerClass::Control;
-    policy.gpu_available = use_gpu_placement_;
+    policy.gpu_available = use_gpu_placement_ ||
+        (config_.qnn_gpu_executor != nullptr && config_.qnn_gpu_executor->available());
     policy.npu_available = config_.npu_enabled && config_.npu_executor != nullptr &&
                            config_.npu_executor->available();
     // Wire-carried device preference (BRK2 field 10) fills in the profile
@@ -219,15 +220,59 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
     }
     const BackendKind backend = select_backend(policy, effective_profile);
 
+    std::shared_ptr<NpuExecutor> qnn_cpu_executor;
+    if (request.device_preference == "gpu" ||
+        (request.device_preference.empty() && backend == BackendKind::Gpu)) {
+        qnn_cpu_executor = config_.qnn_gpu_cpu_executor;
+    } else if (request.device_preference == "npu" ||
+               (request.device_preference.empty() && backend == BackendKind::Npu)) {
+        qnn_cpu_executor = config_.qnn_npu_cpu_executor;
+    } else if (effective_profile.has_value() && effective_profile->is_inference) {
+        qnn_cpu_executor = config_.qnn_npu_cpu_executor != nullptr
+            ? config_.qnn_npu_cpu_executor : config_.qnn_gpu_cpu_executor;
+    }
+    const bool qnn_model_task = qnn_cpu_executor != nullptr &&
+        ((effective_profile.has_value() && effective_profile->is_inference) ||
+         request.device_preference == "gpu" || request.device_preference == "npu");
+
     try {
         const std::vector<double> input = decode_payload_as_doubles(request.payload);
 
+        const auto run_model_on_cpu = [&]() {
+            response.result = encode_doubles_as_payload(qnn_cpu_executor->run(input));
+            response.status = TaskStatus::Ok;
+            response.backend = BackendKind::Cpu;
+            response.selected_gpu = -1;
+            return response;
+        };
+
         if (backend == BackendKind::Gpu) {
-            BrokerResponse gpu_response = run_on_gpu(request, input);
+            BrokerResponse gpu_response;
+            if (config_.qnn_gpu_executor != nullptr && config_.qnn_gpu_executor->available()) {
+                gpu_response.task_id = request.task_id;
+                gpu_response.backend = BackendKind::Gpu;
+                gpu_response.selected_gpu = -1; // Integrated Adreno has no CUDA device ordinal.
+                try {
+                    gpu_response.result = encode_doubles_as_payload(
+                        config_.qnn_gpu_executor->run(input));
+                    gpu_response.status = TaskStatus::Ok;
+                } catch (const std::exception& ex) {
+                    gpu_response.status = TaskStatus::Error;
+                    gpu_response.error = ex.what();
+                }
+            } else {
+                gpu_response = run_on_gpu(request, input);
+            }
             if (gpu_response.status == TaskStatus::Ok || !fallback_safe) {
                 return finish_response(std::move(gpu_response));
             }
             response.fell_back_to_cpu = true;
+            if (qnn_model_task && qnn_cpu_executor != nullptr &&
+                qnn_cpu_executor->available()) {
+                response = run_model_on_cpu();
+                response.fell_back_to_cpu = true;
+                return finish_response(std::move(response));
+            }
         } else if (backend == BackendKind::Npu) {
             try {
                 response.result = encode_doubles_as_payload(config_.npu_executor->run(input));
@@ -242,10 +287,24 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
                     return finish_response(std::move(response));
                 }
                 response.fell_back_to_cpu = true;
+                if (qnn_model_task && qnn_cpu_executor != nullptr &&
+                    qnn_cpu_executor->available()) {
+                    response = run_model_on_cpu();
+                    response.fell_back_to_cpu = true;
+                    return finish_response(std::move(response));
+                }
             }
         }
 
         // CPU baseline: also the safe fallback for failed accelerator dispatch.
+        if (qnn_model_task && qnn_cpu_executor != nullptr &&
+            qnn_cpu_executor->available()) {
+            response.result = encode_doubles_as_payload(qnn_cpu_executor->run(input));
+            response.status = TaskStatus::Ok;
+            response.backend = BackendKind::Cpu;
+            response.selected_gpu = -1;
+            return finish_response(std::move(response));
+        }
         response.status = TaskStatus::Ok;
         response.backend = BackendKind::Cpu;
         response.selected_gpu = -1;
