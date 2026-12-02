@@ -59,7 +59,7 @@ jobs:
             -DENABLE_CUDA=OFF \
             -DENABLE_TENSORRT=OFF \
             -DBUILD_BROKER=ON \
-            -DBUILD_EXAMPLES=OFF \\
+            -DBUILD_EXAMPLES=OFF \
             -DENABLE_WASM_HANDOFF=ON
           cmake --build overhauled/build --target broker_server brk2_protocol_test brk_conformance_test wasm_handoff_receiver_test --parallel 2
       - name: Run Overhauled authenticated handoff adversarial receiver tests
