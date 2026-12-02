@@ -24,7 +24,7 @@
 
 - **Broker and protocol:** BRK1 compatibility and BRK2 framing, bounded request handling, validation, admission limits, and response telemetry.
 - **CPU worker fabric:** isolated workload classes, queueing, Linux CPU/NUMA discovery and affinity where supported, plus bounded worker elasticity.
-- **Backend selection:** CPU-first policy with optional CUDA/TensorRT integration and opt-in Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
+- **Backend selection:** CPU-first policy with optional CUDA/TensorRT, Windows ARM64 Qualcomm QNN (Adreno GPU and Hexagon HTP/NPU), and Linux Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
 - **Reusable C++ components:** standalone fixed-memory crawler metrics and pairwise multivariate statistics libraries.
 - **Supervised worker primitive:** an opt-in POSIX process runner provides bounded admission, IPC byte ceilings, resource limits, monotonic wall-time enforcement, process-group termination and reaping. It is not yet wired into the production Wasmtime compilation/activation path and is not a complete OS sandbox.
 
@@ -38,11 +38,12 @@ Overhauled is the broker/execution tier, not the distributed control plane. [YuK
 - **Embed the native libraries:** [Library guide](docs/LIBRARY.md).
 - **Connect YuKKi-OS:** [interoperability guide](docs/YUKKI_INTEROP.md) and [broker protocol](docs/BROKER_PROTOCOL.md).
 - **Enable physical Ethos-U85 execution:** [hardware requirements and bundle format](docs/ETHOSU_U85_BUNDLE.md).
+- **Use Snapdragon X Elite GPU/NPU inference:** [Windows ARM64 QNN setup](docs/QNN_WINDOWS_ARM64.md).
 - **Operate a deployment:** [operations runbook](OPERATIONS_RUNBOOK.md) and [deployment guide](DEPLOYMENT_GUIDE.md).
 
 ## Important deployment boundaries
 
-The default CPU-only build is the baseline for development and CI. GPU and NPU paths require their respective build options, runtime dependencies, compatible hardware, and model inputs. The Ethos-U85 executor is an opt-in Linux DRM path; simulated NPU mode is conformance emulation, not hardware acceleration. BRK framing is not transport authentication: deploy the broker on a trusted network or behind an authenticated protected transport. Review the deployment and security documentation before exposing a service.
+The default CPU-only build is the baseline for development and CI. GPU and NPU paths require their respective build options, runtime dependencies, compatible hardware, and model inputs. The Qualcomm path is ONNX inference through QNN and does not accelerate arbitrary crawler or Wasm work. The Ethos-U85 executor is an opt-in Linux DRM path; simulated NPU mode is conformance emulation, not hardware acceleration. BRK framing is not transport authentication: deploy the broker on a trusted network or behind an authenticated protected transport. Review the deployment and security documentation before exposing a service.
 
 ## Release and package distribution
 
@@ -354,6 +355,7 @@ Placement validates non-empty GPU topology, model registry access is synchronize
 - [Broker protocol](docs/BROKER_PROTOCOL.md) · [BRK2 conformance](docs/BRK2_CONFORMANCE_V1.md) · [BRK2 locality placement v1](docs/BRK2_LOCALITY_PLACEMENT_V1.md) · [Executable BRK corpus](docs/BRK_CONFORMANCE_V1.md)
 - [YuKKi-OS interoperability](docs/YUKKI_INTEROP.md) · [WASM interoperability](docs/WASM_INTEROP.md)
 - [Ethos-U85 bundle and hardware boundary](docs/ETHOSU_U85_BUNDLE.md) · [YuKKi-aware worker fabric](docs/YUKKI_WORKER_FABRIC.md)
+- [Qualcomm Windows ARM64 QNN GPU/NPU inference](docs/QNN_WINDOWS_ARM64.md)
 - [Architecture and runtime decision model](docs/ARCHITECTURE.md) · [Library guide](docs/LIBRARY.md) · [Versioning](docs/VERSIONING.md)
 - [Heuristic and backend-selection verification](docs/SYSADMIN_HOWTO.md)
 - [System administration step-by-step](docs/SYSADMIN_HOWTO.md) · [Operations runbook](OPERATIONS_RUNBOOK.md) · [Deployment guide](DEPLOYMENT_GUIDE.md)

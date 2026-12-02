@@ -33,6 +33,11 @@ struct BrokerServiceConfig {
     uint64_t gpu_offload_threshold_flops = 0;
     bool npu_enabled = false;
     std::shared_ptr<NpuExecutor> npu_executor = nullptr;
+    // Optional model-backed executors. The QNN GPU path is separate from the
+    // CUDA/NVLink topology because an integrated Adreno device has no CUDA ID.
+    std::shared_ptr<NpuExecutor> qnn_gpu_executor = nullptr;
+    std::shared_ptr<NpuExecutor> qnn_npu_cpu_executor = nullptr;
+    std::shared_ptr<NpuExecutor> qnn_gpu_cpu_executor = nullptr;
     // Test/simulation hooks: >=0 builds a synthetic GPU topology instead of
     // detecting hardware; gpu_compute_fn overrides the GPU compute kernel.
     int synthetic_gpu_count = -1;

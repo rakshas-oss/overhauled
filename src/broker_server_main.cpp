@@ -2,6 +2,9 @@
 // Copyright (c) 2024 NVLink Placement Contributors
 
 #include "broker_server.h"
+#ifdef OVERHAULED_HAS_QNN
+#include "qnn_inference_executor.h"
+#endif
 #include "npu_device.h"
 #ifdef OVERHAULED_HAS_ETHOSU_DRM
 #include "ethosu_u85_drm_executor.h"
@@ -33,7 +36,11 @@ void print_usage(const char* argv0) {
         << "       [--workers-elastic N] [--elastic-realtime-max N] [--elastic-throughput-max N]\n"
         << "       [--elastic-inference-max N] [--max-clients N] [--max-outstanding N] [--max-inflight-bytes N]\n"
         << "       [--npu-ethosu-bundle FILE] [--ethosu-device /dev/dri/renderD*]\n"
+        << "       [--qnn-htp-model FILE] [--qnn-gpu-model FILE] [--qnn-provider FILE]\n"
         << "  --npu-ethosu-bundle: execute a Vela-compiled YU85BND1 model via mainline DRM.\n"
+        << "  --qnn-htp-model: use a float32 ONNX model on Qualcomm Hexagon HTP/NPU.\n"
+        << "  --qnn-gpu-model: use a float32 ONNX model on the integrated Qualcomm GPU.\n"
+        << "  QNN execution requires an ONNX Runtime QNN package and a compatible fixed-shape model.\n"
         << "  --workers TOTAL: total broker worker budget (5..16384); reserved classes are allocated first.\n"
         << "  --workers-throughput N: explicitly size the dedicated throughput worker pool.\n"
         << "  --workers-elastic N: add at most 4096 topology-local elastic threads (default 0).\n"
@@ -64,6 +71,9 @@ int main(int argc, char** argv) {
     nvlink::broker::BrokerServerConfig config;
     std::string ethosu_bundle;
     std::string ethosu_device;
+    std::string qnn_htp_model;
+    std::string qnn_gpu_model;
+    std::string qnn_provider_library;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--bind-address" && i + 1 < argc) {
@@ -163,6 +173,18 @@ int main(int argc, char** argv) {
             ethosu_device = argv[++i];
             continue;
         }
+        if (arg == "--qnn-htp-model" && i + 1 < argc) {
+            qnn_htp_model = argv[++i];
+            continue;
+        }
+        if (arg == "--qnn-gpu-model" && i + 1 < argc) {
+            qnn_gpu_model = argv[++i];
+            continue;
+        }
+        if (arg == "--qnn-provider" && i + 1 < argc) {
+            qnn_provider_library = argv[++i];
+            continue;
+        }
         if (arg == "--npu-simulated") {
             config.service_config.npu_enabled = true;
             config.service_config.npu_executor =
@@ -192,6 +214,51 @@ int main(int argc, char** argv) {
                      "-DENABLE_ETHOSU_DRM=ON\n";
         return 1;
 #endif
+    }
+
+    if (!qnn_htp_model.empty() || !qnn_gpu_model.empty()) {
+#ifdef OVERHAULED_HAS_QNN
+        if (!qnn_htp_model.empty() &&
+            (!ethosu_bundle.empty() || config.service_config.npu_executor != nullptr)) {
+            std::cerr << "Choose one NPU implementation: Ethos-U DRM or Qualcomm QNN HTP.\n";
+            return 1;
+        }
+        if (!qnn_htp_model.empty()) {
+            config.service_config.qnn_npu_cpu_executor =
+                std::make_shared<nvlink::broker::QnnInferenceExecutor>(
+                    qnn_htp_model, nvlink::broker::QnnTarget::Cpu);
+            try {
+                config.service_config.npu_executor =
+                    std::make_shared<nvlink::broker::QnnInferenceExecutor>(
+                        qnn_htp_model, nvlink::broker::QnnTarget::Htp, qnn_provider_library);
+                config.service_config.npu_enabled = true;
+                std::cout << "Qualcomm QNN Hexagon HTP/NPU inference enabled.\n";
+            } catch (const std::exception& ex) {
+                std::cerr << "Qualcomm QNN HTP unavailable; matching CPU model remains enabled: "
+                          << ex.what() << "\n";
+            }
+        }
+        if (!qnn_gpu_model.empty()) {
+            config.service_config.qnn_gpu_cpu_executor =
+                std::make_shared<nvlink::broker::QnnInferenceExecutor>(
+                    qnn_gpu_model, nvlink::broker::QnnTarget::Cpu);
+            try {
+                config.service_config.qnn_gpu_executor =
+                    std::make_shared<nvlink::broker::QnnInferenceExecutor>(
+                        qnn_gpu_model, nvlink::broker::QnnTarget::Gpu, qnn_provider_library);
+                std::cout << "Qualcomm QNN Adreno GPU inference enabled.\n";
+            } catch (const std::exception& ex) {
+                std::cerr << "Qualcomm QNN GPU unavailable; matching CPU model remains enabled: "
+                          << ex.what() << "\n";
+            }
+        }
+#else
+        std::cerr << "QNN support is not compiled in; rebuild with -DENABLE_QNN=ON and set ONNXRUNTIME_QNN_ROOT.\n";
+        return 1;
+#endif
+    } else if (!qnn_provider_library.empty()) {
+        std::cerr << "--qnn-provider requires --qnn-htp-model or --qnn-gpu-model.\n";
+        return 1;
     }
 
     try {
