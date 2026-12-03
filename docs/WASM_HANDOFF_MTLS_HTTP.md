@@ -10,7 +10,7 @@ The listener requires a client certificate issued by the configured client CA. T
 
 After transport authentication, the adapter validates the contract version and endpoint-specific request framing, parses the signed envelope, reconstructs typed requests, and passes them to `HandoffReceiver`. The receiver independently checks Ed25519 sender identity, publisher provenance, audience, lifetime, replay state, artifact digests and runtime policy. TLS identity does not replace envelope signatures.
 
-Request bodies are bounded before body allocation: prepare 1 MiB, chunks 6 MiB, activation 16 KiB; headers are limited to 16 KiB. Compression and `Expect` are rejected. The listener has a fixed connection worker count and bounded pending-session queue. Saturated admission closes new sockets without making broker or crawler workers wait. Socket send/receive timeouts are configured per connection; each connection is capped at 256 requests by default.
+Request bodies are bounded before body allocation: prepare 1 MiB, chunks 6 MiB, activation 16 KiB; headers are limited to 16 KiB. Compression and `Expect` are rejected. The listener has a fixed connection worker count (1–64) and bounded pending-session queue (1–128). Each accepted session reserves a conservative 6.5 MiB from the dedicated handoff executor's retained-memory budget; the executor rejects admissions when either task or byte capacity is exhausted. Saturated admission closes new sockets without making broker or crawler workers wait. Socket send/receive timeouts are configured per connection; each connection is capped at 256 requests by default.
 
 ## Embedding
 
