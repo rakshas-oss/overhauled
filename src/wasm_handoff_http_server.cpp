@@ -356,6 +356,13 @@ std::size_t route_limit(const std::string& target) {
     if (target == "/v1/wasm-handoff/activate") return kActivationLimit;
     return 0;
 }
+void validate_domain_sender(const SignedMetadata& metadata,
+                            const HandoffClientDomainBinding& binding) {
+    if (metadata.issuer != binding.sender_issuer ||
+        metadata.subject != binding.sender_subject ||
+        metadata.key_id != binding.sender_key_id)
+        invalid("signed Ed25519 sender identity does not match the authenticated TLS domain");
+}
 } // namespace
 
 class HandoffHttpServer::Impl {
@@ -373,8 +380,12 @@ public:
             invalid("mTLS handoff server configuration is incomplete or outside bounds");
         for (const auto& item : cfg.client_domains) {
             const auto fingerprint = normalize_fingerprint(item.certificate_sha256);
-            if (!valid_domain(item.user_domain)) invalid("configured user domain is invalid");
-            if (!domains.emplace(fingerprint, item.user_domain).second)
+            if (!valid_domain(item.user_domain) ||
+                item.sender_issuer.empty() || item.sender_issuer.size() > 256 ||
+                item.sender_subject.empty() || item.sender_subject.size() > 256 ||
+                item.sender_key_id.empty() || item.sender_key_id.size() > 128)
+                invalid("configured domain or Ed25519 sender identity is invalid");
+            if (!domains.emplace(fingerprint, item).second)
                 invalid("duplicate client certificate fingerprint binding");
         }
         tls.set_options(ssl::context::default_workarounds |
@@ -457,7 +468,7 @@ public:
                     write_error(stream, version, http::status::unsupported_media_type, "application/json is required"); break;
                 }
                 const auto domain = request["X-Yukki-Domain"];
-                if (std::string(domain.data(), domain.size()) != binding->second) {
+                if (std::string(domain.data(), domain.size()) != binding->second.user_domain) {
                     write_error(stream, version, http::status::forbidden,
                                 "TLS certificate is not authorized for this domain"); break;
                 }
@@ -507,9 +518,11 @@ public:
                     const auto& root = object_value(parsed, "signed envelope");
                     if (target == "/v1/wasm-handoff/prepare") {
                         const auto request_message = parse_prepare(root);
+                        validate_domain_sender(request_message.envelope, binding->second);
                         body = serialize_decision(receiver.prepare(request_message));
                     } else if (target == "/v1/wasm-handoff/chunks") {
                         const auto chunk = parse_chunk(root);
+                        validate_domain_sender(chunk.envelope, binding->second);
                         std::string detail;
                         if (!receiver.append_chunk(chunk, &detail)) {
                             status = http::status::unprocessable_entity;
@@ -517,6 +530,7 @@ public:
                         }
                     } else {
                         const auto activation = parse_activation(root);
+                        validate_domain_sender(activation.envelope, binding->second);
                         HandoffReceipt receipt;
                         std::string detail;
                         if (!receiver.activate(activation, &receipt, &detail)) {
@@ -553,7 +567,7 @@ public:
     ssl::context tls;
     tcp::acceptor acceptor;
     WasmHandoffExecutor executor;
-    std::map<std::string, std::string> domains;
+    std::map<std::string, HandoffClientDomainBinding> domains;
     std::atomic<bool> stopping{false}, running{false};
     std::uint16_t bound_port = 0;
 };
