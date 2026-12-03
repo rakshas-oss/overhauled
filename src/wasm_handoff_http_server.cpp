@@ -46,6 +46,8 @@ constexpr std::size_t kActivationLimit = 16U * 1024U;
 constexpr std::size_t kHeaderLimit = 16U * 1024U;
 constexpr std::size_t kMaximumModules = 256;
 constexpr std::size_t kMaximumArtifactBytes = 256U * 1024U * 1024U;
+// Conservative reservation for one TLS session, bounded request body and headers.
+constexpr std::size_t kConnectionMemoryCharge = kChunkLimit + kHeaderLimit + 512U * 1024U;
 
 [[noreturn]] void invalid(const std::string& message) { throw std::runtime_error(message); }
 
@@ -369,11 +371,12 @@ class HandoffHttpServer::Impl {
 public:
     Impl(HandoffReceiver& handoff_receiver, const HandoffHttpServerConfig& config)
         : receiver(handoff_receiver), cfg(config), tls(ssl::context::tls_server),
-          acceptor(io), executor(config.connection_workers, config.maximum_queued_connections, 1) {
+          acceptor(io), executor(config.connection_workers, config.maximum_queued_connections,
+                                 1024U * 1024U * 1024U) {
         if (cfg.bind_address.empty() || cfg.server_certificate_chain_file.empty() ||
             cfg.server_private_key_file.empty() || cfg.client_ca_file.empty() ||
             cfg.connection_workers == 0 || cfg.connection_workers > 64 ||
-            cfg.maximum_queued_connections == 0 || cfg.maximum_queued_connections > 4096 ||
+            cfg.maximum_queued_connections == 0 || cfg.maximum_queued_connections > 128 ||
             cfg.socket_timeout_seconds == 0 || cfg.socket_timeout_seconds > 300 ||
             cfg.maximum_requests_per_connection == 0 ||
             cfg.maximum_requests_per_connection > 4096 || cfg.client_domains.empty())
@@ -421,7 +424,8 @@ public:
                 continue;
             }
             auto shared = std::make_shared<tcp::socket>(std::move(socket));
-            if (!executor.try_submit(1, [this, shared] { serve_connection(*shared); })) {
+            if (!executor.try_submit(kConnectionMemoryCharge,
+                    [this, shared] { serve_connection(*shared); })) {
                 boost::system::error_code ignored;
                 shared->shutdown(tcp::socket::shutdown_both, ignored); shared->close(ignored);
             }
