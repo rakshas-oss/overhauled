@@ -47,8 +47,11 @@ jobs:
           cargo metadata --manifest-path yukkios/Cargo.toml --format-version 1 --locked >/dev/null
           cargo metadata --manifest-path yukkios/guest-worker/Cargo.toml --format-version 1 --locked >/dev/null
           cargo metadata --manifest-path yukkios/browser-wasm/Cargo.toml --format-version 1 --locked >/dev/null
+      - name: Run YuKKi-OS authenticated handoff sender tests
+        working-directory: yukkios
+        run: cargo test --locked --lib wasm_handoff::tests -- --nocapture
       - name: Install C++ build tools
-        run: sudo apt-get update && sudo apt-get install -y cmake g++
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ libssl-dev
       - name: Build Overhauled broker and BRK2 tests
         run: |
           cmake -S overhauled -B overhauled/build \
@@ -56,8 +59,11 @@ jobs:
             -DENABLE_CUDA=OFF \
             -DENABLE_TENSORRT=OFF \
             -DBUILD_BROKER=ON \
-            -DBUILD_EXAMPLES=OFF
-          cmake --build overhauled/build --target broker_server brk2_protocol_test brk_conformance_test --parallel 2
+            -DBUILD_EXAMPLES=OFF \
+            -DENABLE_WASM_HANDOFF=ON
+          cmake --build overhauled/build --target broker_server brk2_protocol_test brk_conformance_test wasm_handoff_receiver_test --parallel 2
+      - name: Run Overhauled authenticated handoff adversarial receiver tests
+        run: ctest --test-dir overhauled/build --output-on-failure -R wasm_handoff_receiver_test
       - name: Verify shared BRK conformance corpus
         run: cmp yukkios/tests/fixtures/protocol/brk-conformance-v1.corpus overhauled/tests/fixtures/protocol/brk-conformance-v1.corpus
       - name: Run YuKKi-OS Rust BRK conformance corpus
