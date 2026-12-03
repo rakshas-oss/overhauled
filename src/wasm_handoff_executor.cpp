@@ -2,7 +2,6 @@
 #include "wasm_handoff_executor.h"
 
 #include <stdexcept>
-#include <limits>
 #include <utility>
 
 namespace nvlink::broker::wasm_handoff {
@@ -57,12 +56,12 @@ bool WasmHandoffExecutor::try_submit(std::size_t byte_cost,
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (stopping_ || queue_.size() >= maximum_queued_tasks_ ||
-                byte_cost > maximum_queued_bytes_ - queued_bytes_) {
+                byte_cost > maximum_queued_bytes_ - retained_bytes_) {
                 ++rejected_;
                 return false;
             }
             queue_.push_back(Entry{byte_cost, std::move(task)});
-            queued_bytes_ += byte_cost;
+            retained_bytes_ += byte_cost;
             ++accepted_;
         }
         ready_.notify_one();
@@ -76,7 +75,7 @@ bool WasmHandoffExecutor::try_submit(std::size_t byte_cost,
 
 WasmHandoffExecutor::Snapshot WasmHandoffExecutor::snapshot() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
-    return Snapshot{queue_.size(), queued_bytes_, active_, accepted_, rejected_};
+    return Snapshot{queue_.size(), retained_bytes_, active_, accepted_, rejected_};
 }
 
 void WasmHandoffExecutor::worker_loop() noexcept {
@@ -91,7 +90,6 @@ void WasmHandoffExecutor::worker_loop() noexcept {
             }
             entry = std::move(queue_.front());
             queue_.pop_front();
-            queued_bytes_ -= entry.byte_cost;
             ++active_;
         }
         try {
@@ -102,6 +100,7 @@ void WasmHandoffExecutor::worker_loop() noexcept {
         {
             std::lock_guard<std::mutex> lock(mutex_);
             --active_;
+            retained_bytes_ -= entry.byte_cost;
         }
     }
 }
