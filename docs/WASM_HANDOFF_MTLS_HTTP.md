@@ -10,7 +10,7 @@ The listener requires a client certificate issued by the configured client CA. T
 
 After transport authentication, the adapter validates the contract version and endpoint-specific request framing, parses the signed envelope, reconstructs typed requests, and passes them to `HandoffReceiver`. The receiver independently checks Ed25519 sender identity, publisher provenance, audience, lifetime, replay state, artifact digests and runtime policy. TLS identity does not replace envelope signatures.
 
-Request bodies are bounded before body allocation: prepare 1 MiB, chunks 6 MiB, activation 16 KiB; headers are limited to 16 KiB. Compression and `Expect` are rejected. The listener has a fixed connection worker count (1–64) and bounded pending-session queue (1–128). Each accepted session reserves a conservative 6.5 MiB from the dedicated handoff executor's retained-memory budget; the executor rejects admissions when either task or byte capacity is exhausted. Saturated admission closes new sockets without making broker or crawler workers wait. Socket send/receive timeouts are configured per connection; each connection is capped at 256 requests by default.
+Request bodies are bounded before body allocation: prepare 1 MiB, chunks 6 MiB, activation 16 KiB; headers are limited to 16 KiB. Compression and `Expect` are rejected. The listener has a fixed connection worker count (1–64) and bounded pending-session queue (1–128). Each accepted session reserves 32 MiB from the dedicated handoff executor's 1 GiB retained-memory budget, covering the bounded HTTP body, parsed JSON representation, decoded chunk and TLS/session state. This caps admitted sessions at 32 even when the configured worker/queue limits are higher; the executor also rejects when its task limit is reached. Saturated admission closes new sockets without making broker or crawler workers wait. Socket send/receive timeouts are configured per connection; each connection is capped at 256 requests by default.
 
 ## Embedding
 
@@ -41,7 +41,7 @@ The fingerprint is lowercase, colon-free SHA-256 of the client leaf certificate.
 ## Build
 
 ```sh
-sudo apt-get install -y libboost-all-dev libssl-dev cmake g++
+sudo apt-get install -y libboost-json-dev libboost-dev libssl-dev cmake g++
 cmake -S . -B build-handoff -DENABLE_CUDA=OFF -DENABLE_WASM_HANDOFF=ON -DENABLE_WASM_HANDOFF_HTTP=ON
 cmake --build build-handoff --target broker_service --parallel 2
 ```
