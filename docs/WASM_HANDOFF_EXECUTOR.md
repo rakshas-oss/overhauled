@@ -5,7 +5,7 @@
 ## Performance and isolation contract
 
 - Submission is non-blocking. A full queue rejects work immediately; it never makes a broker or crawler producer wait for a deployment slot.
-- Both queued task count and caller-accounted retained bytes are bounded. Oversized requests are rejected before enqueue.
+- Both queued task count and caller-accounted retained bytes are bounded. Retained-byte accounting includes queued and currently executing tasks, and is released only when a task finishes. Oversized requests are rejected before enqueue.
 - A fixed worker count processes accepted tasks. Task exceptions are contained and do not terminate the worker pool.
 - Destruction stops admission, drains already accepted work, and joins workers.
 - The queue lock protects only admission and dequeue/accounting. Task execution occurs outside the lock.
