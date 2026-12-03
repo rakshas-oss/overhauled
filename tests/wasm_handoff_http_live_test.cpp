@@ -113,15 +113,14 @@ int main() {
         command(base + "-keyout '" + server_key.string() + "' -out '" + server_csr.string() +
                 "' -subj /CN=localhost");
         command("openssl x509 -req -in '" + server_csr.string() + "' -CA '" + ca.string() +
-                "' -CAkey '" + ca_key.string() + "' -CAcreateserial -out '" +
+                "' -CAkey '" + ca_key.string() + "' -set_serial 1 -out '" +
                 server_cert.string() + "' -days 1 -extfile '" + ext.string() + "'");
         command(base + "-keyout '" + client_key.string() + "' -out '" + client_csr.string() +
                 "' -subj /CN=yuKKi-test-node");
-        // Let OpenSSL manage the CA serial file for both certificates. This is
-        // portable across OpenSSL builds that differ in how -CAcreateserial
-        // names or initializes the serial file.
+        // The ephemeral test CA signs exactly two certificates. Explicit,
+        // distinct serials avoid OpenSSL-version-specific serial-file handling.
         command("openssl x509 -req -in '" + client_csr.string() + "' -CA '" + ca.string() +
-                "' -CAkey '" + ca_key.string() + "' -CAcreateserial -out '" +
+                "' -CAkey '" + ca_key.string() + "' -set_serial 2 -out '" +
                 client_cert.string() + "' -days 1");
 
         TrustStore sender_trust, publisher_trust;
