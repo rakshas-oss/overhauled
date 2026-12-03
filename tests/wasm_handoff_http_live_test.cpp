@@ -118,8 +118,8 @@ int main() {
         command(base + "-keyout '" + client_key.string() + "' -out '" + client_csr.string() +
                 "' -subj /CN=yuKKi-test-node");
         command("openssl x509 -req -in '" + client_csr.string() + "' -CA '" + ca.string() +
-                "' -CAkey '" + ca_key.string() + "' -CAserial '" + ca.string() +
-                ".srl' -out '" + client_cert.string() + "' -days 1");
+                "' -CAkey '" + ca_key.string() + "' -CAserial '" + dir.string() +
+                "/ca.srl' -out '" + client_cert.string() + "' -days 1");
 
         TrustStore sender_trust, publisher_trust;
         ReplayGuard replay(32);
