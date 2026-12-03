@@ -62,7 +62,9 @@ jobs:
             -DBUILD_EXAMPLES=OFF \
             -DENABLE_WASM_HANDOFF=ON \
             -DENABLE_WASM_HANDOFF_HTTP=ON
-          cmake --build overhauled/build --target broker_server brk2_protocol_test brk_conformance_test wasm_handoff_receiver_test wasm_handoff_executor_test --parallel 2
+          cmake --build overhauled/build --target broker_server brk2_protocol_test brk_conformance_test wasm_handoff_receiver_test wasm_handoff_executor_test wasm_handoff_http_server_test --parallel 2
+      - name: Run mTLS HTTP listener configuration tests
+        run: ctest --test-dir overhauled/build --output-on-failure -R wasm_handoff_http_server_test
       - name: Run bounded handoff execution-lane saturation tests
         run: ctest --test-dir overhauled/build --output-on-failure -R wasm_handoff_executor_test
       - name: Run Overhauled authenticated handoff adversarial receiver tests
