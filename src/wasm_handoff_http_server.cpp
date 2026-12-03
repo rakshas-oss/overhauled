@@ -47,7 +47,8 @@ constexpr std::size_t kHeaderLimit = 16U * 1024U;
 constexpr std::size_t kMaximumModules = 256;
 constexpr std::size_t kMaximumArtifactBytes = 256U * 1024U * 1024U;
 // Conservative reservation for one TLS session, bounded request body and headers.
-constexpr std::size_t kConnectionMemoryCharge = kChunkLimit + kHeaderLimit + 512U * 1024U;
+// Covers the bounded HTTP body, parsed JSON tree, decoded chunk and TLS/session state.
+constexpr std::size_t kConnectionMemoryCharge = 32U * 1024U * 1024U;
 
 [[noreturn]] void invalid(const std::string& message) { throw std::runtime_error(message); }
 
