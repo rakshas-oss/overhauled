@@ -114,7 +114,7 @@ int main() {
                 "' -subj /CN=localhost");
         command("openssl x509 -req -in '" + server_csr.string() + "' -CA '" + ca.string() +
                 "' -CAkey '" + ca_key.string() + "' -CAcreateserial -out '" +
-                server_cert.string() + "' -days 1 -extfile '" + ext.string());
+                server_cert.string() + "' -days 1 -extfile '" + ext.string() + "'");
         command(base + "-keyout '" + client_key.string() + "' -out '" + client_csr.string() +
                 "' -subj /CN=yuKKi-test-node");
         command("openssl x509 -req -in '" + client_csr.string() + "' -CA '" + ca.string() +
