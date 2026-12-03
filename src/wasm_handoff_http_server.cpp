@@ -308,7 +308,11 @@ bool valid_domain(const std::string& s) {
     });
 }
 std::string peer_fingerprint(SSL* handle) {
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    X509* certificate = SSL_get1_peer_certificate(handle);
+#else
     X509* certificate = SSL_get_peer_certificate(handle);
+#endif
     if (!certificate) invalid("TLS peer did not provide a client certificate");
     std::array<unsigned char, EVP_MAX_MD_SIZE> digest{};
     unsigned int length = 0;
@@ -420,8 +424,9 @@ public:
             if (ec) {
                 if (stopping.load() || ec == asio::error::operation_aborted ||
                     ec == asio::error::bad_descriptor) break;
-                if (ec == asio::error::interrupted) continue;
-                continue;
+                if (ec == asio::error::interrupted || ec == asio::error::connection_aborted)
+                    continue;
+                break;
             }
             auto shared = std::make_shared<tcp::socket>(std::move(socket));
             if (!executor.try_submit(kConnectionMemoryCharge,
