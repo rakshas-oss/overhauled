@@ -151,7 +151,9 @@ if(BUILD_BROKER)
 
     if(ENABLE_WASM_HANDOFF)
         find_package(OpenSSL 1.1.1 REQUIRED COMPONENTS Crypto)
-        target_sources(broker_service PRIVATE src/wasm_handoff_receiver.cpp)
+        target_sources(broker_service PRIVATE
+            src/wasm_handoff_receiver.cpp
+            src/wasm_handoff_executor.cpp)
         target_link_libraries(broker_service PUBLIC OpenSSL::Crypto)
         target_compile_definitions(broker_service PUBLIC OVERHAULED_HAS_WASM_HANDOFF=1)
     endif()
@@ -260,6 +262,11 @@ if(BUILD_EXAMPLES)
 endif()
 
 if(BUILD_TESTING AND BUILD_BROKER AND ENABLE_WASM_HANDOFF)
+    add_executable(wasm_handoff_executor_test tests/wasm_handoff_executor_test.cpp)
+    target_link_libraries(wasm_handoff_executor_test PRIVATE broker_service Threads::Threads)
+    add_test(NAME wasm_handoff_executor_test COMMAND wasm_handoff_executor_test)
+    set_tests_properties(wasm_handoff_executor_test PROPERTIES TIMEOUT 15)
+
     add_executable(wasm_handoff_receiver_test tests/wasm_handoff_receiver_test.cpp)
     target_link_libraries(wasm_handoff_receiver_test PRIVATE broker_service OpenSSL::Crypto)
     add_test(NAME wasm_handoff_receiver_test COMMAND wasm_handoff_receiver_test)
