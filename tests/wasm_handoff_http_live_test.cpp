@@ -59,6 +59,9 @@ static unsigned request(std::uint16_t port, const std::filesystem::path& ca,
     context.load_verify_file(ca.string());
     context.set_verify_mode(ssl::verify_peer);
     ssl::stream<beast::tcp_stream> stream(io, context);
+    // Bound every network operation so a broken handshake or response fails
+    // with a useful test error instead of consuming the whole CTest timeout.
+    beast::get_lowest_layer(stream).expires_after(std::chrono::seconds(5));
     if (attach_certificate) {
         stream.set_verify_callback(ssl::host_name_verification("localhost"));
         stream.native_handle();
@@ -146,12 +149,16 @@ int main() {
         CHECK(port != 0);
 
         // A valid mTLS client with the wrong tenant header is denied before parsing.
+        std::cerr << "checking wrong-domain rejection\\n";
         CHECK(request(port, ca, client_cert, client_key, "tenant-other") == 403);
         // The correctly bound identity reaches the typed request parser; malformed
         // JSON is rejected as 400, proving the live TLS/HTTP route is connected.
+        std::cerr << "checking authenticated request parsing\\n";
         CHECK(request(port, ca, client_cert, client_key, "tenant-test") == 400);
+        std::cerr << "stopping listener\\n";
         server.stop();
         acceptor.join();
+        std::cerr << "listener stopped\\n";
         std::filesystem::remove_all(dir);
         std::cout << "live TLS 1.3 mTLS ingress checks passed\n";
         return 0;
