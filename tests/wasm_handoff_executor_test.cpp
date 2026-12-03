@@ -45,7 +45,7 @@ int main() {
 
         const auto full = executor.snapshot();
         assert(full.queued_tasks == 2);
-        assert(full.queued_bytes == 8);
+        assert(full.retained_bytes == 8);
         assert(full.rejected_tasks == 4);
 
         {
