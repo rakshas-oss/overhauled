@@ -11,6 +11,9 @@ namespace nvlink::broker::wasm_handoff {
 struct HandoffClientDomainBinding {
     std::string certificate_sha256; // SHA-256 of the client leaf certificate
     std::string user_domain;
+    std::string sender_issuer;
+    std::string sender_subject;
+    std::string sender_key_id;
 };
 struct HandoffHttpServerConfig {
     std::string bind_address = "127.0.0.1";
