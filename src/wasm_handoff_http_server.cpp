@@ -11,6 +11,7 @@
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <charconv>
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -435,6 +436,7 @@ public:
             for (std::size_t n = 0; n < cfg.maximum_requests_per_connection && !stopping.load(); ++n) {
                 http::request_parser<http::string_body> parser;
                 parser.header_limit(kHeaderLimit);
+                parser.body_limit(kChunkLimit);
                 http::read_header(stream, buffer, parser, ec);
                 if (ec == http::error::end_of_stream || ec == beast::error::timeout ||
                     ec == asio::error::operation_aborted) break;
@@ -470,7 +472,27 @@ public:
                 if (request.find(http::field::expect) != request.end()) {
                     write_error(stream, version, http::status::expectation_failed, "Expect headers are unsupported"); break;
                 }
-                parser.body_limit(limit);
+                // The sender uses Content-Length. Requiring it lets us enforce
+                // the route-specific body bound before Beast allocates the body;
+                // rejecting chunked transfer prevents bypassing that check.
+                if (request.find(http::field::transfer_encoding) != request.end()) {
+                    write_error(stream, version, http::status::bad_request, "chunked transfer encoding is unsupported"); break;
+                }
+                const auto length_header = request[http::field::content_length];
+                if (length_header.empty()) {
+                    write_error(stream, version, http::status::length_required, "Content-Length is required"); break;
+                }
+                std::uint64_t declared_length = 0;
+                const auto* length_begin = length_header.data();
+                const auto* length_end = length_begin + length_header.size();
+                const auto parsed_length = std::from_chars(length_begin, length_end, declared_length);
+                if (parsed_length.ec != std::errc{} || parsed_length.ptr != length_end ||
+                    declared_length == 0) {
+                    write_error(stream, version, http::status::bad_request, "invalid Content-Length"); break;
+                }
+                if (declared_length > limit) {
+                    write_error(stream, version, http::status::payload_too_large, "request body exceeds endpoint limit"); break;
+                }
                 http::read(stream, buffer, parser, ec);
                 if (ec == http::error::body_limit) {
                     write_error(stream, version, http::status::payload_too_large, "request body exceeds endpoint limit"); break;
