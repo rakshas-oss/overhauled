@@ -6,7 +6,7 @@ Enable with `-DENABLE_WASM_HANDOFF=ON -DENABLE_WASM_HANDOFF_HTTP=ON`. It uses Bo
 
 ## Tenant and transport authentication
 
-The listener requires a client certificate issued by the configured client CA. TLS 1.3 is the minimum protocol. Each provisioned client leaf certificate is bound by its SHA-256 fingerprint to exactly one configured user-domain identifier. The `X-Yukki-Domain` header must match the certificate-derived mapping; the header alone never authenticates a tenant. Provision a new fingerprint during certificate rotation before removing the old binding.
+The listener requires a client certificate issued by the configured client CA. TLS 1.3 is the minimum protocol. Each provisioned client leaf certificate is bound by its SHA-256 fingerprint to exactly one configured user-domain identifier. The certificate binding also pins the exact signed Ed25519 sender issuer, subject and key ID. Each request must match both the certificate-derived domain and its provisioned signer tuple. The `X-Yukki-Domain` header must match the certificate-derived mapping; the header alone never authenticates a tenant. Provision a new fingerprint during certificate rotation before removing the old binding.
 
 After transport authentication, the adapter validates the contract version and endpoint-specific request framing, parses the signed envelope, reconstructs typed requests, and passes them to `HandoffReceiver`. The receiver independently checks Ed25519 sender identity, publisher provenance, audience, lifetime, replay state, artifact digests and runtime policy. TLS identity does not replace envelope signatures.
 
@@ -25,7 +25,10 @@ config.server_private_key_file = "/etc/overhauled/private/handoff-server.key";
 config.client_ca_file = "/etc/overhauled/yukki-client-ca.pem";
 config.client_domains.push_back({
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-    "tenant-a"
+    "tenant-a",
+    "tenant-a-deployment-issuer",
+    "node-17",
+    "tenant-a-deployment-key"
 });
 config.connection_workers = 4;
 config.maximum_queued_connections = 64;
