@@ -37,7 +37,7 @@ namespace http = beast::http;
 namespace json = boost::json;
 namespace ssl = asio::ssl;
 using tcp = asio::ip::tcp;
-using TlsStream = beast::ssl_stream<beast::tcp_stream>;
+using TlsStream = ssl::stream<tcp::socket>;
 constexpr char kContract[] = "wasm-handoff/1";
 constexpr std::size_t kPrepareLimit = 1024U * 1024U;
 constexpr std::size_t kChunkLimit = 6U * 1024U * 1024U;
@@ -424,7 +424,7 @@ public:
     void serve_connection(tcp::socket& socket) noexcept {
         try {
             set_socket_timeouts(socket, cfg.socket_timeout_seconds);
-            TlsStream stream(beast::tcp_stream(std::move(socket)), tls);
+            TlsStream stream(std::move(socket), tls);
             boost::system::error_code ec;
             stream.handshake(ssl::stream_base::server, ec);
             if (ec || SSL_get_verify_result(stream.native_handle()) != X509_V_OK) return;
