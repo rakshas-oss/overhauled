@@ -58,7 +58,7 @@ jobs:
             -DBUILD_EXAMPLES=OFF
 
       - name: Build receiver conformance test
-        run: cmake --build build --target broker_service wasm_handoff_receiver_test wasm_handoff_http_server_test --parallel 2
+        run: cmake --build build --target broker_service wasm_handoff_receiver_test wasm_handoff_http_server_test wasm_handoff_http_live_test --parallel 2
 
       - name: Run receiver conformance tests
-        run: ctest --test-dir build --output-on-failure --timeout 180 -R 'wasm_handoff_(receiver|http_server)_test'
+        run: ctest --test-dir build --output-on-failure --timeout 180 -R 'wasm_handoff_(receiver|http_server|http_live)_test'

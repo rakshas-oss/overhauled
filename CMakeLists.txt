@@ -276,6 +276,13 @@ if(BUILD_TESTING AND BUILD_BROKER AND ENABLE_WASM_HANDOFF_HTTP)
     set_tests_properties(wasm_handoff_http_server_test PROPERTIES TIMEOUT 15)
 endif()
 
+if(BUILD_TESTING AND BUILD_BROKER AND ENABLE_WASM_HANDOFF_HTTP AND UNIX)
+    add_executable(wasm_handoff_http_live_test tests/wasm_handoff_http_live_test.cpp)
+    target_link_libraries(wasm_handoff_http_live_test PRIVATE broker_service Boost::json OpenSSL::SSL)
+    add_test(NAME wasm_handoff_http_live_test COMMAND wasm_handoff_http_live_test)
+    set_tests_properties(wasm_handoff_http_live_test PROPERTIES TIMEOUT 60)
+endif()
+
 if(BUILD_TESTING AND BUILD_BROKER AND ENABLE_WASM_HANDOFF)
     add_executable(wasm_handoff_executor_test tests/wasm_handoff_executor_test.cpp)
     target_link_libraries(wasm_handoff_executor_test PRIVATE broker_service Threads::Threads)
