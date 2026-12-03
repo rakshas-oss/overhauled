@@ -1,6 +1,13 @@
 @PACKAGE_INIT@
 include(CMakeFindDependencyMacro)
 find_dependency(Threads REQUIRED)
+if(@ENABLE_WASM_HANDOFF@)
+    find_dependency(OpenSSL 1.1.1 COMPONENTS Crypto)
+endif()
+if(@ENABLE_WASM_HANDOFF_HTTP@)
+    find_dependency(Boost 1.75 COMPONENTS json)
+    find_dependency(OpenSSL 1.1.1 COMPONENTS SSL)
+endif()
 if(@HAS_CUDA@)
     find_dependency(CUDAToolkit REQUIRED)
 endif()
