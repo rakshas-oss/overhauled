@@ -58,7 +58,7 @@ static unsigned request(std::uint16_t port, const std::filesystem::path& ca,
     ssl::context context(ssl::context::tls_client);
     context.load_verify_file(ca.string());
     context.set_verify_mode(ssl::verify_peer);
-    beast::ssl_stream<beast::tcp_stream> stream(io, context);
+    ssl::stream<beast::tcp_stream> stream(io, context);
     if (attach_certificate) {
         stream.set_verify_callback(ssl::host_name_verification("localhost"));
         stream.native_handle();
@@ -107,7 +107,7 @@ int main() {
             f << "subjectAltName=DNS:localhost,IP:127.0.0.1\n"
                  "extendedKeyUsage=serverAuth\n";
         }
-        const auto base = "openssl req -new -newkey rsa:2048 -nodes ";
+        const std::string base = "openssl req -new -newkey rsa:2048 -nodes ";
         command("openssl req -x509 -newkey rsa:2048 -nodes -keyout '" + ca_key.string() +
                 "' -out '" + ca.string() + "' -subj /CN=HandoffTestCA -days 1");
         command(base + "-keyout '" + server_key.string() + "' -out '" + server_csr.string() +
