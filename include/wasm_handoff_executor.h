@@ -20,7 +20,7 @@ public:
 
     struct Snapshot {
         std::size_t queued_tasks;
-        std::size_t queued_bytes;
+        std::size_t retained_bytes;
         std::size_t active_tasks;
         std::size_t accepted_tasks;
         std::size_t rejected_tasks;
@@ -52,7 +52,7 @@ private:
     std::condition_variable ready_;
     std::deque<Entry> queue_;
     std::vector<std::thread> workers_;
-    std::size_t queued_bytes_ = 0;
+    std::size_t retained_bytes_ = 0;
     std::size_t active_ = 0;
     std::size_t accepted_ = 0;
     std::size_t rejected_ = 0;
