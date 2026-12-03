@@ -44,7 +44,7 @@ jobs:
       - name: Install native build prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++ libssl-dev libboost-all-dev
+          sudo apt-get install -y cmake ninja-build g++ libssl-dev libboost-json-dev
 
       - name: Configure receiver and broker
         run: |
