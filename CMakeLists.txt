@@ -21,6 +21,7 @@ option(ENABLE_QNN "Enable Qualcomm ONNX Runtime QNN execution on Windows ARM64" 
 set(ONNXRUNTIME_QNN_ROOT "" CACHE PATH "Extracted Qualcomm.ML.OnnxRuntime.QNN package root")
 option(ENABLE_WASM_RUNTIME "Enable native Wasmtime compilation and runtime composition" OFF)
 option(ENABLE_WASM_HANDOFF "Enable authenticated WASM artifact handoff receiver primitives" OFF)
+option(ENABLE_WASM_HANDOFF_HTTP "Enable the TLS 1.3 mTLS HTTP handoff ingress (requires ENABLE_WASM_HANDOFF)" OFF)
 set(WASMTIME_ROOT "" CACHE PATH "Root of a Wasmtime C API installation")
 
 if(ENABLE_ETHOSU_DRM AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -151,6 +152,13 @@ if(BUILD_BROKER)
 
     if(ENABLE_WASM_HANDOFF)
         find_package(OpenSSL 1.1.1 REQUIRED COMPONENTS Crypto)
+        if(ENABLE_WASM_HANDOFF_HTTP)
+            find_package(Boost 1.75 REQUIRED COMPONENTS system json)
+            find_package(OpenSSL 1.1.1 REQUIRED COMPONENTS SSL)
+            target_sources(broker_service PRIVATE src/wasm_handoff_http_server.cpp)
+            target_link_libraries(broker_service PUBLIC Boost::system Boost::json OpenSSL::SSL)
+            target_compile_definitions(broker_service PUBLIC OVERHAULED_HAS_WASM_HANDOFF_HTTP=1)
+        endif()
         target_sources(broker_service PRIVATE
             src/wasm_handoff_receiver.cpp
             src/wasm_handoff_executor.cpp)
@@ -270,6 +278,10 @@ if(BUILD_TESTING AND BUILD_BROKER AND ENABLE_WASM_HANDOFF)
     add_executable(wasm_handoff_receiver_test tests/wasm_handoff_receiver_test.cpp)
     target_link_libraries(wasm_handoff_receiver_test PRIVATE broker_service OpenSSL::Crypto)
     add_test(NAME wasm_handoff_receiver_test COMMAND wasm_handoff_receiver_test)
+endif()
+
+if(ENABLE_WASM_HANDOFF_HTTP AND NOT (BUILD_BROKER AND ENABLE_WASM_HANDOFF))
+    message(FATAL_ERROR "ENABLE_WASM_HANDOFF_HTTP=ON requires BUILD_BROKER=ON and ENABLE_WASM_HANDOFF=ON.")
 endif()
 
 if(BUILD_TESTING AND BUILD_BROKER)
