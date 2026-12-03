@@ -47,3 +47,12 @@ cmake --build build-handoff --target broker_service --parallel 2
 ```
 
 This adapter connects HTTP/mTLS transport to receiver primitives; it does not make prepared artifacts, active releases, replay state, or runtime state durable. It also does not make the shared-Store Wasmtime embedding a hostile multi-tenant sandbox. Use operator-authorized artifacts or a separately supervised process boundary until those runtime isolation guarantees are implemented and qualified.
+
+
+## Standalone Linux bootstrap
+
+The optional `wasm_handoff_httpd` target provides a Linux service bootstrap. It reads one JSON configuration file containing trust anchors, receipt signing material, TLS paths, replay journal path and certificate-to-domain bindings. The file is opened without following symlinks and must be a regular file owned by the service account with mode `0600`; group/world access is rejected. Private keys are never accepted on the command line.
+
+Build with `cmake --build build-handoff --target wasm_handoff_httpd`. Run it as a dedicated unprivileged service account and protect the TLS key and replay-journal directory with the same account-level permissions. The JSON schema requires `tls` (bind address, port, certificate chain, private key, client CA, optional worker/queue bounds), `replay_journal`, `sender_keys`, `publisher_keys`, `receipt_signer`, and `client_domains`. Sender keys require issuer, subject, key ID, audience `overhauled`, and a 32-byte public key encoded as 64 hex characters. Publisher keys use audience `wasm-artifact-publisher`; the receipt signer private key is 32 bytes encoded as 64 hex characters. Each client-domain entry binds a leaf-certificate SHA-256 fingerprint to the user domain and exact sender issuer, subject and key ID.
+
+The bootstrap deliberately installs no runtime activation callback and marks Wasmtime unavailable, so it cannot activate workloads. A separately supervised runtime adapter is required before deployment activation is enabled. This bootstrap is Linux-only; the listener library remains independently embeddable on supported platforms.

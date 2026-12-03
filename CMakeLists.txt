@@ -269,6 +269,12 @@ if(BUILD_EXAMPLES)
     target_link_libraries(example_adi_server PRIVATE adi_server)
 endif()
 
+if(BUILD_BROKER AND ENABLE_WASM_HANDOFF_HTTP AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(wasm_handoff_httpd src/wasm_handoff_httpd.cpp)
+    target_link_libraries(wasm_handoff_httpd PRIVATE broker_service Boost::json OpenSSL::SSL)
+    install(TARGETS wasm_handoff_httpd RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
+
 if(BUILD_TESTING AND BUILD_BROKER AND ENABLE_WASM_HANDOFF_HTTP)
     add_executable(wasm_handoff_http_server_test tests/wasm_handoff_http_server_test.cpp)
     target_link_libraries(wasm_handoff_http_server_test PRIVATE broker_service OpenSSL::SSL)
