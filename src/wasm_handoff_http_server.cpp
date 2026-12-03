@@ -13,12 +13,14 @@
 #include <cctype>
 #include <charconv>
 #include <cstdint>
+#include <chrono>
 #include <limits>
 #include <map>
 #include <memory>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -418,6 +420,15 @@ public:
     void run() {
         bool expected = false;
         if (!running.compare_exchange_strong(expected, true)) invalid("accept loop already running");
+        // A synchronous accept can remain blocked when another thread closes
+        // the listening descriptor on some platforms. Non-blocking accept keeps
+        // stop() deterministic without tying up a worker or broker thread.
+        boost::system::error_code mode_ec;
+        acceptor.non_blocking(true, mode_ec);
+        if (mode_ec) {
+            running.store(false);
+            throw std::runtime_error("could not enable non-blocking handoff acceptor");
+        }
         while (!stopping.load()) {
             tcp::socket socket(io);
             boost::system::error_code ec;
@@ -425,6 +436,10 @@ public:
             if (ec) {
                 if (stopping.load() || ec == asio::error::operation_aborted ||
                     ec == asio::error::bad_descriptor) break;
+                if (ec == asio::error::would_block || ec == asio::error::try_again) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                    continue;
+                }
                 if (ec == asio::error::interrupted || ec == asio::error::connection_aborted)
                     continue;
                 break;
