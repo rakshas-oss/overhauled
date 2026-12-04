@@ -222,8 +222,16 @@ struct NumaPayloadArena::State {
         arena->capacity = bytes;
         arena->node = node;
         arena->interleaved = interleaved;
-        arena->free_ranges.push_back(FreeRange{0, bytes});
-        arenas.push_back(std::move(arena));
+        try {
+            // Keep Lease destruction allocation-free; the maximum number of
+            // disjoint live ranges cannot exceed the page count.
+            arena->free_ranges.reserve(bytes / page_size);
+            arena->free_ranges.push_back(FreeRange{0, bytes});
+            arenas.push_back(std::move(arena));
+        } catch (...) {
+            ::munmap(memory, bytes);
+            return std::numeric_limits<std::size_t>::max();
+        }
         return arenas.size() - 1;
 #elif OVERHAULED_HAS_WINDOWS_NUMA
         (void)policy;
