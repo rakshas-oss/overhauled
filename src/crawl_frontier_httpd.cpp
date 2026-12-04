@@ -27,6 +27,19 @@ namespace {
 volatile std::sig_atomic_t stop_requested = 0;
 void on_signal(int) { stop_requested = 1; }
 
+void validate_private_key_file(const std::string& path) {
+    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) throw std::runtime_error("cannot open TLS private key without following symlinks");
+    struct stat st {};
+    if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
+        st.st_uid != ::geteuid() || (st.st_mode & 0077) != 0 ||
+        st.st_size <= 0 || st.st_size > 1024 * 1024) {
+        ::close(fd);
+        throw std::runtime_error("TLS private key must be a regular file owned by this account, mode 0600, <=1 MiB");
+    }
+    ::close(fd);
+}
+
 std::string read_protected_config(const char* path) {
     const int fd = ::open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) throw std::runtime_error("cannot open configuration without following symlinks");
@@ -120,6 +133,7 @@ int main(int argc, char** argv) {
         server_config.port = static_cast<std::uint16_t>(port);
         server_config.server_certificate_chain_file = str(tls, "server_certificate_chain_file");
         server_config.server_private_key_file = str(tls, "server_private_key_file");
+        validate_private_key_file(server_config.server_private_key_file);
         server_config.client_ca_file = str(tls, "client_ca_file");
         server_config.connection_workers = bounded_size(tls, "connection_workers", 32, 64);
         server_config.maximum_queued_connections = bounded_size(tls, "maximum_queued_connections", 64, 128);
