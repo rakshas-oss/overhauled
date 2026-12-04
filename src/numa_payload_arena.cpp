@@ -253,8 +253,7 @@ struct NumaPayloadArena::State {
 
     bool verify(const Arena& arena,
                 std::size_t offset,
-                std::size_t allocation_size,
-                uint32_t requested_node) const {
+                std::size_t allocation_size) const {
 #if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA
         if (page_size == 0 || allocation_size == 0) return false;
         const std::size_t count = allocation_size / page_size;
@@ -283,7 +282,7 @@ struct NumaPayloadArena::State {
                     return false;
                 }
                 if (seen.emplace(actual_node, true).second) ++observed_nodes;
-            } else if (actual_node != static_cast<int>(requested_node)) {
+            } else if (!arena.node || actual_node != static_cast<int>(*arena.node)) {
                 return false;
             }
         }
@@ -292,7 +291,6 @@ struct NumaPayloadArena::State {
         (void)arena;
         (void)offset;
         (void)allocation_size;
-        (void)requested_node;
         return false;
 #endif
     }
@@ -390,7 +388,7 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
 
     auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
     std::memcpy(destination, payload, payload_size);
-    if (!state_->verify(arena, *offset, allocation_size, requested_node)) {
+    if (!state_->verify(arena, *offset, allocation_size)) {
         arena.release(*offset, allocation_size);
         return fail(PlacementReason::PlacementFailed);
     }
