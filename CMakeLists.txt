@@ -12,6 +12,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ENABLE_CUDA "Enable CUDA acceleration when a CUDA compiler/toolkit is available" ON)
 option(ENABLE_NVLINK_HARDWARE_TESTS "Build opt-in tests that require real CUDA GPUs connected by NVLink" OFF)
+option(ENABLE_NUMA_HARDWARE_TESTS "Build strict tests that require Linux NUMA policy and page-residency verification" OFF)
 option(ENABLE_TENSORRT "Enable TensorRT runtime server" OFF)
 option(BUILD_BROKER "Build broker interoperability service and server" ON)
 option(BUILD_EXAMPLES "Build example binaries" ON)
@@ -142,7 +143,7 @@ set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats nvlink_placeme
 if(BUILD_BROKER)
     add_library(broker_service
         src/broker_protocol.cpp src/brk2_protocol.cpp src/broker_service.cpp
-        src/broker_server.cpp src/worker_topology.cpp src/worker_scheduler.cpp src/geospatial_frame.cpp src/media_stream.cpp
+        src/numa_payload_arena.cpp src/broker_server.cpp src/worker_topology.cpp src/worker_scheduler.cpp src/geospatial_frame.cpp src/media_stream.cpp
         src/wasm_sandbox.cpp)
     add_library(Overhauled::broker_service ALIAS broker_service)
     target_include_directories(broker_service PUBLIC
@@ -251,6 +252,21 @@ if(ENABLE_NVLINK_HARDWARE_TESTS)
     target_link_libraries(nvlink_hardware_smoke_test PRIVATE nvlink_placement)
     add_test(NAME nvlink_hardware_smoke_test COMMAND nvlink_hardware_smoke_test)
     set_tests_properties(nvlink_hardware_smoke_test PROPERTIES LABELS "hardware;cuda;nvlink")
+endif()
+
+if(ENABLE_NUMA_HARDWARE_TESTS)
+    if(NOT BUILD_TESTING OR NOT BUILD_BROKER)
+        message(FATAL_ERROR "ENABLE_NUMA_HARDWARE_TESTS=ON requires BUILD_TESTING=ON and BUILD_BROKER=ON.")
+    endif()
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "ENABLE_NUMA_HARDWARE_TESTS is supported only on Linux.")
+    endif()
+    add_executable(numa_payload_arena_hardware_test tests/numa_payload_arena_hardware_test.cpp)
+    target_link_libraries(numa_payload_arena_hardware_test PRIVATE broker_service)
+    add_test(NAME numa_payload_arena_hardware_test COMMAND numa_payload_arena_hardware_test)
+    set_tests_properties(numa_payload_arena_hardware_test PROPERTIES
+        LABELS "hardware;numa"
+        TIMEOUT 60)
 endif()
 
 if(HAS_TENSORRT)

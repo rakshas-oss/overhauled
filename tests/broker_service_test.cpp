@@ -85,7 +85,7 @@ int main() {
 
     BrokerServiceConfig config;
     config.force_cpu_fallback = true;
-    config.protocol_limits.max_payload_bytes = 1024;
+    config.protocol_limits.max_payload_bytes = 512U * 1024U;
     BrokerService service(config);
 
     assert(!service.has_gpu_topology());
@@ -111,6 +111,96 @@ int main() {
     assert(output[0] == 2.0);
     assert(output[1] == 4.0);
     assert(output[2] == 6.0);
+
+    // Requests without a directive retain the original path and do not emit
+    // a synthetic placement result.
+    assert(!ok.locality_placement_result.has_value());
+
+    BrokerRequest prefer_placement = req;
+    prefer_placement.task_id = "task-prefer-placement";
+    prefer_placement.locality_placement = PlacementIntent{
+        PlacementMode::Prefer, 0U, static_cast<uint64_t>(req.payload.size())};
+    const BrokerResponse prefer_result = service.handle_request(prefer_placement);
+    assert(prefer_result.status == TaskStatus::Ok);
+    assert(prefer_result.locality_placement_result.has_value());
+    if (prefer_result.locality_placement_result->outcome == PlacementOutcome::Honored) {
+        assert(prefer_result.locality_placement_result->applied_numa_node == 0U);
+        assert(!prefer_result.locality_placement_result->reason.has_value());
+    } else {
+        assert(prefer_result.locality_placement_result->outcome == PlacementOutcome::Fallback);
+        assert(prefer_result.locality_placement_result->reason.has_value());
+        assert(!prefer_result.locality_placement_result->applied_numa_node);
+    }
+
+    BrokerRequest bound_placement = req;
+    bound_placement.task_id = "task-bound-placement";
+    bound_placement.locality_placement = PlacementIntent{
+        PlacementMode::Bind, 0U, static_cast<uint64_t>(req.payload.size())};
+    const BrokerResponse bound_result = service.handle_request(bound_placement);
+    assert(bound_result.locality_placement_result.has_value());
+    if (bound_result.locality_placement_result->outcome == PlacementOutcome::Honored) {
+        assert(bound_result.status == TaskStatus::Ok);
+        assert(bound_result.locality_placement_result->applied_numa_node == 0U);
+        assert(!bound_result.locality_placement_result->reason.has_value());
+    } else {
+        assert(bound_result.status == TaskStatus::Rejected);
+        assert(bound_result.locality_placement_result->outcome == PlacementOutcome::Rejected);
+        assert(bound_result.locality_placement_result->reason.has_value());
+        assert(!bound_result.locality_placement_result->applied_numa_node);
+    }
+
+    BrokerRequest interleave_placement = req;
+    interleave_placement.task_id = "task-interleave-placement";
+    interleave_placement.payload.assign(256U * 1024U, 0U);
+    interleave_placement.locality_placement = PlacementIntent{
+        PlacementMode::Interleave, std::nullopt,
+        static_cast<uint64_t>(interleave_placement.payload.size())};
+    const BrokerResponse interleave_result = service.handle_request(interleave_placement);
+    assert(interleave_result.locality_placement_result.has_value());
+    if (interleave_result.locality_placement_result->outcome == PlacementOutcome::Honored) {
+        assert(interleave_result.status == TaskStatus::Ok);
+        assert(!interleave_result.locality_placement_result->applied_numa_node);
+        assert(!interleave_result.locality_placement_result->reason.has_value());
+    } else {
+        assert(interleave_result.status == TaskStatus::Rejected);
+        assert(interleave_result.locality_placement_result->outcome == PlacementOutcome::Rejected);
+        assert(interleave_result.locality_placement_result->reason.has_value());
+    }
+
+    // BrokerService also validates in-process placement intents rather than
+    // trusting that every caller arrived through the BRK2 decoder.
+    BrokerRequest partial_prefer = req;
+    partial_prefer.locality_placement = PlacementIntent{
+        PlacementMode::Prefer, 0U, static_cast<uint64_t>(req.payload.size() - 1U)};
+    const BrokerResponse partial_prefer_result = service.handle_request(partial_prefer);
+    assert(partial_prefer_result.status == TaskStatus::Ok);
+    assert(partial_prefer_result.locality_placement_result.has_value());
+    assert(partial_prefer_result.locality_placement_result->outcome == PlacementOutcome::Fallback);
+    assert(partial_prefer_result.locality_placement_result->reason == PlacementReason::SizeLimit);
+
+    BrokerRequest partial_bind = req;
+    partial_bind.locality_placement = PlacementIntent{
+        PlacementMode::Bind, 0U, static_cast<uint64_t>(req.payload.size() - 1U)};
+    const BrokerResponse partial_bind_result = service.handle_request(partial_bind);
+    assert(partial_bind_result.status == TaskStatus::Rejected);
+    assert(partial_bind_result.locality_placement_result.has_value());
+    assert(partial_bind_result.locality_placement_result->outcome == PlacementOutcome::Rejected);
+    assert(partial_bind_result.locality_placement_result->reason == PlacementReason::SizeLimit);
+
+    BrokerRequest invalid_mode = req;
+    invalid_mode.locality_placement = PlacementIntent{
+        static_cast<PlacementMode>(99), 0U, static_cast<uint64_t>(req.payload.size())};
+    const BrokerResponse invalid_mode_result = service.handle_request(invalid_mode);
+    assert(invalid_mode_result.status == TaskStatus::Rejected);
+    assert(invalid_mode_result.error == "invalid locality placement mode");
+
+    BrokerRequest invalid_interleave = req;
+    invalid_interleave.locality_placement = PlacementIntent{
+        PlacementMode::Interleave, 0U, static_cast<uint64_t>(req.payload.size())};
+    const BrokerResponse invalid_interleave_result = service.handle_request(invalid_interleave);
+    assert(invalid_interleave_result.status == TaskStatus::Rejected);
+    assert(invalid_interleave_result.error ==
+           "interleave locality placement must not specify a NUMA node");
 
     BrokerRequest invalid_timeout_req = req;
     invalid_timeout_req.timeout_ms = 0;
@@ -179,6 +269,29 @@ int main() {
         assert(decode_ok);
         assert(decoded.latitude == frame.latitude);
         assert(decoded.payload == frame.payload);
+
+        // Typed NXR1 consumers still read their protocol vector. They must
+        // report unsupported_scope rather than claiming the unused arena copy
+        // was honored.
+        BrokerRequest geo_prefer = geo_req;
+        geo_prefer.locality_placement = PlacementIntent{
+            PlacementMode::Prefer, 0U, static_cast<uint64_t>(geo_prefer.payload.size())};
+        const BrokerResponse geo_prefer_response = service.handle_request(geo_prefer);
+        assert(geo_prefer_response.status == TaskStatus::Ok);
+        assert(geo_prefer_response.locality_placement_result.has_value());
+        assert(geo_prefer_response.locality_placement_result->outcome == PlacementOutcome::Fallback);
+        assert(geo_prefer_response.locality_placement_result->reason ==
+               PlacementReason::UnsupportedScope);
+
+        BrokerRequest geo_bind = geo_req;
+        geo_bind.locality_placement = PlacementIntent{
+            PlacementMode::Bind, 0U, static_cast<uint64_t>(geo_bind.payload.size())};
+        const BrokerResponse geo_bind_response = service.handle_request(geo_bind);
+        assert(geo_bind_response.status == TaskStatus::Rejected);
+        assert(geo_bind_response.locality_placement_result.has_value());
+        assert(geo_bind_response.locality_placement_result->outcome == PlacementOutcome::Rejected);
+        assert(geo_bind_response.locality_placement_result->reason ==
+               PlacementReason::UnsupportedScope);
 
         // A malformed NXR1 payload (bad magic) must be rejected, not crash
         // or silently fall through to the double-array compute path.

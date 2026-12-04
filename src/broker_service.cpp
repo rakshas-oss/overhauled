@@ -6,6 +6,7 @@
 #include "adi_server.h"
 #include "geospatial_frame.h"
 #include "media_stream.h"
+#include "numa_payload_arena.h"
 #include "wasm_sandbox.h"
 
 #include <algorithm>
@@ -19,11 +20,11 @@
 namespace nvlink::broker {
 namespace {
 
-std::vector<double> decode_payload_as_doubles(const std::vector<uint8_t>& payload) {
-    if (payload.size() % sizeof(double) != 0) {
+std::vector<double> decode_payload_as_doubles(const uint8_t* payload, std::size_t payload_size) {
+    if (payload_size % sizeof(double) != 0) {
         throw NVLinkError("payload must be a packed array of doubles");
     }
-    std::vector<double> values(payload.size() / sizeof(double), 0.0);
+    std::vector<double> values(payload_size / sizeof(double), 0.0);
     static_assert(sizeof(double) == sizeof(uint64_t), "inference payload requires binary64 doubles");
     static_assert(std::numeric_limits<double>::is_iec559, "inference payload requires IEEE-754 doubles");
     for (std::size_t i = 0; i < values.size(); ++i) {
@@ -59,10 +60,25 @@ std::vector<double> cpu_compute(std::vector<double> values) {
     return values;
 }
 
+bool supports_numa_payload_placement(const std::string& kind) {
+    return kind != nvlink::geospatial::kGeospatialFrameKind &&
+           kind != nvlink::media::kMediaStreamKind &&
+           kind != nvlink::wasm::kWasmTaskKind &&
+           kind != nvlink::wasm::kWasmLifecycleKind &&
+           kind != nvlink::wasm::kWasmLifecyclePrepareKind &&
+           kind != nvlink::wasm::kWasmLifecycleDrainKind &&
+           kind != nvlink::wasm::kWasmLifecycleReleaseKind &&
+           kind != nvlink::wasm::kWasmLifecycleQueryKind;
+}
+
 } // namespace
 
 BrokerService::BrokerService(const BrokerServiceConfig& config)
     : config_(config) {
+    numa_payload_arena_ = std::make_shared<NumaPayloadArena>(
+        config_.numa_payload_arena_bytes_per_node,
+        config_.numa_payload_arena_bytes_total);
+
     const int gpu_total = (config_.synthetic_gpu_count >= 0) ? config_.synthetic_gpu_count
                                                             : get_gpu_count();
     if (!config_.force_cpu_fallback && gpu_total > 0) {
@@ -109,10 +125,45 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
     }
 
     const auto deadline = started + std::chrono::milliseconds(request.timeout_ms);
+
+    std::optional<PlacementResult> placement_result;
+    std::unique_ptr<NumaPayloadArena::Lease> placement_lease;
+    const uint8_t* compute_payload_data = request.payload.data();
+    const std::size_t compute_payload_size = request.payload.size();
+    if (request.locality_placement.has_value()) {
+        const PlacementIntent& intent = *request.locality_placement;
+        if (!supports_numa_payload_placement(request.kind)) {
+            placement_result = PlacementResult{
+                intent.mode == PlacementMode::Prefer
+                    ? PlacementOutcome::Fallback : PlacementOutcome::Rejected,
+                std::nullopt,
+                PlacementReason::UnsupportedScope
+            };
+        } else {
+            auto allocation = numa_payload_arena_->allocate(
+                request.payload.data(), request.payload.size(), intent);
+            placement_result = allocation.result;
+            placement_lease = std::move(allocation.lease);
+            if (placement_lease) {
+                compute_payload_data = placement_lease->data();
+            }
+        }
+
+        if (!placement_lease && intent.mode != PlacementMode::Prefer) {
+            response.status = TaskStatus::Rejected;
+            response.error = "mandatory NUMA payload placement could not be verified; refusing unplaced allocation";
+            response.locality_placement_result = placement_result;
+            return response;
+        }
+    }
+
     const auto finish_response = [&](BrokerResponse result) {
         const auto ended = std::chrono::steady_clock::now();
         result.latency_ms = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::milliseconds>(ended - started).count());
+        if (placement_result.has_value()) {
+            result.locality_placement_result = placement_result;
+        }
         if (ended >= deadline) {
             result.status = TaskStatus::Timeout;
             result.result.clear();
@@ -236,7 +287,7 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
          request.device_preference == "gpu" || request.device_preference == "npu");
 
     try {
-        const std::vector<double> input = decode_payload_as_doubles(request.payload);
+        const std::vector<double> input = decode_payload_as_doubles(compute_payload_data, compute_payload_size);
 
         const auto run_model_on_cpu = [&]() {
             response.result = encode_doubles_as_payload(qnn_cpu_executor->run(input));
