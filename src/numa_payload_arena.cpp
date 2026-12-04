@@ -462,15 +462,14 @@ struct NumaPayloadArena::State {
 #elif OVERHAULED_HAS_MACOS_RESIDENCY
         if (page_size == 0 || allocation_size == 0) return false;
         const std::size_t count = allocation_size / page_size;
-        std::vector<unsigned char> residency(count, 0);
+        std::vector<char> residency(count, 0);
         const auto* address = static_cast<const char*>(arena.base) + offset;
-        if (::mincore(const_cast<char*>(address), allocation_size,
-                      residency.data()) != 0) {
+        if (::mincore(address, allocation_size, residency.data()) != 0) {
             return false;
         }
         return std::all_of(residency.begin(), residency.end(),
-                           [](unsigned char state) {
-                               return (state & MINCORE_INCORE) != 0;
+                           [](char state) {
+                               return (static_cast<unsigned char>(state) & MINCORE_INCORE) != 0;
                            });
 #else
         (void)arena;
