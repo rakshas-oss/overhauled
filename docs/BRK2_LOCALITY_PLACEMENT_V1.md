@@ -87,6 +87,21 @@ The first allocator implementation is intentionally scoped to the generic broker
 
 The page residency check is an allocator verification at placement time. It is not a promise that the operating system will never migrate pages later, nor does it place caller-owned datasets, WASM linear memory, accelerator staging buffers, GPU VRAM, or NPU memory.
 
+## Opt-in NUMA hardware validation
+
+The regular portable test suite accepts explicit fallback/rejection when the runner cannot verify NUMA policy or page residency. A Linux NUMA-capable runner can execute the strict positive-path test with:
+
+```sh
+cmake -S . -B build-numa \
+  -DBUILD_BROKER=ON \
+  -DBUILD_TESTING=ON \
+  -DENABLE_NUMA_HARDWARE_TESTS=ON
+cmake --build build-numa --target numa_payload_arena_hardware_test
+ctest --test-dir build-numa -R numa_payload_arena_hardware_test --output-on-failure
+```
+
+This opt-in test requires `get_mempolicy`, `mbind`, and `move_pages` to be permitted. It fails unless a bind allocation is physically verified on an allowed node, the released slot is reused, and (when at least two nodes are allowed) interleave is verified across at least two distinct nodes. It is intentionally not enabled on generic CI runners that may expose only one NUMA node or restrict the residency-query syscall.
+
 ## Implementation boundary
 
 This is the first verified backend slice, not complete cross-platform NUMA qualification. Additional platform backends and typed-payload consumers must independently allocate, consume, and verify the exact memory they claim to place. No backend may report `honored` from CPU affinity, a requested node hint, or a successful policy-setting call alone.
