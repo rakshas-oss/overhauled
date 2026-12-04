@@ -2,10 +2,11 @@
 
 ## Release state
 
-- **Latest published GitHub release:** [v1.12.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0) (published 2026-12-01). No binary assets are manually attached.
-- **CMake project version:** 1.13.0 (release candidate; not yet published).
-- **Conan recipe version:** 1.13.0 candidate; remote upload is not claimed.
-- **Root vcpkg manifest:** 1.13.0 candidate; the external vcpkg registry remains separately pinned to 1.6.0.
+- **Latest published GitHub release:** [v1.13.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0) (published 2026-12-04). No binary assets are manually attached.
+- **Main-branch CMake project version:** 1.13.0.
+- **Main-branch Conan recipe version:** 1.13.0; remote upload is not claimed.
+- **Main-branch root vcpkg manifest:** 1.13.0; the external vcpkg registry remains separately pinned to 1.6.0.
+- **Immutable-tag caveat:** the v1.13.0 tag snapshot itself still reports 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json. The synchronized 1.13.0 metadata merged into main after the tag was cut; the tag has not been rewritten.
 - **Published vcpkg registry baseline and Homebrew formula:** remain pinned to the last verified immutable source/archive baseline (1.6.0); no 1.13.0 registry port or formula update is included.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update, Debian/RPM repository or other package-manager publication is implied by GitHub release metadata.
@@ -14,7 +15,7 @@
 
 The published v1.12.0 release adds deadline-aware authenticated WASM handoff activation, non-blocking activation admission and an opt-in bounded supervised worker-process primitive. CMake, Conan and the root vcpkg manifest at the published tag are 1.12.0. The release does not imply an external package upload or alter the separately maintained vcpkg/Homebrew baseline (1.6.0).
 
-The 1.13.0 candidate adds a separate optional native TLS 1.3 mTLS HTTP ingress for the existing WASM handoff receiver. It does not replace BRK1/BRK2, add a BRK listener route, or modify BRK1/BRK2/WSM1/NXR1/MED1 wire identities. The HTTP feature is OFF by default and has additional Boost.JSON/OpenSSL dependencies only when enabled. YuKKi-OS remains a separately versioned control-plane/client project.
+The published v1.13.0 adds a separate optional native TLS 1.3 mTLS HTTP ingress for the existing WASM handoff receiver. It exposes only the prepare, chunks and activate v1 POST routes; binds each client leaf-certificate fingerprint to a configured tenant and expected Ed25519 sender tuple; and continues to verify signed deployment intent, publisher provenance, audience, expiry, replay state and artifact digests. It does not replace BRK1/BRK2, add a BRK listener route, or modify BRK1/BRK2/WSM1/NXR1/MED1 wire identities. The HTTP feature is OFF by default and adds Boost.JSON/OpenSSL SSL dependencies only when enabled. YuKKi-OS remains a separately versioned control-plane/client project.
 
 
 
@@ -28,11 +29,11 @@ The published v1.12.0 is a minor feature release for the authenticated WASM hand
 - The worker runner is not yet connected to production Wasmtime compilation/activation. It is not a complete sandbox: filesystem/network namespaces, seccomp, UID/GID dropping and Windows Job Objects remain future work. Do not describe the current runtime bridge as hard-preemptible or multi-tenant isolated.
 - Existing BRK1/BRK2/WSM1/NXR1/MED1 wire identities remain unchanged.
 
-The latest published release is v1.12.0. The next candidate is 1.13.0 and must pass its ingress-specific CI and package checks before a tag is created.
+The v1.13.0 GitHub tag and release were published on 2026-12-04. No binary assets are manually attached. The immutable tag snapshot retains 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json because metadata synchronization landed on main after tag creation; the tag was not rewritten. Main now reports 1.13.0 in those files. This does not imply an upload to external package managers.
 
 
 
-## v1.13.0 candidate assessment
+## v1.13.0 published release assessment
 
 The proposed 1.13.0 is a transport feature release that adds a native opt-in TLS 1.3 mTLS HTTP adapter for the authenticated WASM handoff receiver:
 
@@ -70,7 +71,7 @@ The v1.12.0 tag and GitHub Release were published on 2026-12-01. No binary asset
 
 ## Published release history
 
-- v1.13.0 — release candidate only; opt-in TLS 1.3 mTLS HTTP ingress for signed WASM handoff, with bounded sessions and tenant-to-certificate/sender binding. Not yet tagged or published.
+- v1.13.0 — published 2026-12-04; opt-in TLS 1.3 mTLS HTTP ingress for signed WASM handoff, with bounded sessions and tenant-to-certificate/sender binding.
 - v1.12.0 — published 2026-12-01; deadline-aware handoff activation and bounded supervised worker-process primitive.
 
 - v1.11.2 — published 2026-11-28; CMake, Conan and root vcpkg metadata synchronization plus documentation refresh. No manually attached binary assets; no external registry upload implied.
