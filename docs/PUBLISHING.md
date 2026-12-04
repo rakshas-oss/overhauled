@@ -7,15 +7,15 @@ This guide distinguishes a published GitHub source release from independent pack
 | Channel | Current state | Package |
 |---|---|---|
 | GitHub Releases | v1.14.0 published (2026-12-04) | Tag/source archive; no attached binary assets |
-| CMake package | Project version 1.15.0 tag-preparation version | OverhauledTensorRuntime |
-| Conan | Recipe version 1.15.0 tag-preparation version; no remote upload claimed | nvlink_placement/1.15.0 tag-preparation version |
-| Root vcpkg manifest | Version 1.15.0 tag-preparation version; registry port remains separate | nvlink-placement |
+| CMake package | Project version 1.15.0 (tag preparation; no tag yet) | OverhauledTensorRuntime |
+| Conan | Recipe version 1.15.0 (tag preparation; no remote upload claimed) | nvlink_placement/1.15.0 (prepared) |
+| Root vcpkg manifest | Version 1.15.0 (tag preparation); registry port remains separate | nvlink-placement |
 | vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; no 1.15.0 registry update prepared | nvlink-placement |
 | Homebrew | Formula remains pinned to verified 1.6.0 source archive; no dedicated maintained tap | nvlink-placement |
 | Conan Center Index | Not submitted; review and CLA required | nvlink_placement |
 | Debian/RPM | CPack can generate local packages on Linux; no hosted apt/dnf repository | OverhauledTensorRuntime |
 
-The v1.14.0 GitHub Release is published; 1.15.0 is prepared in repository metadata for the next tag. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository or another package channel. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository, or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
+The v1.14.0 GitHub Release is published; 1.15.0 is prepared in repository metadata for the next tag. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
 
 The vcpkg registry port and Homebrew formula remain pinned to this verified archive:
 
@@ -25,7 +25,7 @@ The vcpkg registry port and Homebrew formula remain pinned to this verified arch
 
 ## vcpkg Git registry
 
-The repository-hosted registry is independent of the root vcpkg manifest. The current registry port and baseline remain pinned to the last verified 1.6.0 archive. Publishing the v1.13.0 GitHub tag and preparing root vcpkg.json at 1.15.0 do not change or publish that registry port.
+The repository-hosted registry is independent of the root vcpkg manifest. The current registry port and baseline remain pinned to the last verified 1.6.0 archive. Publishing the v1.14.0 GitHub tag and preparing root vcpkg.json at 1.15.0 do not change or publish that registry port.
 
 A consumer's vcpkg-configuration.json should pin the registry to an immutable commit containing the port and version database. Do not substitute the main branch as a reproducible baseline. The registry port intentionally builds CPU-only and does not enable CUDA, TensorRT, Wasmtime or optional OpenSSL handoff.
 
@@ -36,7 +36,7 @@ For a future registry update, wait until a properly synchronized immutable relea
 
 ## Homebrew
 
-The checked-in formula remains pinned to the immutable 1.6.0 source archive and its verified digest. Automated macOS installation checks remain paused because the broker server has a known macOS SDK std::chrono build mismatch. Do not update the formula to the v1.15.0 tag-preparation version until the macOS build issue is fixed, a synchronized immutable tag exists, and the exact source archive SHA256 is verified.
+The checked-in formula remains pinned to the immutable 1.6.0 source archive and its verified digest. The native macOS broker/allocator CI now builds and passes; however, Homebrew consumer installation validation remains a separate gate. Do not update the formula to v1.15.0 until a synchronized immutable tag exists, the exact source archive SHA256 is verified, and the formula passes a clean macOS consumer install.
 
 There is no dedicated maintained third-party tap or Homebrew Core acceptance. A checked-in formula does not mean it is published in a tap.
 
