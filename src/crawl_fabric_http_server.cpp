@@ -474,8 +474,14 @@ public:
             const auto lease = frontier.claim(worker_id,
                 std::chrono::milliseconds(static_cast<std::int64_t>(wait_ms)));
             json::object body;
-            if (lease) body["lease"] = json::parse(serialize_lease(*lease));
-            else body["lease"] = nullptr;
+            if (lease) {
+                body["lease"] = json::parse(serialize_lease(*lease));
+                body["done"] = false;
+            } else {
+                body["lease"] = nullptr;
+                const auto snapshot = frontier.snapshot();
+                body["done"] = snapshot.pending == 0 && snapshot.inflight == 0;
+            }
             return {http::status::ok, json::serialize(body)};
         }
 
