@@ -42,7 +42,7 @@ Date: 2026-12-04
 
 ### Release and package boundary
 
-Main-branch CMake, Conan and root vcpkg metadata are synchronized at 1.13.0. The immutable v1.13.0 tag snapshot retains the prior 1.12.0 metadata; the tag has not been rewritten. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline pending exact checksums and downstream validation.
+The immutable v1.13.0 tag snapshot retains 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json because synchronization merged after the tag was cut; the tag has not been rewritten. Main-branch CMake, Conan and root vcpkg metadata are now staged at 1.14.0 in the unreleased candidate. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline.
 
 ---
 
