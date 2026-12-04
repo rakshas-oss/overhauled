@@ -1,6 +1,6 @@
 # BRK2 Locality Placement Extension v1
 
-Status: implemented cross-repository codec contract (Overhauled PR #67; YuKKi-OS PR #155). The request/response encoding and validation are implemented; allocator enforcement and physical-placement verification are not. This document specifies the wire contract, not completed memory placement.
+Status: implemented cross-repository codec contract (Overhauled PR #67; YuKKi-OS PR #155). The request/response encoding and validation are implemented; the bounded arena allocator and physical-placement verification are not yet enabled. Until an allocator backend is available, Overhauled reports `fallback/allocator_unavailable` for `prefer` and rejects mandatory `bind`/`interleave` requests. It never reports a placement as honored from CPU affinity alone.
 
 ## Ownership and trust boundary
 
