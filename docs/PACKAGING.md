@@ -99,13 +99,15 @@ CMake files are not yet relocated to vcpkg's canonical share directory.
 
 ## Homebrew
 
-The checked-in formula still targets its verified immutable 1.6.0 source tag with CUDA and TensorRT
-disabled by default. It remains pinned there; the published 1.12.0 tag is not an update to the formula. Its automated macOS installation check is currently
-paused because the broker server does not compile on the current macOS SDK;
-the failure is a C++ chrono type mismatch, not missing NVLink hardware.
-Do not treat the formula as a verified macOS installation until that build
-issue is resolved. Until a dedicated tap repository is created, consumers
-can try the maintained formula directly from its raw GitHub URL:
+The checked-in formula still targets its verified immutable 1.6.0 source archive with CUDA and TensorRT
+disabled by default; it has not been advanced to the 1.15.0 tag-preparation
+source. The older pinned archive has a previously observed macOS SDK build
+failure involving a C++ chrono type mismatch. The current mainline native
+Windows/macOS allocator workflow passing does not retroactively qualify that
+older formula source or replace a clean Homebrew consumer install test. Keep
+the formula pinned until its exact source archive is refreshed, checksummed,
+and validated on a clean macOS consumer. Until a dedicated tap repository is
+created, consumers can try the maintained formula directly from its raw GitHub URL:
 
 ```sh
 brew install https://raw.githubusercontent.com/rakshas-oss/overhauled/main/Formula/nvlink-placement.rb
