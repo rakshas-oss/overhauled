@@ -110,7 +110,14 @@ int main(int argc, char** argv) {
         std::cout << "Overhauled crawl frontier listening on "
                   << server_config.bind_address << ":" << server.local_port()
                   << " (TLS 1.3 mTLS required)\n";
-        server.run();
+        try {
+            server.run();
+        } catch (...) {
+            stop_requested.store(true, std::memory_order_relaxed);
+            server.stop();
+            if (stopper.joinable()) stopper.join();
+            throw;
+        }
         stop_requested.store(true, std::memory_order_relaxed);
         if (stopper.joinable()) stopper.join();
         const auto snapshot = coordinator.snapshot();
