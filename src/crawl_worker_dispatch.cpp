@@ -126,6 +126,7 @@ bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
                                  std::move(reservation));
     } catch (...) {
         if (claimed) (void)frontier_.fail(*claimed, true);
+        if (!reservation) admission.release(retained_payload_bytes);
         return false;
     }
 }
