@@ -49,7 +49,7 @@ using TlsStream = ssl::stream<tcp::socket>;
 
 constexpr char kContract[] = "crawl-fabric/1";
 constexpr std::size_t kHeaderLimit = 16U * 1024U;
-constexpr std::size_t kBodyLimit = 16U * 1024U;
+constexpr std::size_t kBodyLimit = 64U * 1024U;
 
 [[noreturn]] void invalid(const std::string& message) {
     throw std::runtime_error(message);
@@ -104,6 +104,10 @@ void check_keys(const json::object& object,
 const json::object& object_value(const json::value& value, const char* name) {
     if (!value.is_object()) invalid(std::string(name) + " must be an object");
     return value.as_object();
+}
+const json::array& arr_value(const json::value& value, const char* name) {
+    if (!value.is_array()) invalid(std::string(name) + " must be an array");
+    return value.as_array();
 }
 std::string normalize_fingerprint(const std::string& input) {
     std::string result;
@@ -358,6 +362,7 @@ public:
                 }
                 const std::string target(partial.target().data(), partial.target().size());
                 if (target != "/v1/crawl-frontier/enqueue" &&
+                    target != "/v1/crawl-frontier/enqueue-batch" &&
                     target != "/v1/crawl-frontier/claim" &&
                     target != "/v1/crawl-frontier/complete" &&
                     target != "/v1/crawl-frontier/fail" &&
@@ -443,18 +448,40 @@ public:
     OperationResult handle_request(const std::string& target,
                                    const json::object& object,
                                    const std::string& worker_id) {
-        if (target == "/v1/crawl-frontier/enqueue") {
-            check_keys(object, {"contract", "url", "depth"});
+        if (target == "/v1/crawl-frontier/enqueue" ||
+            target == "/v1/crawl-frontier/enqueue-batch") {
+            const bool batch = target == "/v1/crawl-frontier/enqueue-batch";
+            if (batch) {
+                check_keys(object, {"contract", "urls", "depth"});
+            } else {
+                check_keys(object, {"contract", "url", "depth"});
+            }
             if (string_field(object, "contract", 64) != kContract) invalid("contract_mismatch");
             const auto depth = unsigned_field(object, "depth");
             if (depth > 16) invalid("depth_limit");
-            const auto result = frontier.enqueue(string_field(object, "url", 4096),
-                                                  static_cast<std::size_t>(depth));
+            std::vector<std::string> urls;
+            if (batch) {
+                const auto& values = arr_value(required(object, "urls"), "urls");
+                if (values.empty() || values.size() > 8)
+                    invalid("batch must contain 1..8 URLs");
+                urls.reserve(values.size());
+                for (const auto& value : values) {
+                    if (!value.is_string() || value.as_string().empty() ||
+                        value.as_string().size() > 4096)
+                        invalid("batch URL is empty or exceeds its limit");
+                    urls.emplace_back(value.as_string().data(), value.as_string().size());
+                }
+            } else {
+                urls.push_back(string_field(object, "url", 4096));
+            }
+            std::size_t accepted = 0;
+            std::size_t duplicates = 0;
+            const auto result = frontier.enqueue_batch(
+                urls, static_cast<std::size_t>(depth), &accepted, &duplicates);
             json::object body;
-            if (result == CrawlFrontierResult::Accepted ||
-                result == CrawlFrontierResult::Duplicate) {
-                body["accepted"] = result == CrawlFrontierResult::Accepted;
-                body["duplicate"] = result == CrawlFrontierResult::Duplicate;
+            if (result == CrawlFrontierResult::Accepted) {
+                body["accepted"] = accepted;
+                body["duplicates"] = duplicates;
                 return {http::status::ok, json::serialize(body)};
             }
             body["error"] = result == CrawlFrontierResult::QueueFull ? "queue_full" :
