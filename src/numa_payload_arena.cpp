@@ -23,8 +23,31 @@
 #else
 #define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
 #endif
+#define OVERHAULED_HAS_WINDOWS_NUMA 0
+#define OVERHAULED_HAS_MACOS_RESIDENCY 0
+#elif defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef PSAPI_VERSION
+#define PSAPI_VERSION 1
+#endif
+#include <windows.h>
+#include <VersionHelpers.h>
+#include <psapi.h>
+#define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
+#define OVERHAULED_HAS_WINDOWS_NUMA 1
+#define OVERHAULED_HAS_MACOS_RESIDENCY 0
+#elif defined(__APPLE__)
+#include <sys/mman.h>
+#include <unistd.h>
+#define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
+#define OVERHAULED_HAS_WINDOWS_NUMA 0
+#define OVERHAULED_HAS_MACOS_RESIDENCY 1
 #else
 #define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
+#define OVERHAULED_HAS_WINDOWS_NUMA 0
+#define OVERHAULED_HAS_MACOS_RESIDENCY 0
 #endif
 
 namespace nvlink::broker {
