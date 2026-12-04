@@ -21,6 +21,7 @@
 #include <limits>
 #include <map>
 #include <mutex>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -219,6 +220,7 @@ public:
             invalid("crawl-frontier HTTP server configuration is outside bounds");
 
         std::string tenant;
+        std::set<std::string> worker_ids;
         for (const auto& client : cfg.clients) {
             const auto fingerprint = normalize_fingerprint(client.certificate_sha256);
             if (!valid_principal(client.tenant) || !valid_principal(client.worker_id))
@@ -226,6 +228,8 @@ public:
             if (tenant.empty()) tenant = client.tenant;
             else if (tenant != client.tenant)
                 invalid("one crawl frontier HTTP server may serve only one tenant");
+            if (!worker_ids.insert(client.worker_id).second)
+                invalid("a crawl worker ID may be bound to only one client certificate");
             if (!clients.emplace(fingerprint, client).second)
                 invalid("duplicate crawl client certificate fingerprint");
         }
@@ -522,7 +526,6 @@ public:
             body["completed"] = snapshot.completed;
             body["failed"] = snapshot.failed;
             body["tracked_urls"] = snapshot.tracked_urls;
-            body["downloaded_bytes"] = snapshot.downloaded_bytes;
             return {http::status::ok, json::serialize(body)};
         }
 
