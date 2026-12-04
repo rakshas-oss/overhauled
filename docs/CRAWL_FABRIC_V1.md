@@ -129,7 +129,8 @@ header alone is never authentication.
 
 | Route | Purpose |
 |---|---|
-| /v1/crawl-frontier/enqueue | Add a canonical allowlisted URL and depth |
+| /v1/crawl-frontier/enqueue | Add one canonical allowlisted URL and depth |
+| /v1/crawl-frontier/enqueue-batch | Atomically add up to eight canonical URLs at one depth |
 | /v1/crawl-frontier/claim | Claim one URL lease, with a bounded wait of up to 5 seconds |
 | /v1/crawl-frontier/complete | Complete the current lease |
 | /v1/crawl-frontier/fail | Fail or retry a lease |
@@ -141,9 +142,51 @@ one. A null lease with done=false means other workers may still be fetching
 and can enqueue more URLs; clients must keep waiting. A null lease with
 done=true means there are no pending or in-flight leases.
 
-The request contract has no arbitrary callback, executable payload or
-download URL. The coordinator returns a canonical URL that the YuKKi host
-must normalize again and validate through its ordinary fetch pipeline.
+Batch enqueue checks all supplied URLs and queue capacity before mutating the
+frontier. A queue-full response inserts none of that batch; clients may submit
+a smaller batch or let the bounded frontier advance. The request contract has
+no arbitrary callback, executable payload or download URL. The coordinator
+returns a canonical URL that the YuKKi host must normalize again and validate
+through its ordinary fetch pipeline.
+
+
+## Coordinating remote YuKKi hosts
+
+For multi-host crawls, use a seed phase followed by worker-only processes.
+This prevents a worker from deciding that the frontier is finished before
+another host has submitted its root seeds.
+
+First, provision a seeder certificate and run the seeding phase once:
+
+~~~sh
+yukki_crawl --seed https://example.org/ --allow-domain example.org \
+  --wasm /opt/yukki/yukkios_crawler_wasm.wasm \
+  --coordinator-url https://crawl-coordinator.internal:19444 \
+  --coordinator-identity /etc/yukki/crawl-client.pem \
+  --coordinator-ca /etc/yukki/overhauled-ca.pem \
+  --tenant tenant-a --worker-id yukki-seeder-01 \
+  --frontier-seed-only
+~~~
+
+After seeding succeeds, start worker-only processes on each YuKKi host using
+unique client-certificate bindings:
+
+~~~sh
+yukki_crawl --allow-domain example.org \
+  --wasm /opt/yukki/yukkios_crawler_wasm.wasm \
+  --coordinator-url https://crawl-coordinator.internal:19444 \
+  --coordinator-identity /etc/yukki/crawl-worker.pem \
+  --coordinator-ca /etc/yukki/overhauled-ca.pem \
+  --tenant tenant-a --worker-id yukki-node-01 \
+  --frontier-worker-only --fabric-workers 8 --concurrency 8 \
+  --max-pages 10000
+~~~
+
+Each worker claims URL leases and fetches them locally through the YuKKi
+security pipeline. The coordinator's max_unique_urls is the total frontier
+cap; set it to the intended global page-attempt limit. The YuKKi CLI max-pages
+value limits each process's own number of completed leases, not the total
+cluster page count. Keep all participating worker policies aligned.
 
 ## Lease and failure semantics
 
