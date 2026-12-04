@@ -65,7 +65,7 @@ The v1.12.0 tag and GitHub Release were published on 2026-12-01. No binary asset
 3. Validate the Conan recipe with a local conan create . --build=missing against the published 1.12.0 metadata; do not upload to a remote.
 4. Validate root vcpkg manifest syntax and ensure future changes do not silently alter the published vcpkg registry baseline or Homebrew formula.
 5. Confirm CMake, Conan and root vcpkg version fields all equal 1.12.0.
-6. Confirm no runtime implementation, public headers, dependencies, or protocol identities changed.
+6. Confirm the 1.12.0 package recipe builds the exact tagged source and that optional features are advertised only when their Boost/OpenSSL dependencies and CMake gates are enabled; preserve all existing BRK1/BRK2/WSM1/NXR1/MED1 protocol identities.
 7. For a future external-registry/formula update, calculate checksums from the immutable v1.12.0 source archive and validate downstream consumers before changing the separately maintained registry/formula files.
 
 ## Published release history
