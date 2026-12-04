@@ -1,4 +1,30 @@
-## v1.12.0 (release candidate; not yet published)
+## v1.13.0 (release candidate; not yet published)
+Date: release candidate; publication date not assigned
+
+### Highlights
+
+- Add an opt-in native HTTP ingress for authenticated WASM handoff, using TLS 1.3 mutual certificate authentication and the existing HandoffReceiver state machine.
+- Add certificate-to-domain binding by client leaf-certificate SHA-256 fingerprint, pinned to the exact Ed25519 sender issuer, subject and key ID. The HTTP domain header is checked against the certificate mapping and is not used as an authenticator.
+- Bound prepare (1 MiB), chunk (6 MiB) and activation (16 KiB) request bodies before body allocation; cap headers, worker/queue admission, requests per connection and socket timeouts. A fixed 32 MiB session charge against a 1 GiB executor budget limits concurrent admitted sessions to 32.
+- Add strict typed JSON parsing, reject unknown request fields, and retain the receiver's independent checks for sender signatures, publisher provenance, audience, expiry, replay, artifact digests and runtime policy.
+- Add optional CMake feature ENABLE_WASM_HANDOFF_HTTP (OFF by default), requiring ENABLE_WASM_HANDOFF and BUILD_BROKER, Boost.JSON >=1.75 and OpenSSL SSL. The Linux-only wasm_handoff_httpd bootstrap is deliberately unable to activate workloads.
+ 
+### Compatibility and limitations
+
+- Existing BRK1/BRK2/WSM1/NXR1/MED1 wire identities are unchanged. The new HTTP adapter is not a TLS wrapper for the ordinary BRK TCP listener and adds no BRK route.
+- TLS certificate authentication does not replace signed deployment/publisher envelopes. The client certificate fingerprint is a static configured binding; rotate by provisioning the new fingerprint and signer tuple before removing the old mapping. Do not assume dynamic CRL/OCSP or online revocation behavior not configured by the operator.
+- The listener is not a general internet-facing REST API. Bind to loopback/private interfaces behind a trusted network boundary and firewall access.
+- The standalone Linux bootstrap has no runtime activation callback and marks Wasmtime unavailable. It cannot activate workloads. The handoff receiver's process-local staging and active-runtime state are not made durable by the HTTP layer; replay journaling alone is not a transactional deployment store.
+- Shared-Store Wasmtime embedding remains unsuitable for hostile multi-tenant execution. Use operator-authorized artifacts or a separately isolated runtime process.
+- No external vcpkg registry, Homebrew formula, Conan remote, Debian/RPM repository or other package publication is implied. The 1.13.0 version remains an untagged candidate.
+
+### Release and package boundary
+
+CMake, Conan and the root vcpkg manifest are synchronized at 1.13.0 for this candidate. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline pending exact checksums and downstream validation.
+
+---
+
+## v1.12.0 (published 2026-12-01)
 Date: release candidate; publication date not assigned
 
 ### Highlights
