@@ -104,4 +104,4 @@ The checks above are a deployment acceptance matrix, not a claim that every cond
 
 ## Release boundary
 
-The mTLS ingress is a 1.13.0 release candidate. The option remains OFF by default and does not add a BRK listener route or change BRK1/BRK2/WSM1/NXR1/MED1 identities. No external package-manager release or runtime-activation capability is implied by the Git candidate.
+The mTLS ingress is included in the published v1.13.0 source release as an opt-in feature; it remains OFF by default. It does not add a BRK listener route or change BRK1/BRK2/WSM1/NXR1/MED1 identities. The standalone Linux `wasm_handoff_httpd` bootstrap has no runtime activation callback and cannot activate workloads. The replay journal covers consumed nonces, not staged artifacts or active runtime state. The v1.13.0 tag has no manually attached binary assets, and external package-manager publication remains separate.
