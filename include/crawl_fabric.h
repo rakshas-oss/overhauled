@@ -66,6 +66,10 @@ public:
 
     CrawlFrontierResult enqueue(const std::string& canonical_url,
                                 std::size_t depth) noexcept;
+    CrawlFrontierResult enqueue_batch(const std::vector<std::string>& canonical_urls,
+                                      std::size_t depth,
+                                      std::size_t* accepted,
+                                      std::size_t* duplicates) noexcept;
     std::optional<CrawlLease> claim(
         const std::string& worker_id,
         std::chrono::milliseconds wait_timeout = std::chrono::milliseconds{0});
