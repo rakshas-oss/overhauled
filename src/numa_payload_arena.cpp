@@ -364,14 +364,18 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
     if (!state_) {
         return fail(PlacementReason::AllocatorUnavailable);
     }
-    std::call_once(state_->initialize_once, [state = state_]() {
-        try {
-            state->initialize(state->configured_bytes_per_node,
-                               state->configured_total_bytes);
-        } catch (...) {
-            state->cleanup();
-        }
-    });
+    try {
+        std::call_once(state_->initialize_once, [state = state_]() {
+            try {
+                state->initialize(state->configured_bytes_per_node,
+                                   state->configured_total_bytes);
+            } catch (...) {
+                state->cleanup();
+            }
+        });
+    } catch (...) {
+        return fail(PlacementReason::AllocatorUnavailable);
+    }
     if (!state_->initialized) {
         return fail(PlacementReason::AllocatorUnavailable);
     }
