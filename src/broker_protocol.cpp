@@ -234,6 +234,29 @@ bool validate_request(const BrokerRequest& request, std::string* error, const Pr
         }
         return false;
     }
+    if (request.locality_placement.has_value()) {
+        const PlacementIntent& intent = *request.locality_placement;
+        const bool valid_mode = intent.mode == PlacementMode::Prefer ||
+                                intent.mode == PlacementMode::Bind ||
+                                intent.mode == PlacementMode::Interleave;
+        if (!valid_mode) {
+            if (error != nullptr) *error = "invalid locality placement mode";
+            return false;
+        }
+        if (intent.max_bytes == 0 || intent.max_bytes > request.payload.size()) {
+            if (error != nullptr) *error = "locality placement max_bytes must be nonzero and no greater than payload size";
+            return false;
+        }
+        if ((intent.mode == PlacementMode::Prefer || intent.mode == PlacementMode::Bind) &&
+            !intent.numa_node.has_value()) {
+            if (error != nullptr) *error = "prefer/bind locality placement requires a NUMA node";
+            return false;
+        }
+        if (intent.mode == PlacementMode::Interleave && intent.numa_node.has_value()) {
+            if (error != nullptr) *error = "interleave locality placement must not specify a NUMA node";
+            return false;
+        }
+    }
     return true;
 }
 
