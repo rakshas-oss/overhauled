@@ -2,6 +2,7 @@
 #include "crawl_fabric.h"
 
 #include <cassert>
+#include <stdexcept>
 #include <chrono>
 #include <thread>
 #include <vector>
