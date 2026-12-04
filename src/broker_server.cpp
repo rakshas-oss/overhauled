@@ -623,7 +623,8 @@ private:
                     const auto max_ns = static_cast<uint64_t>(std::numeric_limits<int64_t>::max());
                     if (*request.deadline_unix_ns <= max_ns) {
                         const auto wall_deadline = std::chrono::system_clock::time_point(
-                            std::chrono::nanoseconds(static_cast<int64_t>(*request.deadline_unix_ns)));
+                            std::chrono::duration_cast<std::chrono::system_clock::duration>(
+                                std::chrono::nanoseconds(static_cast<int64_t>(*request.deadline_unix_ns))));
                         const auto remaining = wall_deadline - std::chrono::system_clock::now();
                         const auto translated = remaining <= decltype(remaining)::zero()
                             ? admitted_at

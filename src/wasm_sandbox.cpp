@@ -5,6 +5,9 @@
 #include "adi_server.h"
 
 #if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <winsock2.h>
 #else
 #include <arpa/inet.h>
