@@ -23,6 +23,7 @@ set(ONNXRUNTIME_QNN_ROOT "" CACHE PATH "Extracted Qualcomm.ML.OnnxRuntime.QNN pa
 option(ENABLE_WASM_RUNTIME "Enable native Wasmtime compilation and runtime composition" OFF)
 option(ENABLE_WASM_HANDOFF "Enable authenticated WASM artifact handoff receiver primitives" OFF)
 option(ENABLE_WASM_HANDOFF_HTTP "Enable the TLS 1.3 mTLS HTTP handoff ingress (requires ENABLE_WASM_HANDOFF)" OFF)
+option(ENABLE_CRAWL_FABRIC_HTTP "Enable the independent TLS 1.3 mTLS crawl-frontier service" OFF)
 set(WASMTIME_ROOT "" CACHE PATH "Root of a Wasmtime C API installation")
 
 if(ENABLE_ETHOSU_DRM AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -161,6 +162,13 @@ if(BUILD_BROKER)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
     target_link_libraries(broker_service PUBLIC adi_server nvlink_placement crawl_fabric Threads::Threads)
+    if(ENABLE_CRAWL_FABRIC_HTTP)
+        find_package(Boost 1.75 REQUIRED COMPONENTS json)
+        find_package(OpenSSL 1.1.1 REQUIRED COMPONENTS SSL)
+        target_sources(broker_service PRIVATE src/crawl_fabric_http_server.cpp)
+        target_link_libraries(broker_service PUBLIC Boost::json OpenSSL::SSL)
+        target_compile_definitions(broker_service PUBLIC OVERHAULED_HAS_CRAWL_FABRIC_HTTP=1)
+    endif()
     if(WIN32)
         target_compile_definitions(broker_service PRIVATE
             _WIN32_WINNT=0x0602 WINVER=0x0602 PSAPI_VERSION=1)
