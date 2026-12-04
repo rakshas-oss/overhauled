@@ -5,12 +5,20 @@
 #include "worker_topology.h"
 #include "brk2_protocol.h"
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#endif
 
 #include <chrono>
 #include <condition_variable>
@@ -29,24 +37,121 @@
 namespace nvlink::broker {
 namespace {
 
+#if defined(_WIN32)
+using SocketHandle = SOCKET;
+using SocketAddressLength = int;
+constexpr SocketHandle kInvalidSocket = INVALID_SOCKET;
+
+class SocketRuntime {
+public:
+    SocketRuntime() {
+        WSADATA data{};
+        const int result = ::WSAStartup(MAKEWORD(2, 2), &data);
+        if (result != 0) {
+            throw std::runtime_error("WSAStartup failed with Winsock error " +
+                                     std::to_string(result));
+        }
+    }
+    ~SocketRuntime() { ::WSACleanup(); }
+    SocketRuntime(const SocketRuntime&) = delete;
+    SocketRuntime& operator=(const SocketRuntime&) = delete;
+};
+
+int socket_error_code() noexcept { return ::WSAGetLastError(); }
+bool socket_interrupted(int error) noexcept { return error == WSAEINTR; }
+bool socket_would_block(int error) noexcept {
+    return error == WSAEWOULDBLOCK || error == WSAETIMEDOUT;
+}
+std::string socket_error_text(int error) {
+    return "Winsock error " + std::to_string(error);
+}
+int set_socket_option(SocketHandle socket, int level, int option,
+                      const void* value, int value_size) {
+    return ::setsockopt(socket, level, option,
+                        static_cast<const char*>(value), value_size);
+}
+int parse_ipv4(const char* text, in_addr* address) {
+    return ::InetPtonA(AF_INET, text, address);
+}
+void close_socket_native(SocketHandle socket) noexcept { (void)::closesocket(socket); }
+void shutdown_socket_native(SocketHandle socket) noexcept { (void)::shutdown(socket, SD_BOTH); }
+constexpr int kSocketSendFlags = 0;
+using PollDescriptor = WSAPOLLFD;
+constexpr short kPollReadable = POLLRDNORM;
+int poll_readable(SocketHandle socket, int timeout_ms, short* revents) {
+    PollDescriptor descriptor{};
+    descriptor.fd = socket;
+    descriptor.events = kPollReadable;
+    const int ready = ::WSAPoll(&descriptor, 1, timeout_ms);
+    if (revents != nullptr) *revents = descriptor.revents;
+    return ready;
+}
+constexpr short kPollFailureFlags = POLLERR | POLLHUP | POLLNVAL;
+#else
 using SocketHandle = int;
+using SocketAddressLength = socklen_t;
 constexpr SocketHandle kInvalidSocket = -1;
+
+struct SocketRuntime {};
+int socket_error_code() noexcept { return errno; }
+bool socket_interrupted(int error) noexcept { return error == EINTR; }
+bool socket_would_block(int error) noexcept {
+    return error == EAGAIN || error == EWOULDBLOCK;
+}
+std::string socket_error_text(int error) { return std::strerror(error); }
+int set_socket_option(SocketHandle socket, int level, int option,
+                      const void* value, int value_size) {
+    return ::setsockopt(socket, level, option, value,
+                        static_cast<socklen_t>(value_size));
+}
+int parse_ipv4(const char* text, in_addr* address) {
+    return ::inet_pton(AF_INET, text, address);
+}
+void close_socket_native(SocketHandle socket) noexcept { (void)::close(socket); }
+void shutdown_socket_native(SocketHandle socket) noexcept { (void)::shutdown(socket, SHUT_RDWR); }
+constexpr int kSocketSendFlags =
+#ifdef MSG_NOSIGNAL
+    MSG_NOSIGNAL;
+#else
+    0;
+#endif
+using PollDescriptor = pollfd;
+constexpr short kPollReadable = POLLIN;
+int poll_readable(SocketHandle socket, int timeout_ms, short* revents) {
+    PollDescriptor descriptor{};
+    descriptor.fd = socket;
+    descriptor.events = kPollReadable;
+    const int ready = ::poll(&descriptor, 1, timeout_ms);
+    if (revents != nullptr) *revents = descriptor.revents;
+    return ready;
+}
+constexpr short kPollFailureFlags = POLLERR | POLLNVAL;
+#endif
+
+int socket_recv(SocketHandle socket, void* buffer, std::size_t size) {
+    const int chunk = static_cast<int>(std::min<std::size_t>(
+        size, static_cast<std::size_t>(std::numeric_limits<int>::max())));
+    return ::recv(socket, static_cast<char*>(buffer), chunk, 0);
+}
+
+int socket_send(SocketHandle socket, const void* buffer, std::size_t size) {
+    const int chunk = static_cast<int>(std::min<std::size_t>(
+        size, static_cast<std::size_t>(std::numeric_limits<int>::max())));
+    return ::send(socket, static_cast<const char*>(buffer), chunk, kSocketSendFlags);
+}
 
 bool read_exact(SocketHandle socket, void* buffer, std::size_t size) {
     uint8_t* out = static_cast<uint8_t*>(buffer);
     std::size_t total = 0;
     while (total < size) {
-        const ssize_t received = ::recv(socket, out + total, size - total, 0);
+        const int received = socket_recv(socket, out + total, size - total);
         if (received == 0) {
             return false;
         }
         if (received < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-            if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                return false;
-            }
+            const int error = socket_error_code();
+            if (socket_interrupted(error)) continue;
+            if (socket_would_block(error)) return false;
             return false;
         }
         total += static_cast<std::size_t>(received);
@@ -62,20 +167,19 @@ bool read_exact_until(SocketHandle socket, void* buffer, std::size_t size,
         const auto remaining = deadline - std::chrono::steady_clock::now();
         if (remaining <= std::chrono::steady_clock::duration::zero()) return false;
         const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(remaining).count();
-        pollfd pfd{};
-        pfd.fd = socket;
-        pfd.events = POLLIN;
         const int poll_ms = static_cast<int>(std::min<long long>(millis + 1, 60000));
-        const int ready = ::poll(&pfd, 1, poll_ms);
+        short revents = 0;
+        const int ready = poll_readable(socket, poll_ms, &revents);
         if (ready < 0) {
-            if (errno == EINTR) continue;
+            if (socket_interrupted(socket_error_code())) continue;
             return false;
         }
-        if (ready == 0 || (pfd.revents & (POLLERR | POLLNVAL)) != 0) return false;
-        const ssize_t received = ::recv(socket, out + total, size - total, 0);
+        if (ready == 0 || (revents & kPollFailureFlags) != 0) return false;
+        const int received = socket_recv(socket, out + total, size - total);
         if (received == 0) return false;
         if (received < 0) {
-            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
+            const int error = socket_error_code();
+            if (socket_interrupted(error) || socket_would_block(error)) continue;
             return false;
         }
         total += static_cast<std::size_t>(received);
@@ -87,14 +191,11 @@ bool write_exact(SocketHandle socket, const void* buffer, std::size_t size) {
     const uint8_t* in = static_cast<const uint8_t*>(buffer);
     std::size_t total = 0;
     while (total < size) {
-        const ssize_t written = ::send(socket, in + total, size - total, MSG_NOSIGNAL);
+        const int written = socket_send(socket, in + total, size - total);
         if (written < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-            if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                return false;
-            }
+            const int error = socket_error_code();
+            if (socket_interrupted(error)) continue;
+            if (socket_would_block(error)) return false;
             return false;
         }
         if (written == 0) {
@@ -120,24 +221,28 @@ void send_brk2_protocol_error(SocketHandle socket, const std::string& task_id,
 }
 
 void close_socket(SocketHandle socket) noexcept {
-    if (socket != kInvalidSocket) {
-        ::close(socket);
-    }
+    if (socket != kInvalidSocket) close_socket_native(socket);
 }
 
 void shutdown_socket(SocketHandle socket) noexcept {
-    if (socket != kInvalidSocket) {
-        ::shutdown(socket, SHUT_RDWR);
-    }
+    if (socket != kInvalidSocket) shutdown_socket_native(socket);
 }
 
 void set_socket_timeout(SocketHandle socket, int timeout_ms) {
+#if defined(_WIN32)
+    const DWORD timeout = static_cast<DWORD>(timeout_ms);
+    const int timeout_size = static_cast<int>(sizeof(timeout));
+#else
     timeval timeout{};
     timeout.tv_sec = timeout_ms / 1000;
     timeout.tv_usec = (timeout_ms % 1000) * 1000;
-    if (::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) != 0 ||
-        ::setsockopt(socket, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) != 0) {
-        throw std::runtime_error(std::string("failed to configure socket timeout: ") + std::strerror(errno));
+    const int timeout_size = static_cast<int>(sizeof(timeout));
+#endif
+    if (set_socket_option(socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, timeout_size) != 0 ||
+        set_socket_option(socket, SOL_SOCKET, SO_SNDTIMEO, &timeout, timeout_size) != 0) {
+        const int error = socket_error_code();
+        throw std::runtime_error(std::string("failed to configure socket timeout: ") +
+                                 socket_error_text(error));
     }
 }
 
@@ -168,7 +273,7 @@ public:
             throw std::invalid_argument("broker server port must be in range 1..65535");
         }
         in_addr parsed_bind_address{};
-        if (::inet_pton(AF_INET, config_.bind_address.c_str(), &parsed_bind_address) != 1) {
+        if (parse_ipv4(config_.bind_address.c_str(), &parsed_bind_address) != 1) {
             throw std::invalid_argument("bind_address must be a numeric IPv4 address");
         }
         if (config_.require_mtls_proxy &&
@@ -350,34 +455,35 @@ private:
         }
 
         const int reuse = 1;
-        if (::setsockopt(listener_socket_, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
-            const int saved_errno = errno;
+        if (set_socket_option(listener_socket_, SOL_SOCKET, SO_REUSEADDR, &reuse,
+                              static_cast<int>(sizeof(reuse))) != 0) {
+            const int saved_errno = socket_error_code();
             close_socket(listener_socket_);
             listener_socket_ = kInvalidSocket;
-            throw std::runtime_error(std::string("failed to set SO_REUSEADDR: ") + std::strerror(saved_errno));
+            throw std::runtime_error(std::string("failed to set SO_REUSEADDR: ") + socket_error_text(saved_errno));
         }
 
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
         addr.sin_port = htons(static_cast<uint16_t>(config_.port));
-        if (::inet_pton(AF_INET, config_.bind_address.c_str(), &addr.sin_addr) != 1) {
+        if (parse_ipv4(config_.bind_address.c_str(), &addr.sin_addr) != 1) {
             close_socket(listener_socket_);
             listener_socket_ = kInvalidSocket;
             throw std::invalid_argument("bind_address must be a numeric IPv4 address");
         }
 
         if (::bind(listener_socket_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
-            const int saved_errno = errno;
+            const int saved_errno = socket_error_code();
             close_socket(listener_socket_);
             listener_socket_ = kInvalidSocket;
-            throw std::runtime_error(std::string("failed to bind broker listener: ") + std::strerror(saved_errno));
+            throw std::runtime_error(std::string("failed to bind broker listener: ") + socket_error_text(saved_errno));
         }
 
         if (::listen(listener_socket_, SOMAXCONN) != 0) {
-            const int saved_errno = errno;
+            const int saved_errno = socket_error_code();
             close_socket(listener_socket_);
             listener_socket_ = kInvalidSocket;
-            throw std::runtime_error(std::string("failed to listen on broker listener: ") + std::strerror(saved_errno));
+            throw std::runtime_error(std::string("failed to listen on broker listener: ") + socket_error_text(saved_errno));
         }
     }
 
@@ -386,16 +492,16 @@ private:
             reap_finished_sessions(false);
 
             sockaddr_in client_addr{};
-            socklen_t client_len = sizeof(client_addr);
+            SocketAddressLength client_len = static_cast<SocketAddressLength>(sizeof(client_addr));
             SocketHandle client_socket = ::accept(listener_socket_, reinterpret_cast<sockaddr*>(&client_addr), &client_len);
             if (client_socket == kInvalidSocket) {
                 if (!running_.load(std::memory_order_acquire)) {
                     break;
                 }
-                if (errno == EINTR) {
+                if (socket_interrupted(socket_error_code())) {
                     continue;
                 }
-                throw std::runtime_error(std::string("accept failed: ") + std::strerror(errno));
+                throw std::runtime_error(std::string("accept failed: ") + socket_error_text(socket_error_code()));
             }
 
             if (!admit_client(client_socket)) {
@@ -650,6 +756,7 @@ private:
         if (worker_pool_) { worker_pool_->stop(); worker_pool_->join(); }
     }
 
+    SocketRuntime socket_runtime_;
     BrokerServerConfig config_;
     BrokerService service_;
     std::atomic<bool> running_{false};
