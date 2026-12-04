@@ -542,8 +542,19 @@ public:
     FrontierExecutor(std::size_t count, std::size_t maximum_queued)
         : maximum_queued_(maximum_queued) {
         threads_.reserve(count);
-        for (std::size_t i = 0; i < count; ++i)
-            threads_.emplace_back([this] { worker_loop(); });
+        try {
+            for (std::size_t i = 0; i < count; ++i)
+                threads_.emplace_back([this] { worker_loop(); });
+        } catch (...) {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                stopping_ = true;
+                ready_.notify_all();
+            }
+            for (auto& thread : threads_)
+                if (thread.joinable()) thread.join();
+            throw;
+        }
     }
     ~FrontierExecutor() { shutdown(); }
     bool try_submit(std::function<void()> task) {
