@@ -33,7 +33,6 @@
 #define PSAPI_VERSION 1
 #endif
 #include <windows.h>
-#include <VersionHelpers.h>
 #include <psapi.h>
 #define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
 #define OVERHAULED_HAS_WINDOWS_NUMA 1
@@ -338,7 +337,7 @@ struct NumaPayloadArena::State {
         return initialized;
 #elif OVERHAULED_HAS_WINDOWS_NUMA
         (void)total_bytes;
-        if (!::IsWindows8OrGreater() || bytes_per_node == 0) return false;
+        if (bytes_per_node == 0 || total_bytes == 0) return false;
         SYSTEM_INFO system_info{};
         ::GetSystemInfo(&system_info);
         if (system_info.dwPageSize == 0) return false;
