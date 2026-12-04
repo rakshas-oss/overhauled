@@ -50,7 +50,7 @@ void usage() {
         "  --max-unique N                    Default 10000 (1..10000)\n"
         "  --max-depth N                     Default 16 (0..16)\n"
         "  --max-attempts N                  Default 3 (1..8)\n"
-        "  --lease-ttl-secs N                Default 30 (1..3600)\n"
+        "  --lease-ttl-secs N                Default 30 (30..3600)\n"
         "  --delay-ms N                      Per-host lease spacing, default 500 (minimum 100)\n";
 }
 } // namespace
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
             }
             else if (arg == "--lease-ttl-secs") {
                 const auto parsed = number(value(i, argc, argv, arg), arg);
-                if (parsed < 1 || parsed > 3600) throw std::runtime_error("--lease-ttl-secs must be in 1..=3600");
+                if (parsed < 30 || parsed > 3600) throw std::runtime_error("--lease-ttl-secs must be in 30..=3600");
                 frontier_config.lease_ttl = std::chrono::seconds(parsed);
             }
             else if (arg == "--delay-ms") frontier_config.per_domain_delay = std::chrono::milliseconds(number(value(i, argc, argv, arg), arg));
