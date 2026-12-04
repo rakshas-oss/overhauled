@@ -329,6 +329,10 @@ if(BUILD_TESTING AND BUILD_BROKER)
     if(WIN32 OR APPLE)
         add_executable(numa_payload_arena_platform_test tests/numa_payload_arena_platform_test.cpp)
         target_link_libraries(numa_payload_arena_platform_test PRIVATE broker_service)
+        if(WIN32)
+            target_compile_definitions(numa_payload_arena_platform_test PRIVATE
+                _WIN32_WINNT=0x0602 WINVER=0x0602)
+        endif()
         add_test(NAME numa_payload_arena_platform_test COMMAND numa_payload_arena_platform_test)
         set_tests_properties(numa_payload_arena_platform_test PROPERTIES
             LABELS "platform;numa"
