@@ -54,7 +54,7 @@ permissions and files larger than 1 MiB.
 {
   "frontier": {
     "allowed_domains": ["example.org"],
-    "max_pending": 4096,
+    "max_pending": 1000,
     "max_inflight": 32,
     "max_unique_urls": 1000,
     "max_depth": 2,
@@ -242,11 +242,14 @@ for ordinary bounded transformations; RealtimeSpatial may be used for
 deadline-bearing spatial work; Inference requires a supported inference
 profile and concrete executor. Keep the existing admission budget active so
 the crawl queue cannot bypass process-wide request and retained-payload caps.
-The worker callback should finish within its lease TTL; a longer operation
-must renew the lease through the frontier API or use a longer, still-bounded
-lease policy.
+The adapter maintains a shared heartbeat thread for all leases it has
+dispatched. It renews queued and executing tasks before their bounded lease
+expiry, then removes each lease after its terminal transition. Applications
+using CrawlFrontier directly, or YuKKi clients using the HTTP API, must still
+renew their own leases.
 
 The adapter does not automatically transfer raw HTML from YuKKi to Overhauled.
+It schedules application-supplied callbacks against locally prepared data.
 If an application submits document-derived data, it must apply a separate
 data minimization, tenant authorization, payload-size and idempotency policy.
 The browser crawler and fetch/extraction data path do not need an Overhauled
