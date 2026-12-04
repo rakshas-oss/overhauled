@@ -92,9 +92,10 @@ All entries in one server instance must use the same tenant; deploy a separate
 frontier instance for another tenant. Worker IDs and tenant names are limited
 to 128 ASCII letters, digits, dot, underscore or hyphen.
 
-Set max_unique_urls to the intended cluster-wide page-attempt ceiling, not
-just an individual worker's local max-pages setting. Keep max_pending no
-larger than max_unique_urls. max_inflight bounds all currently active leases.
+Set max_unique_urls to the intended cluster-wide distinct-URL ceiling, not
+just an individual worker's local max-pages setting. Retries consume
+additional lease attempts but do not create additional unique URLs. Keep
+max_pending no larger than max_unique_urls. max_inflight bounds all currently active leases.
 The default lease time is 30 seconds; YuKKi clients renew active leases every
 10 seconds. For a custom lease time, configure the YuKKi client renewal
 interval to less than one third of that duration.
@@ -183,8 +184,9 @@ yukki_crawl --allow-domain example.org \
 ~~~
 
 Each worker claims URL leases and fetches them locally through the YuKKi
-security pipeline. The coordinator's max_unique_urls is the total frontier
-cap; set it to the intended global page-attempt limit. The YuKKi CLI max-pages
+security pipeline. The coordinator's max_unique_urls is the total distinct-URL frontier cap;
+set it to the intended global unique-page limit. Retries can add additional
+lease attempts for a URL without increasing this distinct-URL count. The YuKKi CLI max-pages
 value limits each process's own number of completed leases, not the total
 cluster page count. Keep all participating worker policies aligned.
 
