@@ -88,7 +88,7 @@ int main() {
     }
     assert(blockers_started.load(std::memory_order_acquire) == 4);
 
-    assert(frontier.enqueue("https://example.com/queued", 0) ==
+    assert(frontier.enqueue("https://sub.example.com/queued", 0) ==
            CrawlFrontierResult::Accepted);
     std::promise<void> queued_completed;
     auto queued_done = queued_completed.get_future();
