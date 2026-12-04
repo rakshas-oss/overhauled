@@ -69,15 +69,27 @@ int main(int argc, char** argv) {
             else if (arg == "--server-key") { server_config.server_private_key_file = value(i, argc, argv, arg); have_key = true; }
             else if (arg == "--client-ca") { server_config.client_ca_file = value(i, argc, argv, arg); have_ca = true; }
             else if (arg == "--bind") server_config.bind_address = value(i, argc, argv, arg);
-            else if (arg == "--port") server_config.port = static_cast<std::uint16_t>(number(value(i, argc, argv, arg), arg));
+            else if (arg == "--port") {
+                const auto parsed = number(value(i, argc, argv, arg), arg);
+                if (parsed > 65535) throw std::runtime_error("--port must be in 0..=65535");
+                server_config.port = static_cast<std::uint16_t>(parsed);
+            }
             else if (arg == "--workers") server_config.connection_workers = number(value(i, argc, argv, arg), arg);
             else if (arg == "--max-queued") server_config.maximum_queued_connections = number(value(i, argc, argv, arg), arg);
             else if (arg == "--max-pending") frontier_config.max_pending = number(value(i, argc, argv, arg), arg);
             else if (arg == "--max-inflight") frontier_config.max_inflight = number(value(i, argc, argv, arg), arg);
             else if (arg == "--max-unique") frontier_config.max_unique_urls = number(value(i, argc, argv, arg), arg);
             else if (arg == "--max-depth") frontier_config.max_depth = number(value(i, argc, argv, arg), arg);
-            else if (arg == "--max-attempts") frontier_config.max_attempts = static_cast<std::uint8_t>(number(value(i, argc, argv, arg), arg));
-            else if (arg == "--lease-ttl-secs") frontier_config.lease_ttl = std::chrono::seconds(number(value(i, argc, argv, arg), arg));
+            else if (arg == "--max-attempts") {
+                const auto parsed = number(value(i, argc, argv, arg), arg);
+                if (parsed < 1 || parsed > 8) throw std::runtime_error("--max-attempts must be in 1..=8");
+                frontier_config.max_attempts = static_cast<std::uint8_t>(parsed);
+            }
+            else if (arg == "--lease-ttl-secs") {
+                const auto parsed = number(value(i, argc, argv, arg), arg);
+                if (parsed < 1 || parsed > 3600) throw std::runtime_error("--lease-ttl-secs must be in 1..=3600");
+                frontier_config.lease_ttl = std::chrono::seconds(parsed);
+            }
             else if (arg == "--delay-ms") frontier_config.per_domain_delay = std::chrono::milliseconds(number(value(i, argc, argv, arg), arg));
             else throw std::runtime_error("unknown argument: " + arg);
         }
