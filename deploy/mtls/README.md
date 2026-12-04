@@ -62,13 +62,17 @@ The exact binary/package command may vary by distribution.
 ## Security boundary and remaining integration
 
 The mTLS proxy authenticates the network peer and protects BRK1/BRK2 traffic
-in transit. The existing handoff API independently verifies signed deployment
-messages and publisher provenance using its configured Ed25519 trust stores.
-The broker does not yet receive the peer certificate fingerprint from stunnel
-or bind that TLS identity to the signed handoff sender identity. Do not treat
-those two identities as already joined. A future native TLS listener/transport
-adapter must pass a verified peer identity into handoff admission and compare
-it against the signed sender binding before accepting a deployment.
+in transit. It is the deployment-sidecar boundary for the raw broker TCP
+listener; stunnel does not pass its peer certificate fingerprint into the
+broker, and this profile does not bind that identity to a signed handoff
+sender.
+
+The separate v1.13.0 `ENABLE_WASM_HANDOFF_HTTP` service uses its own native
+TLS 1.3 listener for the prepare/chunks/activate endpoints. That listener
+validates the client certificate, maps its leaf fingerprint to a tenant and
+expected Ed25519 sender tuple, and then passes the authenticated typed request
+to the handoff receiver. Do not assume the stunnel profile and the handoff
+HTTPS listener are one shared listener or one identity-propagation path.
 
 The broker's nonce journal can persist replay decisions when a journal path is
 configured, but prepared artifacts, active-release state and runtime state
