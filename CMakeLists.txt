@@ -347,6 +347,17 @@ if(ENABLE_WASM_HANDOFF_HTTP AND NOT (BUILD_BROKER AND ENABLE_WASM_HANDOFF))
     message(FATAL_ERROR "ENABLE_WASM_HANDOFF_HTTP=ON requires BUILD_BROKER=ON and ENABLE_WASM_HANDOFF=ON.")
 endif()
 
+if(ENABLE_CRAWL_FABRIC_HTTP AND NOT BUILD_BROKER)
+    message(FATAL_ERROR "ENABLE_CRAWL_FABRIC_HTTP=ON requires BUILD_BROKER=ON.")
+endif()
+
+if(BUILD_TESTING AND BUILD_BROKER AND ENABLE_CRAWL_FABRIC_HTTP)
+    add_executable(crawl_fabric_http_server_test tests/crawl_fabric_http_server_test.cpp)
+    target_link_libraries(crawl_fabric_http_server_test PRIVATE broker_service)
+    add_test(NAME crawl_fabric_http_server_test COMMAND crawl_fabric_http_server_test)
+    set_tests_properties(crawl_fabric_http_server_test PROPERTIES TIMEOUT 15)
+endif()
+
 if(BUILD_TESTING AND BUILD_BROKER)
     if(WIN32 OR APPLE)
         add_executable(numa_payload_arena_platform_test tests/numa_payload_arena_platform_test.cpp)
