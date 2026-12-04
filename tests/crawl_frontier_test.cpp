@@ -137,6 +137,7 @@ int main() {
 
     {
         CrawlFrontierConfig frontier_config = config();
+        frontier_config.lease_ttl = std::chrono::seconds(30);
         CrawlFrontierCoordinator frontier(frontier_config);
         CrawlFrontierHttpServerConfig server_config;
         server_config.server_certificate_chain_file = "not-opened.pem";
