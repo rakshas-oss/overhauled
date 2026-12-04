@@ -3,7 +3,11 @@
 
 #include "geospatial_frame.h"
 
+#if defined(_WIN32)
+#include <winsock2.h>
+#else
 #include <arpa/inet.h>
+#endif
 
 #include <cmath>
 #include <cstring>
