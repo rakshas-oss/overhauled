@@ -5,6 +5,8 @@
 > Overhauled is a C++17 library and broker service for admitting work, scheduling CPU workers, and selecting eligible CPU, GPU, or NPU execution paths. It is designed to work on CPU-only hosts as well as appropriately configured accelerator systems.
 
 > **Latest published release:** [v1.13.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0) · Published 2026-12-04 UTC. The release has a GitHub source archive but no manually attached binary assets; external package-manager publication remains separate.
+> **Unreleased main-branch candidate:** 1.14.0 adds allocator-verified Linux NUMA placement for explicit BRK2 generic-compute payloads. It is not tagged or published; Windows/MSVC and macOS currently return explicit fallback/rejection rather than claiming placement.
+
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
@@ -23,6 +25,8 @@
 ## What Overhauled provides
 
 - **Broker and protocol:** BRK1 compatibility and BRK2 framing, bounded request handling, validation, admission limits, and response telemetry.
+- **Verified NUMA payload placement:** apply BRK2 field 14 placement intent to the generic compute payload on Linux using bounded, reusable page-aligned arenas. Report `honored` only after every page in the exact RAII lease is verified with `move_pages`; unsupported scope or failed verification produces explicit fallback/rejection. Windows/MSVC and macOS remain unsupported for allocator-level payload placement and do not claim locality.
+
 - **CPU worker fabric:** isolated workload classes, queueing, Linux CPU/NUMA discovery and affinity where supported, plus bounded worker elasticity.
 - **Backend selection:** CPU-first policy with optional CUDA/TensorRT, Windows ARM64 Qualcomm QNN (Adreno GPU and Hexagon HTP/NPU), and Linux Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
 - **Reusable C++ components:** standalone fixed-memory crawler metrics and pairwise multivariate statistics libraries.
@@ -58,9 +62,20 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 - **Latest published release:** v1.13.0 (2026-12-04 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0).
 - **Release assets:** no manually attached binary assets; GitHub source archives are available.
-- **Main-branch package metadata:** CMake, Conan and root vcpkg versions are 1.13.0; this does not imply Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
+- **Main-branch package metadata:** CMake, Conan and root vcpkg versions are 1.14.0 candidate metadata; this does not imply a published tag, Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
 - **Immutable-tag metadata caveat:** the v1.13.0 tag snapshot itself still reports 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json. The synchronized 1.13.0 metadata merged into main after the tag was cut; the tag has not been rewritten.
 - **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
+
+
+
+## What's new in v1.14.0 (unreleased candidate)
+
+- **Allocator-verified Linux NUMA placement:** add bounded reusable page-aligned payload arenas for explicit BRK2 field 14 requests on the generic compute handler. Arena capacity defaults to 4 MiB per node and 16 MiB total. Placement policy is applied before first touch and every page in the active lease is queried with `move_pages`; `honored` is returned only after the exact payload allocation verifies.
+- **Fail-closed portability:** Windows/MSVC and macOS report `allocator_unavailable` fallback for `prefer` and reject mandatory `bind`/`interleave`. CPU affinity, processor-group placement and NUMA topology discovery are not memory-placement proof.
+- **Typed path limits:** NXR1/MED1/WSM1 remain `unsupported_scope`; the first implementation leases the whole payload, so a smaller `max_bytes` falls back/rejects instead of claiming partial placement. No claim is made for crawler buffers, caller-owned data, WASM linear memory or accelerator memory.
+- **Compatibility:** BRK2 field 14/field 13 encoding and existing BRK1/BRK2/WSM1/NXR1/MED1 identities are unchanged. Requests without field 14 retain the existing no-arena/no-extra-copy path.
+
+[BRK2 placement contract](docs/BRK2_LOCALITY_PLACEMENT_V1.md) · [Versioning](docs/VERSIONING.md) · [Release notes](docs/RELEASE_NOTES.md).
 
 ## What's new in v1.13.0 (published 2026-12-04 UTC)
 
