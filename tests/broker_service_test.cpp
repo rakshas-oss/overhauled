@@ -4,6 +4,7 @@
 #include "broker_service.h"
 #include "geospatial_frame.h"
 #include "media_stream.h"
+#include "wasm_sandbox.h"
 
 #include <array>
 #include <cassert>
