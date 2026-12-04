@@ -26,6 +26,7 @@
 - **CPU worker fabric:** isolated workload classes, queueing, Linux CPU/NUMA discovery and affinity where supported, plus bounded worker elasticity.
 - **Backend selection:** CPU-first policy with optional CUDA/TensorRT, Windows ARM64 Qualcomm QNN (Adreno GPU and Hexagon HTP/NPU), and Linux Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
 - **Reusable C++ components:** standalone fixed-memory crawler metrics and pairwise multivariate statistics libraries.
+- **Authenticated handoff ingress:** an optional TLS 1.3 mTLS HTTP listener accepts the dedicated prepare/chunks/activate endpoints and keeps certificate-to-tenant binding separate from signed sender and publisher verification.
 - **WASM handoff execution lane:** a dedicated 1–64 worker executor isolates deployment-control tasks from broker and crawler queues. Submission is non-blocking, queue count and caller-accounted retained bytes are bounded, saturation is rejected, callback exceptions are contained, and accepted work drains at shutdown. This is a scheduling boundary—not by itself an OS sandbox or a durable deployment store.
 
 ## Where it fits in the ecosystem
@@ -52,8 +53,6 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 - **Main-branch package metadata:** CMake, Conan and root vcpkg versions are 1.13.0; this does not imply Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
 - **Immutable-tag metadata caveat:** the v1.13.0 tag snapshot itself still reports 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json. The synchronized 1.13.0 metadata merged into main after the tag was cut; the tag has not been rewritten.
 - **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
-
-The latest published GitHub release is v1.13.0 (2026-12-04 UTC); use the [tag and source archives](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0). CMake, Conan and the root vcpkg manifest on main are synchronized at 1.13.0. The separately maintained vcpkg registry port and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline; no external package-manager publication is implied. See [package managers](#package-managers) and [publishing](docs/PUBLISHING.md).
 
 ## What's new in v1.13.0 (published 2026-12-04 UTC)
 
