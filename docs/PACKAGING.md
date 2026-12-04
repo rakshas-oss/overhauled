@@ -4,7 +4,7 @@ Overhauled is a C++17 CMake library and optional broker service. Its primary
 package-manager target is the CMake package, not a prebuilt platform-specific
 binary.
 
-> **Release state (2026-12-04):** v1.13.0 is the latest published GitHub release. CMake, Conan and the root vcpkg manifest are staged at 1.14.0 as an unpublished candidate; no v1.14.0 tag or external package-manager publication is implied. The vcpkg registry and Homebrew formula remain pinned to the verified 1.6.0 archive.
+> **Release state (2026-12-04):** v1.14.0 is the latest published GitHub release. CMake, Conan and the root vcpkg manifest are synchronized at 1.15.0 for tag preparation. The native Windows/MSVC and macOS allocator workflow is green; the vcpkg registry and Homebrew formula remain pinned to the verified 1.6.0 archive pending separate immutable-source checksum and downstream consumer validation.
 
 
 The opt-in native handoff HTTP ingress is disabled by default. Enabling it requires BUILD_BROKER=ON, ENABLE_WASM_HANDOFF=ON and ENABLE_WASM_HANDOFF_HTTP=ON, Boost.JSON 1.75+ and OpenSSL SSL. This option adds no default dependency to CPU-only builds; the Linux bootstrap is a separate target and does not provide runtime activation.
@@ -13,9 +13,9 @@ The opt-in native handoff HTTP ingress is disabled by default. Enabling it requi
 
 | Channel | Intended use | Current state |
 |---|---|---|
-| vcpkg Git registry | C++ library and broker, CPU-only baseline | The published registry port remains pinned to the last verified immutable source/archive baseline (1.6.0). The root vcpkg manifest is 1.14.0 candidate metadata; no 1.14.0 registry port or baseline update is included. Automated vcpkg validation remains paused because the port's CMake export layout is not CI-validated. |
-| Homebrew formula | macOS/Linux developer installation | The checked-in formula remains pinned to its last verified immutable source archive (1.6.0). Do not advance it to 1.14.0 until a synchronized immutable tag archive SHA256 is calculated and the known macOS `std::chrono` build issue is resolved; automated Homebrew validation remains paused. |
-| Conan | Existing Conan consumers | The Conan 2 recipe version is 1.14.0 (candidate; no remote upload). Validate it locally with `conan create . --build=missing`; no remote upload is claimed. |
+| vcpkg Git registry | C++ library and broker, CPU-only baseline | The published registry port remains pinned to the last verified immutable source/archive baseline (1.6.0). The root vcpkg manifest is 1.15.0 tag-preparation version metadata; no 1.15.0 registry port or baseline update is included. Automated vcpkg validation remains paused because the port's CMake export layout is not CI-validated. |
+| Homebrew formula | macOS/Linux developer installation | The checked-in formula remains pinned to its last verified immutable source archive (1.6.0). Keep it pinned until the v1.15.0 source tag/archive checksum is available and the formula passes its own clean macOS consumer validation; automated Homebrew validation remains paused. The native allocator workflow is green, but Homebrew still needs a separate downstream installation test. |
+| Conan | Existing Conan consumers | The Conan 2 recipe version is 1.15.0 (tag-preparation version; no remote upload). Validate it locally with `conan create . --build=missing`; no remote upload is claimed. |
 | Conan Center Index | Public curated Conan package | Not submitted; CCI reviews project maturity, usage and maintenance. An upstream PR is a separate contribution |
 | Debian/RPM | System package installation | CPack emits native packages when built on Linux; no hosted apt/dnf repository is currently published |
 
