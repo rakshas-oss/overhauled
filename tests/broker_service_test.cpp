@@ -167,6 +167,23 @@ int main() {
         assert(interleave_result.locality_placement_result->reason.has_value());
     }
 
+    // BrokerService also validates in-process placement intents rather than
+    // trusting that every caller arrived through the BRK2 decoder.
+    BrokerRequest invalid_mode = req;
+    invalid_mode.locality_placement = PlacementIntent{
+        static_cast<PlacementMode>(99), 0U, static_cast<uint64_t>(req.payload.size())};
+    const BrokerResponse invalid_mode_result = service.handle_request(invalid_mode);
+    assert(invalid_mode_result.status == TaskStatus::Rejected);
+    assert(invalid_mode_result.error == "invalid locality placement mode");
+
+    BrokerRequest invalid_interleave = req;
+    invalid_interleave.locality_placement = PlacementIntent{
+        PlacementMode::Interleave, 0U, static_cast<uint64_t>(req.payload.size())};
+    const BrokerResponse invalid_interleave_result = service.handle_request(invalid_interleave);
+    assert(invalid_interleave_result.status == TaskStatus::Rejected);
+    assert(invalid_interleave_result.error ==
+           "interleave locality placement must not specify a NUMA node");
+
     BrokerRequest invalid_timeout_req = req;
     invalid_timeout_req.timeout_ms = 0;
     BrokerResponse zero_timeout = service.handle_request(invalid_timeout_req);
