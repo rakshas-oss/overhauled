@@ -63,6 +63,9 @@ target_include_directories(crawl_fabric PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(crawl_fabric PUBLIC Threads::Threads)
+if(WIN32)
+    target_link_libraries(crawl_fabric PUBLIC bcrypt)
+endif()
 target_include_directories(multivariate_stats PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
