@@ -109,10 +109,34 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
     }
 
     const auto deadline = started + std::chrono::milliseconds(request.timeout_ms);
+
+    // The BRK2 placement codec is available before the broker-owned payload
+    // arena backend is enabled. Never silently discard requested intent:
+    // "prefer" continues on the ordinary allocator and reports fallback;
+    // mandatory bind/interleave fail closed until a verified backend exists.
+    std::optional<PlacementResult> placement_result;
+    if (request.locality_placement.has_value()) {
+        placement_result = PlacementResult{
+            request.locality_placement->mode == PlacementMode::Prefer
+                ? PlacementOutcome::Fallback : PlacementOutcome::Rejected,
+            std::nullopt,
+            PlacementReason::AllocatorUnavailable
+        };
+        if (request.locality_placement->mode != PlacementMode::Prefer) {
+            response.status = TaskStatus::Rejected;
+            response.error = "mandatory NUMA memory placement is unavailable; refusing unplaced allocation";
+            response.locality_placement_result = placement_result;
+            return response;
+        }
+    }
+
     const auto finish_response = [&](BrokerResponse result) {
         const auto ended = std::chrono::steady_clock::now();
         result.latency_ms = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::milliseconds>(ended - started).count());
+        if (placement_result.has_value()) {
+            result.locality_placement_result = placement_result;
+        }
         if (ended >= deadline) {
             result.status = TaskStatus::Timeout;
             result.result.clear();
