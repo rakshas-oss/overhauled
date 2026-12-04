@@ -33,6 +33,14 @@
 
 Overhauled is the broker/execution tier, not the distributed control plane. [YuKKi-OS](https://github.com/rakshas-oss/YuKKi-OS) owns peer coordination, workload semantics, stream and spatial processing, and host-side WebAssembly composition. Overhauled receives compatible broker work and owns local admission, worker scheduling, CPU/NUMA placement, and backend dispatch. The integration is explicit: configure compatible BRK endpoints and protocol settings on both sides; building or running one repository does not automatically launch the other.
 
+Crawler HTTP/HTTPS access remains in the YuKKi-OS native host under its URL,
+DNS, robots, pacing and byte policies. Its YCR1/YCE1 guests receive bounded
+input and do not receive sockets or unrestricted network access. Overhauled's
+`crawler_metrics` library aggregates normalized numeric page observations; it
+does not fetch URLs or accept raw HTML. The optional mTLS handoff HTTPS service
+is a separate artifact-deployment API, not a crawler proxy and not TLS for the
+ordinary BRK1/BRK2 listener.
+
 ## Choose a starting point
 
 - **Build and run without accelerator dependencies:** [CPU-only broker quick start](#quick-start-cpu-only-broker).
