@@ -64,7 +64,7 @@ jobs:
           -DBUILD_EXAMPLES=OFF
 
       - name: Build broker and native NUMA backend test
-        run: cmake --build build --config Release --target broker_service numa_payload_arena_platform_test --parallel 2
+        run: cmake --build build --config Release --target broker_service broker_service_test numa_payload_arena_platform_test --parallel 2
 
       - name: Run platform allocator and residency tests
         run: ctest --test-dir build -C Release -R numa_payload_arena_platform_test --output-on-failure --timeout 60
