@@ -31,6 +31,7 @@ bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
     if (!task || !admission.try_acquire(retained_payload_bytes)) return false;
 
     std::shared_ptr<AdmissionRelease> reservation;
+    std::optional<CrawlLease> claimed;
     try {
         reservation = std::make_shared<AdmissionRelease>();
         reservation->budget = &admission;
@@ -38,13 +39,13 @@ bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
 
         // Reserve broker admission before leasing. Under pressure this leaves
         // the URL pending rather than consuming a retry attempt and requeueing.
-        const auto lease = frontier_.claim(worker_id, wait_timeout);
-        if (!lease) return false;
+        claimed = frontier_.claim(worker_id, wait_timeout);
+        if (!claimed) return false;
 
         const auto frontier = frontier_;
         const bool queued = workers_.enqueue(
             worker_class, spatial_affinity_key, preferred_numa_node,
-            [frontier, lease = *lease, task = std::move(task), reservation](
+            [frontier, lease = *claimed, task = std::move(task), reservation](
                 const broker::WorkerExecutionContext& context) mutable {
                 CrawlWorkOutcome outcome = CrawlWorkOutcome::RetryableFailure;
                 try {
@@ -65,9 +66,10 @@ bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
                 }
                 (void)reservation;
             });
-        if (!queued) (void)frontier_.fail(*lease, true);
+        if (!queued) (void)frontier_.fail(*claimed, true);
         return queued;
     } catch (...) {
+        if (claimed) (void)frontier_.fail(*claimed, true);
         reservation.reset();
         return false;
     }
