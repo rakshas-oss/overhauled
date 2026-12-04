@@ -1,10 +1,12 @@
-# Overhauled v1.12.0
+# Overhauled v1.13.0 (release candidate)
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 library and broker service for admitting work, scheduling CPU workers, and selecting eligible CPU, GPU, or NPU execution paths. It is designed to work on CPU-only hosts as well as appropriately configured accelerator systems.
 
-> **Latest release:** [v1.12.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0) · Published 2026-12-01. The Git tag and GitHub source archives are available; external package-manager publication is separate.
+> **Latest published release:** [v1.12.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0) · 2026-12-01. External package-manager publication is separate.
+>
+> **Next candidate:** 1.13.0 adds an opt-in native TLS 1.3 mutual-certificate-authenticated HTTP ingress for the authenticated WASM handoff receiver. It is not the ordinary BRK listener and is not yet tagged or published.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
@@ -47,8 +49,18 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-The latest published GitHub release is v1.12.0 (2026-12-01); use the [tag and source archives](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0). The root CMake, Conan and vcpkg metadata are synchronized at 1.12.0. The vcpkg registry port and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline; the GitHub release does not imply external package-manager publication. See [package managers](#package-managers) and [publishing](docs/PUBLISHING.md).
+The latest published GitHub release is v1.12.0 (2026-12-01); use the [tag and source archives](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0). The root CMake, Conan and vcpkg metadata in this untagged branch are synchronized at candidate 1.13.0. The vcpkg registry port and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline; the GitHub release does not imply external package-manager publication. See [package managers](#package-managers) and [publishing](docs/PUBLISHING.md).
 
+## What's new in v1.13.0 (release candidate; not yet published)
+
+- **Native opt-in mTLS HTTPS ingress:** add an adapter between YuKKi-OS authenticated handoff transport and the existing Overhauled HandoffReceiver. It exposes bounded prepare, chunks and activate HTTP endpoints over TLS 1.3 with mandatory client-certificate verification.
+- **Two independent identity checks:** bind each client leaf-certificate SHA-256 fingerprint to one user domain and the exact Ed25519 sender issuer, subject and key ID. The receiver still verifies signed sender metadata, publisher provenance, audience, expiry, replay state and artifact digests. The tenant header is checked against the certificate mapping; it is not an identity credential.
+- **Bounded ingress:** cap endpoint request bodies and headers before parsing, reject unknown JSON keys and unsupported framing, use finite connection workers/queue, per-socket timeouts and an executor memory-admission budget. Saturation rejects new connections rather than blocking crawler/broker workers.
+- **Optional dependencies:** the feature is OFF by default and requires ENABLE_WASM_HANDOFF plus BUILD_BROKER, Boost.JSON 1.75+ and OpenSSL SSL. The Linux-only wasm_handoff_httpd bootstrap is intentionally unable to activate workloads; embed the library with an explicitly supervised runtime adapter for activation.
+- **Deployment boundary:** this is not a TLS wrapper for the ordinary BRK TCP listener. It does not make staging, active releases or runtime state durable, and it does not turn shared-Store Wasmtime into a hostile multi-tenant sandbox.
+
+See [mTLS ingress security and operations](docs/WASM_HANDOFF_MTLS_HTTP.md). This candidate has no tag or external package-manager publication.
+ 
 ## What's new in v1.12.0 (published 2026-12-01)
 
 - **Deadline-aware activation:** non-blocking activation admission reports `activation_busy` instead of waiting behind another activation; validation and activation callbacks receive a shared monotonic deadline.
