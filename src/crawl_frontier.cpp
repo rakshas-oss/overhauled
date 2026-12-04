@@ -825,7 +825,7 @@ CrawlFrontierHttpServer::CrawlFrontierHttpServer(
     : impl_(std::make_unique<Impl>(coordinator, config)) {}
 CrawlFrontierHttpServer::~CrawlFrontierHttpServer() {
     stop();
-    if (impl_) impl_->executor.shutdown();
+    if (impl_ && impl_->executor) impl_->executor->shutdown();
 }
 void CrawlFrontierHttpServer::run() { impl_->run(); }
 void CrawlFrontierHttpServer::stop() noexcept { if (impl_) impl_->stop(); }
