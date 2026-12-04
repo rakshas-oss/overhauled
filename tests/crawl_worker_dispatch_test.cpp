@@ -15,6 +15,7 @@ int main() {
     CrawlFrontierConfig frontier_config;
     frontier_config.allowed_domains = {"example.com"};
     frontier_config.per_domain_delay = 100ms;
+    frontier_config.lease_ttl = 250ms;
     CrawlFrontier frontier(frontier_config);
     assert(frontier.enqueue("https://example.com/page", 0) == CrawlFrontierResult::Accepted);
 
@@ -92,8 +93,13 @@ int main() {
            CrawlFrontierResult::Accepted);
     std::promise<void> queued_completed;
     auto queued_done = queued_completed.get_future();
-    const bool queued_accepted = adapter.claim_and_dispatch(
-        "worker-a", 0ms, WorkerClass::Throughput, 128, admission,
+    // Allow the bounded per-host pacing gate to elapse before dispatch.
+    // Claim explicitly here so this section isolates queue retention and lease
+    // heartbeat behavior; claim_and_dispatch is exercised above.
+    auto queued_lease = frontier.claim("worker-a", 200ms);
+    assert(queued_lease.has_value());
+    const bool queued_accepted = adapter.dispatch(
+        *queued_lease, WorkerClass::Throughput, 128, admission,
         std::nullopt, std::nullopt,
         [&queued_completed](const CrawlLease&, const WorkerExecutionContext&) {
             queued_completed.set_value();
