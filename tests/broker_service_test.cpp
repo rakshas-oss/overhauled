@@ -169,6 +169,24 @@ int main() {
 
     // BrokerService also validates in-process placement intents rather than
     // trusting that every caller arrived through the BRK2 decoder.
+    BrokerRequest partial_prefer = req;
+    partial_prefer.locality_placement = PlacementIntent{
+        PlacementMode::Prefer, 0U, static_cast<uint64_t>(req.payload.size() - 1U)};
+    const BrokerResponse partial_prefer_result = service.handle_request(partial_prefer);
+    assert(partial_prefer_result.status == TaskStatus::Ok);
+    assert(partial_prefer_result.locality_placement_result.has_value());
+    assert(partial_prefer_result.locality_placement_result->outcome == PlacementOutcome::Fallback);
+    assert(partial_prefer_result.locality_placement_result->reason == PlacementReason::SizeLimit);
+
+    BrokerRequest partial_bind = req;
+    partial_bind.locality_placement = PlacementIntent{
+        PlacementMode::Bind, 0U, static_cast<uint64_t>(req.payload.size() - 1U)};
+    const BrokerResponse partial_bind_result = service.handle_request(partial_bind);
+    assert(partial_bind_result.status == TaskStatus::Rejected);
+    assert(partial_bind_result.locality_placement_result.has_value());
+    assert(partial_bind_result.locality_placement_result->outcome == PlacementOutcome::Rejected);
+    assert(partial_bind_result.locality_placement_result->reason == PlacementReason::SizeLimit);
+
     BrokerRequest invalid_mode = req;
     invalid_mode.locality_placement = PlacementIntent{
         static_cast<PlacementMode>(99), 0U, static_cast<uint64_t>(req.payload.size())};
