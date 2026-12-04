@@ -593,10 +593,17 @@ public:
             cfg.maximum_requests_per_connection > 4096 || cfg.workers.empty() ||
             cfg.workers.size() > 1024)
             invalid("crawl frontier mTLS server configuration is incomplete or outside bounds");
+        std::optional<std::string> configured_tenant;
+        std::set<std::string> configured_workers;
         for (auto binding : cfg.workers) {
             binding.certificate_sha256 = normalize_fingerprint(binding.certificate_sha256);
             if (!valid_principal(binding.tenant) || !valid_principal(binding.worker_id))
                 invalid("crawl frontier worker binding is invalid");
+            if (configured_tenant && *configured_tenant != binding.tenant)
+                invalid("one crawl frontier coordinator instance is scoped to one tenant");
+            configured_tenant = binding.tenant;
+            if (!configured_workers.emplace(binding.worker_id).second)
+                invalid("duplicate crawl frontier worker identity");
             if (!bindings.emplace(binding.certificate_sha256, std::move(binding)).second)
                 invalid("duplicate crawl frontier client certificate fingerprint");
         }
