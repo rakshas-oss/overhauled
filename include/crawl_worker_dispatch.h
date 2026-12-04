@@ -59,7 +59,6 @@ public:
 
 private:
     class LeaseHeartbeat;
-    std::shared_ptr<LeaseHeartbeat> heartbeat_;
 
     bool dispatch_reserved(
         const CrawlLease& lease,
@@ -71,6 +70,7 @@ private:
 
     CrawlFrontier frontier_;
     broker::ClassWorkerPool& workers_;
+    std::shared_ptr<LeaseHeartbeat> heartbeat_;
 };
 
 } // namespace nvlink::crawler
