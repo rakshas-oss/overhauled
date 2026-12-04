@@ -1,4 +1,4 @@
-# Overhauled v1.14.0
+# Overhauled v1.15.0
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
@@ -15,14 +15,15 @@
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
-## Unreleased Windows and macOS allocator follow-up
+## v1.15.0 platform allocator release preparation
 
-The published v1.14.0 release includes allocator-verified Linux NUMA placement. The follow-up in [Overhauled PR #115](https://github.com/rakshas-oss/overhauled/pull/115) adds:
+The published v1.14.0 release delivered Linux generic-compute payload placement. The merged [PR #115](https://github.com/rakshas-oss/overhauled/pull/115) extends the broker-owned payload allocator:
 
-- **Windows/MSVC:** node-specific arenas through `VirtualAllocExNuma`, with each page's actual NUMA node checked through `QueryWorkingSetEx`. Interleave uses independently verified node-local stripes.
-- **macOS:** a bounded `mmap` arena with `mincore` page-residency checks. macOS does not expose the node-selection and page-to-node proof needed for NUMA `honored`, so `prefer` falls back and mandatory `bind`/`interleave` reject.
+- **Linux:** bounded reusable page-aligned arenas; the exact payload lease is verified page-by-page with `move_pages`.
+- **Windows/MSVC:** `VirtualAllocExNuma` node-local mappings and per-page `QueryWorkingSetEx` verification. Interleave uses segmented, page-aligned 64 KiB stripes across process-visible memory nodes; every stripe is verified before the broker reports success.
+- **macOS:** bounded anonymous `mmap` plus `mincore` residency snapshots. macOS cannot bind/query a NUMA node through this backend: `prefer` reports fallback (`node_unavailable`) and mandatory `bind`/`interleave` reject.
 
-The follow-up is not part of the immutable v1.14.0 release tag until merged and released. Wasmtime composition and ordinary broker requests remain outside this opt-in placement path.
+The native Windows and macOS workflow passed broker builds, allocator/residency tests and broker-service regression tests. Wasmtime composition and ordinary broker requests remain outside this opt-in placement path. This commit prepares the v1.15.0 tag; tag and GitHub Release publication remain separate actions.
 
 ## Who this is for
 
@@ -34,7 +35,7 @@ The follow-up is not part of the immutable v1.14.0 release tag until merged and 
 ## What Overhauled provides
 
 - **Broker and protocol:** BRK1 compatibility and BRK2 framing, bounded request handling, validation, admission limits, and response telemetry.
-- **Verified NUMA payload placement:** apply BRK2 field 14 placement intent to the generic compute payload on Linux using bounded, reusable page-aligned arenas. Report `honored` only after every page in the exact RAII lease is verified with `move_pages`; unsupported scope or failed verification produces explicit fallback/rejection. Windows/MSVC and macOS remain unsupported for allocator-level payload placement and do not claim locality.
+- **Allocator-verified BRK2 payload placement:** apply field 14 intent to generic compute payloads through bounded page-aligned arenas on Linux and Windows/MSVC. `honored` requires verification of every page in the exact lease (`move_pages` on Linux; `QueryWorkingSetEx` on Windows). macOS uses `mmap` plus `mincore` residency telemetry only and never claims NUMA locality; unsupported scope or failed verification produces explicit fallback/rejection.
 
 - **CPU worker fabric:** isolated workload classes, queueing, Linux CPU/NUMA discovery and affinity where supported, plus bounded worker elasticity.
 - **Backend selection:** CPU-first policy with optional CUDA/TensorRT, Windows ARM64 Qualcomm QNN (Adreno GPU and Hexagon HTP/NPU), and Linux Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
@@ -71,11 +72,21 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 - **Latest published release:** v1.14.0 (2026-12-04 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.14.0).
 - **Release assets:** the release has no manually attached binary assets; GitHub source archives are available.
-- **Tagged and main-branch project metadata:** CMake, Conan and root vcpkg all report 1.14.0, matching the immutable v1.14.0 tag. This does not imply a Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
+- **Version metadata:** CMake, Conan and root vcpkg are synchronized at 1.15.0 for the tag-preparation commit. The existing v1.14.0 tag remains immutable. This does not imply a Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
 - **Historical tag note:** the older immutable v1.13.0 tag retains 1.12.0 metadata because its metadata synchronization merged after that tag was cut; it has not been rewritten.
 - **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
 
 
+
+## What's new in v1.15.0 (tag preparation; tag/release publication pending)
+
+- **Windows/MSVC payload placement:** allocate node-specific broker payload arenas with `VirtualAllocExNuma`; verify every touched page through `QueryWorkingSetEx` before reporting `honored`. Interleave uses verified segmented 64 KiB stripes when multiple process-visible memory nodes are available.
+- **macOS residency backend:** use bounded anonymous `mmap` arenas and `mincore` to report a point-in-time resident-page snapshot. Do not report NUMA placement: `prefer` falls back with `node_unavailable`, while mandatory modes reject.
+- **Strict ownership:** placement remains limited to the exact generic BRK2 request-payload lease. Typed WSM1/NXR1/MED1 paths, caller-owned crawler data, WASM linear memory and accelerator staging remain outside scope.
+- **Fast-path isolation:** arena initialization is lazy and only occurs for explicit field 14 placement on the generic compute handler. Requests without placement and WSM1 lifecycle/task operations retain their existing path.
+- **Native validation:** Windows/MSVC and macOS CI passed broker builds, allocator/residency verification and broker-service regression coverage.
+
+This change does not alter BRK2 field 14/field 13 or existing protocol identities. The v1.15.0 tag and GitHub Release are not created by this version-preparation commit.
 
 ## What's new in v1.14.0 (published 2026-12-04 UTC)
 
