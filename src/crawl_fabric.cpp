@@ -189,7 +189,6 @@ public:
     }
 
     struct Entry {
-        std::string url;
         std::string host;
         std::size_t depth{0};
         std::uint8_t attempts{0};
@@ -298,10 +297,9 @@ CrawlFrontierResult CrawlFrontier::enqueue_batch(
 
         for (auto& item : pending) {
             Impl::Entry entry;
-            entry.url = item.first;
             entry.host = item.second;
             entry.depth = depth;
-            impl_->entries.emplace(entry.url, std::move(entry));
+            impl_->entries.emplace(item.first, std::move(entry));
             impl_->pending.push_back(item.first);
         }
         if (accepted) *accepted = pending.size();
