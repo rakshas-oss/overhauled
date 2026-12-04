@@ -14,6 +14,16 @@
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
+
+## Unreleased Windows and macOS allocator follow-up
+
+The published v1.14.0 release includes allocator-verified Linux NUMA placement. The follow-up in [Overhauled PR #115](https://github.com/rakshas-oss/overhauled/pull/115) adds:
+
+- **Windows/MSVC:** node-specific arenas through `VirtualAllocExNuma`, with each page's actual NUMA node checked through `QueryWorkingSetEx`. Interleave uses independently verified node-local stripes.
+- **macOS:** a bounded `mmap` arena with `mincore` page-residency checks. macOS does not expose the node-selection and page-to-node proof needed for NUMA `honored`, so `prefer` falls back and mandatory `bind`/`interleave` reject.
+
+The follow-up is not part of the immutable v1.14.0 release tag until merged and released. Wasmtime composition and ordinary broker requests remain outside this opt-in placement path.
+
 ## Who this is for
 
 - **C++ and systems developers** embedding placement, worker-fabric, or numeric aggregation components in native applications.

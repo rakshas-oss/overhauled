@@ -37,6 +37,19 @@ std::vector<double> decode_payload_as_doubles(const uint8_t* payload, std::size_
     return values;
 }
 
+std::vector<double> decode_payload_as_doubles(const NumaPayloadArena::Lease& lease) {
+    if (lease.size() % sizeof(double) != 0) {
+        throw NVLinkError("payload must be a packed array of doubles");
+    }
+    // Windows interleave leases are segmented over node-local arenas. Coalesce
+    // once for the existing decoder instead of doing one copy_to scan per double.
+    std::vector<uint8_t> contiguous(lease.size());
+    if (!lease.copy_to(0, contiguous.data(), contiguous.size())) {
+        throw NVLinkError("NUMA payload lease could not read its complete segmented payload");
+    }
+    return decode_payload_as_doubles(contiguous.data(), contiguous.size());
+}
+
 std::vector<uint8_t> encode_doubles_as_payload(const std::vector<double>& values) {
     std::vector<uint8_t> payload(values.size() * sizeof(double));
     static_assert(sizeof(double) == sizeof(uint64_t), "inference payload requires binary64 doubles");
@@ -75,10 +88,6 @@ bool supports_numa_payload_placement(const std::string& kind) {
 
 BrokerService::BrokerService(const BrokerServiceConfig& config)
     : config_(config) {
-    numa_payload_arena_ = std::make_shared<NumaPayloadArena>(
-        config_.numa_payload_arena_bytes_per_node,
-        config_.numa_payload_arena_bytes_total);
-
     const int gpu_total = (config_.synthetic_gpu_count >= 0) ? config_.synthetic_gpu_count
                                                             : get_gpu_count();
     if (!config_.force_cpu_fallback && gpu_total > 0) {
@@ -140,16 +149,45 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
                 PlacementReason::UnsupportedScope
             };
         } else {
-            auto allocation = numa_payload_arena_->allocate(
-                request.payload.data(), request.payload.size(), intent);
-            placement_result = allocation.result;
-            placement_lease = std::move(allocation.lease);
-            if (placement_lease) {
-                compute_payload_data = placement_lease->data();
+            try {
+                // This once-only initialization is reached only by an explicit
+                // placement directive on the generic compute path. WASM
+                // lifecycle/task composition returns through the unsupported
+                // scope branch above and does not construct or call the arena.
+                std::call_once(numa_payload_arena_once_, [this]() {
+                    numa_payload_arena_ = std::make_shared<NumaPayloadArena>(
+                        config_.numa_payload_arena_bytes_per_node,
+                        config_.numa_payload_arena_bytes_total);
+                });
+                if (numa_payload_arena_ != nullptr) {
+                    auto allocation = numa_payload_arena_->allocate(
+                        request.payload.data(), request.payload.size(), intent);
+                    placement_result = allocation.result;
+                    placement_lease = std::move(allocation.lease);
+                    if (placement_lease != nullptr && placement_lease->data() != nullptr) {
+                        compute_payload_data = placement_lease->data();
+                    }
+                } else {
+                    placement_result = PlacementResult{
+                        intent.mode == PlacementMode::Prefer
+                            ? PlacementOutcome::Fallback : PlacementOutcome::Rejected,
+                        std::nullopt,
+                        PlacementReason::AllocatorUnavailable
+                    };
+                }
+            } catch (...) {
+                placement_result = PlacementResult{
+                    intent.mode == PlacementMode::Prefer
+                        ? PlacementOutcome::Fallback : PlacementOutcome::Rejected,
+                    std::nullopt,
+                    PlacementReason::AllocatorUnavailable
+                };
             }
         }
 
-        if (!placement_lease && intent.mode != PlacementMode::Prefer) {
+        if (intent.mode != PlacementMode::Prefer &&
+            (!placement_result.has_value() ||
+             placement_result->outcome != PlacementOutcome::Honored)) {
             response.status = TaskStatus::Rejected;
             response.error = "mandatory NUMA payload placement could not be verified; refusing unplaced allocation";
             response.locality_placement_result = placement_result;
@@ -287,7 +325,11 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
          request.device_preference == "gpu" || request.device_preference == "npu");
 
     try {
-        const std::vector<double> input = decode_payload_as_doubles(compute_payload_data, compute_payload_size);
+        const std::vector<double> input = placement_lease != nullptr
+            ? (placement_lease->data() != nullptr
+                ? decode_payload_as_doubles(placement_lease->data(), placement_lease->size())
+                : decode_payload_as_doubles(*placement_lease))
+            : decode_payload_as_doubles(compute_payload_data, compute_payload_size);
 
         const auto run_model_on_cpu = [&]() {
             response.result = encode_doubles_as_payload(qnn_cpu_executor->run(input));

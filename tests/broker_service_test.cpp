@@ -4,6 +4,7 @@
 #include "broker_service.h"
 #include "geospatial_frame.h"
 #include "media_stream.h"
+#include "wasm_sandbox.h"
 
 #include <array>
 #include <cassert>
@@ -24,6 +25,9 @@ struct BrokerServiceTestAccess {
     static std::size_t size(const BrokerService& service) {
         std::lock_guard<std::mutex> lock(service.client_mutex_);
         return service.source_to_client_.size();
+    }
+    static bool numa_arena_created(const BrokerService& service) {
+        return service.numa_payload_arena_ != nullptr;
     }
 };
 } // namespace nvlink::broker
@@ -90,6 +94,25 @@ int main() {
 
     assert(!service.has_gpu_topology());
     assert(service.gpu_count() == 0);
+    assert(!BrokerServiceTestAccess::numa_arena_created(service));
+
+    // A WASM task with a locality preference remains explicitly unsupported
+    // and must not even construct the generic compute arena. This protects
+    // Wasmtime compile/composition/instantiation from NUMA allocator work.
+    BrokerRequest wasm_placement_probe;
+    wasm_placement_probe.task_id = "wasm-placement-probe";
+    wasm_placement_probe.source = "yukki";
+    wasm_placement_probe.destination = "overhauled";
+    wasm_placement_probe.kind = nvlink::wasm::kWasmTaskKind;
+    wasm_placement_probe.timeout_ms = 3000;
+    wasm_placement_probe.payload = {0x01};
+    wasm_placement_probe.locality_placement = PlacementIntent{
+        PlacementMode::Prefer, 0U, 1U};
+    const BrokerResponse wasm_probe_result = service.handle_request(wasm_placement_probe);
+    assert(wasm_probe_result.locality_placement_result.has_value());
+    assert(wasm_probe_result.locality_placement_result->outcome == PlacementOutcome::Fallback);
+    assert(wasm_probe_result.locality_placement_result->reason == PlacementReason::UnsupportedScope);
+    assert(!BrokerServiceTestAccess::numa_arena_created(service));
 
     BrokerRequest req;
     req.task_id = "task-abc";
