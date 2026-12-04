@@ -483,27 +483,58 @@ struct NumaPayloadArena::State {
 };
 
 NumaPayloadArena::Lease::Lease(std::shared_ptr<State> state,
-                               std::size_t arena_index,
-                               std::size_t offset,
-                               std::size_t allocation_size,
+                               std::vector<Segment> segments,
                                std::size_t payload_size)
     : state_(std::move(state)),
-      arena_index_(arena_index),
-      offset_(offset),
-      allocation_size_(allocation_size),
+      segments_(std::move(segments)),
       payload_size_(payload_size) {}
 
 NumaPayloadArena::Lease::~Lease() {
-    if (state_) {
-        state_->release(arena_index_, offset_, allocation_size_);
+    if (!state_) return;
+    for (const auto& segment : segments_) {
+        state_->release(segment.arena_index, segment.offset,
+                        segment.allocation_size);
     }
 }
 
 const uint8_t* NumaPayloadArena::Lease::data() const noexcept {
-    if (!state_ || arena_index_ >= state_->arenas.size()) return nullptr;
-    const auto& arena = state_->arenas[arena_index_];
+    if (!state_ || segments_.size() != 1) return nullptr;
+    const auto& segment = segments_.front();
+    if (segment.arena_index >= state_->arenas.size() ||
+        segment.payload_offset != 0 || segment.payload_size != payload_size_) {
+        return nullptr;
+    }
+    const auto& arena = state_->arenas[segment.arena_index];
     if (!arena || arena->base == nullptr) return nullptr;
-    return static_cast<const uint8_t*>(arena->base) + offset_;
+    return static_cast<const uint8_t*>(arena->base) + segment.offset;
+}
+
+bool NumaPayloadArena::Lease::copy_to(std::size_t offset,
+                                      uint8_t* destination,
+                                      std::size_t bytes) const noexcept {
+    if (!state_ || (destination == nullptr && bytes != 0) ||
+        offset > payload_size_ || bytes > payload_size_ - offset) {
+        return false;
+    }
+    if (bytes == 0) return true;
+
+    const std::size_t requested_end = offset + bytes;
+    std::size_t copied = 0;
+    for (const auto& segment : segments_) {
+        const std::size_t segment_end = segment.payload_offset + segment.payload_size;
+        const std::size_t begin = std::max(offset, segment.payload_offset);
+        const std::size_t end = std::min(requested_end, segment_end);
+        if (begin >= end) continue;
+        if (segment.arena_index >= state_->arenas.size()) return false;
+        const auto& arena = state_->arenas[segment.arena_index];
+        if (!arena || arena->base == nullptr) return false;
+
+        const auto* source = static_cast<const uint8_t*>(arena->base) +
+                             segment.offset + (begin - segment.payload_offset);
+        std::memcpy(destination + (begin - offset), source, end - begin);
+        copied += end - begin;
+    }
+    return copied == bytes;
 }
 
 NumaPayloadArena::NumaPayloadArena(std::size_t bytes_per_node,
