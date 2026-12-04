@@ -48,7 +48,10 @@ broker on the same host or on a dedicated coordinator host.
 Prepare a server certificate/key and a client CA. Each worker certificate
 must be issued by that CA. Obtain the SHA-256 fingerprint of each leaf client
 certificate (64 hexadecimal digits, without colons) and bind it to one tenant
-and worker ID.
+and worker ID. One coordinator instance is scoped to exactly one tenant; use
+separate coordinator instances and listener endpoints for separate tenants.
+Worker IDs must be unique within that coordinator, and each worker should have
+its own client certificate/private key.
 
 ~~~sh
 ./build/crawl_frontierd \
@@ -71,8 +74,9 @@ and worker ID.
 The server requires TLS 1.3 and a trusted client certificate. The certificate
 fingerprint selects the configured worker identity; the request's
 `X-Yukki-Domain` header must match that certificate's tenant binding. A worker
-cannot claim or complete a lease for a different worker ID. Do not share one
-client private key across independent worker identities.
+cannot claim or complete a lease for a different worker ID. The listener
+rejects configurations that mix tenants or repeat a worker identity. Do not
+share one client private key across independent worker identities.
 
 Bind to loopback or a private service interface and expose the listener only
 through a firewall/private network. Do not put private-key material in a
