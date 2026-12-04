@@ -2,8 +2,12 @@
 #include "crawl_worker_dispatch.h"
 
 #include <algorithm>
+#include <condition_variable>
 #include <memory>
+#include <thread>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace nvlink::crawler {
 namespace {
@@ -16,9 +20,74 @@ struct AdmissionRelease {
 };
 } // namespace
 
+class CrawlWorkerDispatchAdapter::LeaseHeartbeat {
+public:
+    explicit LeaseHeartbeat(CrawlFrontier frontier)
+        : frontier_(std::move(frontier)),
+          interval_(frontier_.lease_renew_interval()),
+          thread_([this] { run(); }) {}
+
+    ~LeaseHeartbeat() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            stopping_ = true;
+        }
+        changed_.notify_all();
+        if (thread_.joinable()) thread_.join();
+    }
+
+    bool track(const CrawlLease& lease) noexcept {
+        try {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                leases_[lease.lease_token] = lease;
+            }
+            changed_.notify_one();
+            return true;
+        } catch (...) {
+            return false;
+        }
+    }
+
+    void untrack(const std::string& token) noexcept {
+        std::lock_guard<std::mutex> lock(mutex_);
+        leases_.erase(token);
+    }
+
+private:
+    void run() noexcept {
+        for (;;) {
+            std::vector<CrawlLease> snapshot;
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                changed_.wait_for(lock, interval_);
+                if (stopping_) return;
+                snapshot.reserve(leases_.size());
+                for (const auto& item : leases_) snapshot.push_back(item.second);
+            }
+
+            for (const auto& lease : snapshot) {
+                if (frontier_.renew(lease) == CrawlFrontierResult::Accepted) continue;
+                std::lock_guard<std::mutex> lock(mutex_);
+                leases_.erase(lease.lease_token);
+            }
+        }
+    }
+
+    CrawlFrontier frontier_;
+    const std::chrono::milliseconds interval_;
+    std::mutex mutex_;
+    std::condition_variable changed_;
+    std::unordered_map<std::string, CrawlLease> leases_;
+    bool stopping_{false};
+    std::thread thread_;
+};
+
 CrawlWorkerDispatchAdapter::CrawlWorkerDispatchAdapter(
-    CrawlFrontier frontier, broker::ClassWorkerPool& workers) noexcept
-    : frontier_(std::move(frontier)), workers_(workers) {}
+    CrawlFrontier frontier, broker::ClassWorkerPool& workers)
+    : frontier_(std::move(frontier)),
+      workers_(workers),
+      heartbeat_(std::make_shared<LeaseHeartbeat>(frontier_)) {}
 
 bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
     const std::string& worker_id,
@@ -97,11 +166,17 @@ bool CrawlWorkerDispatchAdapter::dispatch_reserved(
     }
 
     auto frontier = frontier_;
+    auto heartbeat = heartbeat_;
+    if (!heartbeat || !heartbeat->track(lease)) {
+        (void)frontier_.fail(lease, true);
+        return false;
+    }
+
     bool queued = false;
     try {
         queued = workers_.enqueue(
             worker_class, spatial_affinity_key, preferred_numa_node,
-            [frontier, lease, task = std::move(task), reservation](
+            [frontier, heartbeat, lease, task = std::move(task), reservation](
                 const broker::WorkerExecutionContext& context) mutable {
                 CrawlWorkOutcome outcome = CrawlWorkOutcome::RetryableFailure;
                 try {
@@ -120,6 +195,7 @@ bool CrawlWorkerDispatchAdapter::dispatch_reserved(
                         (void)frontier.fail(lease, false);
                         break;
                 }
+                heartbeat->untrack(lease.lease_token);
                 // Reservation remains alive through task completion and the
                 // terminal lease transition, then returns the global budget.
                 (void)reservation;
@@ -129,6 +205,7 @@ bool CrawlWorkerDispatchAdapter::dispatch_reserved(
     }
 
     if (!queued) {
+        heartbeat->untrack(lease.lease_token);
         (void)frontier_.fail(lease, true);
         return false;
     }
