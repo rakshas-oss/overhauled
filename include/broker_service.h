@@ -89,6 +89,9 @@ private:
     std::atomic<int> next_client_id_{1};
 
     std::shared_ptr<nvlink::wasm::WasmSandboxManager> wasm_manager_;
+    // The arena is constructed only for an explicit placement request on the
+    // generic compute path; WASM composition and ordinary requests never touch it.
+    std::once_flag numa_payload_arena_once_;
     std::shared_ptr<NumaPayloadArena> numa_payload_arena_;
 };
 
