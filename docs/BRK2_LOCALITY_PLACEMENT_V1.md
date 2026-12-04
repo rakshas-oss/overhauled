@@ -83,11 +83,17 @@ The first allocator implementation is intentionally scoped to the generic broker
 - Interleave requires at least two process-allowed nodes and a payload spanning at least two pages. Any quota, policy, allocation, or verification failure becomes a fallback for `prefer` or a rejection for mandatory `bind`/`interleave`.
 - The request node number is interpreted as a receiver-local NUMA node ID and must be in the broker process's allowed memory-node set. This slice does not add a topology-discovery handshake or translate remote topology identifiers.
 - NXR1, MED1, and WSM1 typed paths are not yet wired to read from the arena. They return `unsupported_scope` for `prefer` and are rejected for mandatory placement rather than reporting success against a copy their consumers do not use.
-- Windows and macOS currently have no enabled allocator-level verifier in this backend. They use the same explicit fallback/rejection behavior; no cross-platform placement guarantee is implied.
+- Windows uses `VirtualAllocExNuma` for node-local arena mappings and `QueryWorkingSetEx` to verify the reported physical node for every page. `bind` is honored only if every page reports the requested node. `interleave` is implemented as page-aligned 64 KiB stripes allocated across the process-visible nodes; each stripe is independently verified, and the lease is segmented so the consumer reads the exact placed bytes. Windows reports fallback/rejection on any allocation or query mismatch.
+- macOS uses a bounded anonymous `mmap` arena and `mincore` to verify that every page is currently resident after the copy. macOS has no public API in this backend to bind a page to a NUMA node or query its node ID, so `prefer` returns `fallback/node_unavailable` and mandatory `bind`/`interleave` are rejected. `mincore` is only a point-in-time residency snapshot; it is not NUMA locality proof or a pinning guarantee.
+- The allocator object itself is created lazily only when an explicit field 14 arrives for the generic compute path. Requests without field 14, and WSM1 task/lifecycle/prepare/drain/release/query requests, do not construct or call it. The Wasmtime compile, composition, instantiation, and supervised execution paths stay independent.
 
 The page residency check is an allocator verification at placement time. It is not a promise that the operating system will never migrate pages later, nor does it place caller-owned datasets, WASM linear memory, accelerator staging buffers, GPU VRAM, or NPU memory.
 
-## Opt-in NUMA hardware validation
+## Native platform validation
+
+Windows MSVC and macOS compile and execute `numa_payload_arena_platform_test` through `.github/workflows/numa-platform-backends.yml`. The Windows test requires verified node-0 bind placement, tests reuse of the released arena slot, and validates segmented interleave when the host exposes multiple memory nodes. The macOS test requires page-residency verification, checks that `prefer` remains a fallback, and checks that mandatory node placement rejects.
+
+## Opt-in Linux NUMA hardware validation
 
 The regular portable test suite accepts explicit fallback/rejection when the runner cannot verify NUMA policy or page residency. A Linux NUMA-capable runner can execute the strict positive-path test with:
 
@@ -104,4 +110,4 @@ This opt-in test requires `get_mempolicy`, `mbind`, and `move_pages` to be permi
 
 ## Implementation boundary
 
-This is the first verified backend slice, not complete cross-platform NUMA qualification. Additional platform backends and typed-payload consumers must independently allocate, consume, and verify the exact memory they claim to place. No backend may report `honored` from CPU affinity, a requested node hint, or a successful policy-setting call alone.
+This is a generic-payload backend across Linux and Windows, plus a residency-verified non-NUMA fallback on macOS; it is not a claim that macOS can bind pages to NUMA nodes. Typed-payload consumers must independently allocate, consume, and verify the exact memory they claim to place. No backend may report `honored` from CPU affinity, a requested node hint, or a successful policy-setting call alone.
