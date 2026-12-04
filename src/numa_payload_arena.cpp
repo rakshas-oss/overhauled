@@ -427,6 +427,44 @@ struct NumaPayloadArena::State {
             }
         }
         return !arena.interleaved || observed_nodes >= 2;
+#elif OVERHAULED_HAS_WINDOWS_NUMA
+        if (page_size == 0 || allocation_size == 0 || !arena.node) return false;
+        const std::size_t count = allocation_size / page_size;
+        if (count > std::numeric_limits<DWORD>::max() /
+                        sizeof(PSAPI_WORKING_SET_EX_INFORMATION)) {
+            return false;
+        }
+        std::vector<PSAPI_WORKING_SET_EX_INFORMATION> pages(count);
+        const auto* first = static_cast<const uint8_t*>(arena.base) + offset;
+        for (std::size_t i = 0; i < count; ++i) {
+            pages[i].VirtualAddress = const_cast<uint8_t*>(first + i * page_size);
+            pages[i].VirtualAttributes.Flags = 0;
+        }
+        const DWORD bytes = static_cast<DWORD>(
+            count * sizeof(PSAPI_WORKING_SET_EX_INFORMATION));
+        if (!::QueryWorkingSetEx(::GetCurrentProcess(), pages.data(), bytes)) {
+            return false;
+        }
+        for (const auto& page : pages) {
+            if (!page.VirtualAttributes.Valid ||
+                page.VirtualAttributes.Node != *arena.node) {
+                return false;
+            }
+        }
+        return true;
+#elif OVERHAULED_HAS_MACOS_RESIDENCY
+        if (page_size == 0 || allocation_size == 0) return false;
+        const std::size_t count = allocation_size / page_size;
+        std::vector<unsigned char> residency(count, 0);
+        const auto* address = static_cast<const char*>(arena.base) + offset;
+        if (::mincore(const_cast<char*>(address), allocation_size,
+                      residency.data()) != 0) {
+            return false;
+        }
+        return std::all_of(residency.begin(), residency.end(),
+                           [](unsigned char state) {
+                               return (state & MINCORE_INCORE) != 0;
+                           });
 #else
         (void)arena;
         (void)offset;
