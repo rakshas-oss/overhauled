@@ -1,16 +1,14 @@
-# Overhauled v1.13.0 (release candidate)
+# Overhauled v1.13.0
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 library and broker service for admitting work, scheduling CPU workers, and selecting eligible CPU, GPU, or NPU execution paths. It is designed to work on CPU-only hosts as well as appropriately configured accelerator systems.
 
-> **Latest published release:** [v1.12.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0) · 2026-12-01. External package-manager publication is separate.
->
-> **Next candidate:** 1.13.0 adds an opt-in native TLS 1.3 mutual-certificate-authenticated HTTP ingress for the authenticated WASM handoff receiver. It is not the ordinary BRK listener and is not yet tagged or published.
+> **Latest published release:** [v1.13.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0) · Published 2026-12-04 UTC. The release has a GitHub source archive but no manually attached binary assets; external package-manager publication remains separate.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release](https://img.shields.io/badge/Release-v1.12.0-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0)
+[![Release](https://img.shields.io/badge/Release-v1.13.0-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
@@ -28,7 +26,7 @@
 - **CPU worker fabric:** isolated workload classes, queueing, Linux CPU/NUMA discovery and affinity where supported, plus bounded worker elasticity.
 - **Backend selection:** CPU-first policy with optional CUDA/TensorRT, Windows ARM64 Qualcomm QNN (Adreno GPU and Hexagon HTP/NPU), and Linux Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
 - **Reusable C++ components:** standalone fixed-memory crawler metrics and pairwise multivariate statistics libraries.
-- **Supervised worker primitive:** an opt-in POSIX process runner provides bounded admission, IPC byte ceilings, resource limits, monotonic wall-time enforcement, process-group termination and reaping. It is not yet wired into the production Wasmtime compilation/activation path and is not a complete OS sandbox.
+- **WASM handoff execution lane:** a dedicated 1–64 worker executor isolates deployment-control tasks from broker and crawler queues. Submission is non-blocking, queue count and caller-accounted retained bytes are bounded, saturation is rejected, callback exceptions are contained, and accepted work drains at shutdown. This is a scheduling boundary—not by itself an OS sandbox or a durable deployment store.
 
 ## Where it fits in the ecosystem
 
@@ -49,18 +47,28 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-The latest published GitHub release is v1.12.0 (2026-12-01); use the [tag and source archives](https://github.com/rakshas-oss/overhauled/releases/tag/v1.12.0). The root CMake, Conan and vcpkg metadata in this untagged branch are synchronized at candidate 1.13.0. The vcpkg registry port and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline; the GitHub release does not imply external package-manager publication. See [package managers](#package-managers) and [publishing](docs/PUBLISHING.md).
+- **Latest published release:** v1.13.0 (2026-12-04 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0).
+- **Release assets:** no manually attached binary assets; GitHub source archives are available.
+- **Main-branch package metadata:** CMake, Conan and root vcpkg versions are 1.13.0; this does not imply Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
+- **Immutable-tag metadata caveat:** the v1.13.0 tag snapshot itself still reports 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json. The synchronized 1.13.0 metadata merged into main after the tag was cut; the tag has not been rewritten.
+- **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
 
-## What's new in v1.13.0 (release candidate; not yet published)
+The latest published GitHub release is v1.13.0 (2026-12-04 UTC); use the [tag and source archives](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0). CMake, Conan and the root vcpkg manifest on main are synchronized at 1.13.0. The separately maintained vcpkg registry port and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline; no external package-manager publication is implied. See [package managers](#package-managers) and [publishing](docs/PUBLISHING.md).
 
-- **Native opt-in mTLS HTTPS ingress:** add an adapter between YuKKi-OS authenticated handoff transport and the existing Overhauled HandoffReceiver. It exposes bounded prepare, chunks and activate HTTP endpoints over TLS 1.3 with mandatory client-certificate verification.
-- **Two independent identity checks:** bind each client leaf-certificate SHA-256 fingerprint to one user domain and the exact Ed25519 sender issuer, subject and key ID. The receiver still verifies signed sender metadata, publisher provenance, audience, expiry, replay state and artifact digests. The tenant header is checked against the certificate mapping; it is not an identity credential.
-- **Bounded ingress:** cap endpoint request bodies and headers before parsing, reject unknown JSON keys and unsupported framing, use finite connection workers/queue, per-socket timeouts and an executor memory-admission budget. Saturation rejects new connections rather than blocking crawler/broker workers.
-- **Optional dependencies:** the feature is OFF by default and requires ENABLE_WASM_HANDOFF plus BUILD_BROKER, Boost.JSON 1.75+ and OpenSSL SSL. The Linux-only wasm_handoff_httpd bootstrap is intentionally unable to activate workloads; embed the library with an explicitly supervised runtime adapter for activation.
-- **Deployment boundary:** this is not a TLS wrapper for the ordinary BRK TCP listener. It does not make staging, active releases or runtime state durable, and it does not turn shared-Store Wasmtime into a hostile multi-tenant sandbox.
+## What's new in v1.13.0 (published 2026-12-04 UTC)
 
-See [mTLS ingress security and operations](docs/WASM_HANDOFF_MTLS_HTTP.md). This candidate has no tag or external package-manager publication.
- 
+- **Native TLS 1.3 mTLS handoff ingress:** add an opt-in HTTPS listener for the dedicated prepare, chunks and activate routes. It requires a verified client certificate and binds the leaf-certificate SHA-256 fingerprint to one configured tenant plus an exact Ed25519 sender issuer/subject/key ID. The receiver still checks signed sender metadata, publisher provenance, audience, expiry, replay and artifact digests.
+- **Bounded deployment executor:** isolate handoff work from broker and crawler queues with fixed workers, non-blocking admission, task-count and retained-byte budgets, exception containment and orderly drain. Ordinary BRK, crawler, NXR1, MED1 and stream traffic does not pass through this executor.
+- **Qualcomm QNN inference on Windows ARM64:** add optional ONNX Runtime execution for Adreno GPU and Hexagon HTP/NPU, with same-model CPU fallback. This path is for explicit numeric inference requests; it does not accelerate crawler fetching, HTML extraction or arbitrary WebAssembly workloads. The broker response is authoritative for which backend ran.
+- **Adversarial paired coverage:** extend YuKKi-OS/Overhauled handoff validation across the mTLS listener, signed receiver, bounded executor and protocol interoperability.
+
+**Build gates:** the mTLS listener is OFF by default and requires BUILD_BROKER=ON, ENABLE_WASM_HANDOFF=ON, ENABLE_WASM_HANDOFF_HTTP=ON, Boost.JSON 1.75+ and OpenSSL SSL. QNN is separately opt-in with ENABLE_QNN=ON on Windows ARM64 and the Qualcomm ONNX Runtime QNN package.
+
+**Deployment limits:** the new HTTP service is separate from the BRK1/BRK2 TCP listener; it does not wrap broker traffic in TLS. The Linux wasm_handoff_httpd bootstrap has no runtime activation callback and cannot activate workloads. Replay journaling does not persist staged artifacts or runtime state, and the shared-Store Wasmtime bridge is not a hostile multi-tenant sandbox. The vcpkg registry and Homebrew formula have not been advanced from the verified 1.6.0 baseline.
+
+[Handoff mTLS guide](docs/WASM_HANDOFF_MTLS_HTTP.md) · [QNN Windows ARM64 guide](docs/QNN_WINDOWS_ARM64.md) · [Release notes](docs/RELEASE_NOTES.md) · [Versioning](docs/VERSIONING.md).
+
+
 ## What's new in v1.12.0 (published 2026-12-01)
 
 - **Deadline-aware activation:** non-blocking activation admission reports `activation_busy` instead of waiting behind another activation; validation and activation callbacks receive a shared monotonic deadline.
