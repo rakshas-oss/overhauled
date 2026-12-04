@@ -95,7 +95,7 @@ bool CrawlWorkerDispatchAdapter::dispatch_reserved(
         return false;
     }
 
-    const auto frontier = frontier_;
+    auto frontier = frontier_;
     bool queued = false;
     try {
         queued = workers_.enqueue(
