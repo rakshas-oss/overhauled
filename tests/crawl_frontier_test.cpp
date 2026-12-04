@@ -93,6 +93,17 @@ int main() {
     }
 
     {
+        auto small_global_cap = config();
+        small_global_cap.max_unique_urls = 2;
+        // A looser pending ceiling is harmless: the unique ceiling is tighter.
+        CrawlFrontierCoordinator frontier(small_global_cap);
+        const auto inserted = frontier.enqueue_batch(
+            {"https://example.org/a", "https://example.org/b"}, 0);
+        assert(inserted.accepted == 2);
+        assert(frontier.snapshot().pending == 2);
+    }
+
+    {
         CrawlFrontierHttpServerConfig bad;
         bool rejected = false;
         try {
@@ -102,6 +113,27 @@ int main() {
             rejected = true;
         }
         assert(rejected); // No mTLS listener is allowed without certificate bindings.
+    }
+
+    {
+        CrawlFrontierConfig frontier_config = config();
+        CrawlFrontierCoordinator frontier(frontier_config);
+        CrawlFrontierHttpServerConfig server_config;
+        server_config.server_certificate_chain_file = "not-opened.pem";
+        server_config.server_private_key_file = "not-opened.key";
+        server_config.client_ca_file = "not-opened-ca.pem";
+        server_config.workers = {
+            {std::string(64, 'a'), "tenant-a", "worker-a"},
+            {std::string(64, 'b'), "tenant-b", "worker-b"},
+        };
+        bool tenant_isolation_enforced = false;
+        try {
+            CrawlFrontierHttpServer server(frontier, server_config);
+        } catch (const std::exception& error) {
+            tenant_isolation_enforced =
+                std::string(error.what()).find("one tenant") != std::string::npos;
+        }
+        assert(tenant_isolation_enforced);
     }
     return 0;
 }
