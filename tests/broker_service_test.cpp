@@ -112,6 +112,44 @@ int main() {
     assert(output[1] == 4.0);
     assert(output[2] == 6.0);
 
+    // Until the allocator backend is available, placement intent must never
+    // be silently ignored or reported as honored.
+    BrokerRequest prefer_placement = req;
+    prefer_placement.task_id = "task-prefer-placement";
+    prefer_placement.locality_placement = PlacementIntent{
+        PlacementMode::Prefer, 0U, static_cast<uint64_t>(req.payload.size())};
+    const BrokerResponse prefer_result = service.handle_request(prefer_placement);
+    assert(prefer_result.status == TaskStatus::Ok);
+    assert(prefer_result.locality_placement_result.has_value());
+    assert(prefer_result.locality_placement_result->outcome == PlacementOutcome::Fallback);
+    assert(prefer_result.locality_placement_result->reason ==
+           PlacementReason::AllocatorUnavailable);
+    assert(!prefer_result.locality_placement_result->applied_numa_node);
+
+    BrokerRequest bound_placement = req;
+    bound_placement.task_id = "task-bound-placement";
+    bound_placement.locality_placement = PlacementIntent{
+        PlacementMode::Bind, 0U, static_cast<uint64_t>(req.payload.size())};
+    const BrokerResponse bound_result = service.handle_request(bound_placement);
+    assert(bound_result.status == TaskStatus::Rejected);
+    assert(bound_result.locality_placement_result.has_value());
+    assert(bound_result.locality_placement_result->outcome == PlacementOutcome::Rejected);
+    assert(bound_result.locality_placement_result->reason ==
+           PlacementReason::AllocatorUnavailable);
+    assert(!bound_result.locality_placement_result->applied_numa_node);
+
+    BrokerRequest interleave_placement = req;
+    interleave_placement.task_id = "task-interleave-placement";
+    interleave_placement.locality_placement = PlacementIntent{
+        PlacementMode::Interleave, std::nullopt,
+        static_cast<uint64_t>(req.payload.size())};
+    const BrokerResponse interleave_result = service.handle_request(interleave_placement);
+    assert(interleave_result.status == TaskStatus::Rejected);
+    assert(interleave_result.locality_placement_result.has_value());
+    assert(interleave_result.locality_placement_result->outcome == PlacementOutcome::Rejected);
+    assert(interleave_result.locality_placement_result->reason ==
+           PlacementReason::AllocatorUnavailable);
+
     BrokerRequest invalid_timeout_req = req;
     invalid_timeout_req.timeout_ms = 0;
     BrokerResponse zero_timeout = service.handle_request(invalid_timeout_req);
