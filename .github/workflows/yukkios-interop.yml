@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: rakshas-oss/YuKKi-OS
-          ref: ${{ inputs.yukkios_ref || 'main' }}
+          ref: ${{ inputs.yukkios_ref || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/crawler-frontier-coordination' && 'feature/crawler-frontier-coordination') || 'main' }}
           path: yukkios
           persist-credentials: false
       - name: Record paired revisions
@@ -47,6 +47,12 @@ jobs:
           cargo metadata --manifest-path yukkios/Cargo.toml --format-version 1 --locked >/dev/null
           cargo metadata --manifest-path yukkios/guest-worker/Cargo.toml --format-version 1 --locked >/dev/null
           cargo metadata --manifest-path yukkios/browser-wasm/Cargo.toml --format-version 1 --locked >/dev/null
+      - name: Compile and test the YuKKi distributed frontier client
+        working-directory: yukkios
+        run: |
+          cargo check --locked --bin yukki_crawl
+          cargo test --locked --lib crawler_fabric
+          cargo test --locked --lib crawler::tests::shared_page_attempt_reservation_enforces_process_limit
       - name: Run YuKKi-OS authenticated handoff sender tests
         working-directory: yukkios
         run: cargo test --locked --lib wasm_handoff::tests -- --nocapture
@@ -61,10 +67,62 @@ jobs:
             -DBUILD_BROKER=ON \
             -DBUILD_EXAMPLES=OFF \
             -DENABLE_WASM_HANDOFF=ON \
-            -DENABLE_WASM_HANDOFF_HTTP=ON
-          cmake --build overhauled/build --target broker_server brk2_protocol_test brk_conformance_test wasm_handoff_receiver_test wasm_handoff_executor_test wasm_handoff_http_server_test --parallel 2
+            -DENABLE_WASM_HANDOFF_HTTP=ON \
+            -DENABLE_CRAWL_FABRIC_HTTP=ON
+          cmake --build overhauled/build --target broker_server brk2_protocol_test brk_conformance_test wasm_handoff_receiver_test wasm_handoff_executor_test wasm_handoff_http_server_test crawl_frontier_httpd crawl_fabric_test crawl_worker_dispatch_test crawl_fabric_http_server_test --parallel 2
       - name: Run mTLS HTTP listener configuration tests
         run: ctest --test-dir overhauled/build --output-on-failure -R wasm_handoff_http_server_test
+      - name: Run crawl-frontier queue, lease, admission and mTLS tests
+        run: ctest --test-dir overhauled/build --output-on-failure -R '^(crawl_fabric_test|crawl_worker_dispatch_test|crawl_fabric_http_server_test)
+      - name: Run bounded handoff execution-lane saturation tests
+        run: ctest --test-dir overhauled/build --output-on-failure -R wasm_handoff_executor_test
+      - name: Run Overhauled authenticated handoff adversarial receiver tests
+        run: ctest --test-dir overhauled/build --output-on-failure -R wasm_handoff_receiver_test
+      - name: Verify shared BRK conformance corpus
+        run: cmp yukkios/tests/fixtures/protocol/brk-conformance-v1.corpus overhauled/tests/fixtures/protocol/brk-conformance-v1.corpus
+      - name: Run YuKKi-OS Rust BRK conformance corpus
+        working-directory: yukkios
+        run: cargo test --locked --test brk_conformance -- --nocapture
+      - name: Run Overhauled C++ BRK conformance tests
+        run: ctest --test-dir overhauled/build --output-on-failure -R '^(brk2_protocol_test|brk_conformance_test)$'
+      - name: Run live BRK1 and BRK2 Rust-to-C++ round trips
+        working-directory: yukkios
+        env:
+          OVERHAULED_BROKER_ENDPOINT: 127.0.0.1:19090
+        run: |
+          set -euo pipefail
+          ../overhauled/build/broker_server 19090 --cpu-only > /tmp/overhauled-broker.log 2>&1 &
+          broker_pid=$!
+          trap 'kill "$broker_pid" 2>/dev/null || true; wait "$broker_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if (echo > /dev/tcp/127.0.0.1/19090) >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$broker_pid" 2>/dev/null; then cat /tmp/overhauled-broker.log; exit 1; fi
+            sleep 0.25
+          done
+          OVERHAULED_WIRE_MODE=brk1 cargo test --locked --test test_overhauled_live -- --nocapture
+          OVERHAULED_WIRE_MODE=brk2 cargo test --locked --test test_overhauled_live -- --nocapture
+      - name: Upload broker logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: overhauled-yukkios-live-interop
+          path: /tmp/overhauled-broker.log
+          if-no-files-found: ignore
+
+  paired-release-gate:
+    name: Paired repository release gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: always()
+    needs: [yukkios-interop]
+    steps:
+      - name: Require paired interoperability
+        env:
+          RESULT: ${{ needs.yukkios-interop.result }}
+        run: |
+          echo "YuKKi-OS paired interoperability: $RESULT"
+          test "$RESULT" = success
+
       - name: Run bounded handoff execution-lane saturation tests
         run: ctest --test-dir overhauled/build --output-on-failure -R wasm_handoff_executor_test
       - name: Run Overhauled authenticated handoff adversarial receiver tests
