@@ -36,6 +36,11 @@ int main() {
     assert(rejected(config));
 
     config.clients.clear();
+    config.clients.push_back({std::string(64, '0'), "tenant-a", "worker-a"});
+    config.clients.push_back({std::string(64, '1'), "tenant-a", "worker-a"});
+    assert(rejected(config));
+
+    config.clients.clear();
     config.clients.push_back({std::string(64, '0'), "../tenant", "worker-a"});
     assert(rejected(config));
 
