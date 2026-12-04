@@ -1,6 +1,6 @@
 # Interoperable Service Core — Overhauled implementation roadmap
 
-**Status:** implementation roadmap; no transport-security or protocol-negotiation behavior is claimed by this document.
+**Status:** implementation roadmap synchronized to the published v1.13.0 baseline. The separate WASM handoff path now has an optional TLS 1.3 mTLS HTTPS ingress. This does not add TLS to the ordinary BRK1/BRK2 listener or imply HELLO negotiation of transport security.
 
 Overhauled owns the C++ execution plane: BRK1/BRK2 listener, session admission, broker dispatch, worker scheduling, runtime activation, cancellation execution, and applied placement reporting. YuKKi-OS owns workload policy, authenticated peer discovery, and the Rust-side broker client.
 
@@ -19,8 +19,9 @@ Overhauled owns the C++ execution plane: BRK1/BRK2 listener, session admission, 
 
 - The broker supports BRK1/BRK2 framing and bounded per-connection in-flight requests.
 - The server currently tracks a thread per client session; it is not yet an event-driven or bounded worker-pool session I/O implementation.
-- The authenticated WASM handoff receiver and optional Wasmtime runtime bridge exist as APIs, but the receiver is not wired into the ordinary BRK1/BRK2 listener.
-- The native handoff path requires an authenticated protected transport and durable replay/staging integration to make restart-safe guarantees.
+- The authenticated WASM handoff receiver is exposed through the opt-in TLS 1.3 mTLS HTTPS listener for prepare/chunks/activate. It remains separate from the ordinary BRK1/BRK2 listener.
+- The HTTP listener binds the TLS client-certificate fingerprint to a configured tenant and expected signed sender tuple. The standalone Linux bootstrap has no runtime activation callback.
+- The optional replay journal persists consumed nonces, but staged artifact bytes, prepared sessions and active runtime state are not durable; restart-safe deployment remains open.
 - Locality request/response fields exist, but physical memory placement is not yet applied and verified by the broker.
 - Runtime interruption, cancellation acknowledgement, and durable handoff replay must be treated as separate acceptance gates, not assumed from API presence.
 
@@ -54,19 +55,28 @@ Restoring that package record repairs graph integrity; it does not resolve the s
 
 ### OH2 — Authenticated control plane
 
+The dedicated handoff HTTPS listener is implemented in v1.13.0. This work
+package remains for the general BRK1/BRK2 broker transport; the raw broker
+listener is still unauthenticated and separately protected by a trusted
+network or the existing stunnel mTLS sidecar. Do not treat the handoff HTTPS
+listener or a HELLO capability bit as TLS for BRK traffic.
+
 - Add optional mTLS 1.3 listener profiles for loopback, LAN, and WAN.
 - WAN profile must refuse plaintext; profile is fixed by listener configuration and confirmed, not selected, by HELLO.
-- Bind the TLS peer identity to the handoff deployment-sender identity.
+- Propagate and audit the authenticated BRK peer identity for broker authorization and key rotation.
 - Replace shared mesh PSK authorization with per-peer identities and key rotation in coordination with YuKKi-OS.
 - Expose the observed transport profile and peer key ID to authorized diagnostics without leaking private key material.
 
 ### OH3 — Handoff execution and runtime safety
 
-- Wire the authenticated receiver to the protected listener without exposing an unauthenticated artifact endpoint.
+The v1.13.0 mTLS HTTPS listener and certificate-to-tenant/sender binding are
+implemented. Remaining work is to qualify the complete deployment lifecycle
+and durable state semantics:
+
 - Route eligible WSM1 tasks through the runtime bridge only after the task-to-release binding and execution contract are specified; preserve existing WSM1 semantics.
 - Move module compilation off the receive path into a bounded compile pool with limits on concurrent compiles, input bytes, and wall time.
 - Cache only locally compiled artifacts keyed by verified module digest.
-- Persist replay nonces and staged/active release metadata before acknowledging durable state.
+- Persist staged artifacts, prepared sessions and active-release metadata transactionally; the current replay journal persists consumed nonces only.
 - Add Wasmtime fuel or epoch interruption and connect it to negotiated CANCEL.
 - State the current operator-trusted-code boundary until per-tenant isolation is implemented.
 
@@ -84,15 +94,18 @@ Restoring that package record repairs graph integrity; it does not resolve the s
 - YuKKi-OS now has a bounded persistent single-flight pool for BRK1/BRK2 sessions. `YUKKI_GPU_MAX_CONNECTIONS` defaults to 16 (1..256). `YUKKI_GPU_REQUIRE_MTLS_PROXY=true` additionally requires the configured endpoint to be a numeric loopback socket, so the client is routed through a local TLS terminator.
 - Overhauled now hard-caps per-client session-I/O threads at 1,024, exposes `--max-clients`, and supports an explicit IPv4 `--bind-address`. Its `--require-mtls-proxy` mode rejects any non-loopback listener binding, so the raw broker socket remains local behind the TLS terminator.
 - Optional `ReplayGuard` append-only journal records are fsync'd before a nonce is accepted and restored on process restart (0600 file mode on POSIX; apply restrictive ACLs on Windows). The journal is single-process and bounded at 64 MiB. Prepared artifact bytes and active-release state remain process-local; this change alone is not restart-safe artifact staging.
-- `deploy/mtls/` provides stunnel client/server examples that require client certificates and TLS 1.3, with the broker bound to loopback. This is a deployment sidecar profile, not an in-process TLS implementation; the handoff receiver still needs explicit transport-certificate-to-signed-sender identity binding.
+- `deploy/mtls/` provides stunnel client/server examples for BRK1/BRK2 TCP, requiring client certificates and TLS 1.3 with the broker bound to loopback. This sidecar profile does not forward the certificate fingerprint into the broker and is distinct from the v1.13.0 handoff HTTPS listener, which directly binds the client certificate to tenant and signed-sender identity.
 
-The native broker TLS listener, idle connection expiry/keepalive, fixed event-driven I/O workers, and durable artifact/session staging remain further implementation gates.
+For the ordinary BRK1/BRK2 service, a native in-process TLS listener, idle
+connection expiry/keepalive, and fixed event-driven I/O workers remain future
+gates. For WASM handoff, transactional durable artifact/session staging and
+restart-safe active-state recovery remain future gates.
 
 ## Release gates
 
 1. **A:** OH0 and OH1; shared corpus and live Rust/C++ interoperability green.
 2. **B:** OH2; WAN plaintext refusal, identity pinning, and rotation tests green.
-3. **C:** OH3; authenticated listener handoff, bounded compile, restart replay, WSM1 invocation, drain/release, and runtime interruption tests green.
+3. **C:** OH3; bounded compile, transactional staged/active state recovery, WSM1 invocation, drain/release, and runtime interruption tests green. The separate mTLS handoff listener already exists; its end-to-end activation and durable-state gates remain.
 4. **D:** OH4; multi-zone scale, health/metrics, placement truthfulness, and stream-flood tests green.
 
 No version bump or release tag is implied by this roadmap. Release numbers are assigned only after the relevant implementation and CI gates pass.
