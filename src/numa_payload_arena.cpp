@@ -4,6 +4,7 @@
 #include "numa_payload_arena.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <limits>
 #include <map>
@@ -150,8 +151,11 @@ struct NumaPayloadArena::State {
     std::map<uint32_t, std::size_t> node_arenas;
     std::optional<std::size_t> interleave_arena;
     bool initialized = false;
+    std::once_flag initialize_once;
+    std::size_t configured_bytes_per_node = 0;
+    std::size_t configured_total_bytes = 0;
 
-    ~State() {
+    void cleanup() noexcept {
 #if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA
         for (auto& arena : arenas) {
             if (arena && arena->base != nullptr) {
@@ -160,6 +164,14 @@ struct NumaPayloadArena::State {
             }
         }
 #endif
+        arenas.clear();
+        node_arenas.clear();
+        interleave_arena.reset();
+        initialized = false;
+    }
+
+    ~State() {
+        cleanup();
     }
 
     std::size_t add_arena(std::size_t bytes,
@@ -173,7 +185,7 @@ struct NumaPayloadArena::State {
         }
         bytes = (bytes / page_size) * page_size;
         void* memory = ::mmap(nullptr, bytes, PROT_READ | PROT_WRITE,
-                              MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         if (memory == MAP_FAILED) return std::numeric_limits<std::size_t>::max();
         if (!bind_mapping(memory, bytes, policy, nodes)) {
             ::munmap(memory, bytes);
@@ -271,17 +283,21 @@ struct NumaPayloadArena::State {
         }
 
         std::size_t observed_nodes = 0;
-        std::map<int, bool> seen;
+        std::array<uint64_t, kMaxNumaNodeId / 64U> seen{};
         for (const int actual_node : status) {
-            if (actual_node < 0) return false;
+            if (actual_node < 0 ||
+                static_cast<std::size_t>(actual_node) >= kMaxNumaNodeId) {
+                return false;
+            }
             if (arena.interleaved) {
-                if (std::find_if(node_arenas.begin(), node_arenas.end(),
-                                 [actual_node](const auto& item) {
-                                     return item.first == static_cast<uint32_t>(actual_node);
-                                 }) == node_arenas.end()) {
-                    return false;
+                const uint32_t node = static_cast<uint32_t>(actual_node);
+                if (node_arenas.find(node) == node_arenas.end()) return false;
+                const uint64_t bit = uint64_t{1} << (node % 64U);
+                uint64_t& word = seen[node / 64U];
+                if ((word & bit) == 0) {
+                    word |= bit;
+                    ++observed_nodes;
                 }
-                if (seen.emplace(actual_node, true).second) ++observed_nodes;
             } else if (!arena.node || actual_node != static_cast<int>(*arena.node)) {
                 return false;
             }
@@ -331,7 +347,8 @@ const uint8_t* NumaPayloadArena::Lease::data() const noexcept {
 NumaPayloadArena::NumaPayloadArena(std::size_t bytes_per_node,
                                    std::size_t total_bytes)
     : state_(std::make_shared<State>()) {
-    state_->initialize(bytes_per_node, total_bytes);
+    state_->configured_bytes_per_node = bytes_per_node;
+    state_->configured_total_bytes = total_bytes;
 }
 
 NumaPayloadArena::~NumaPayloadArena() = default;
@@ -344,7 +361,18 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
         return Allocation{nullptr, placement_failure(intent, reason)};
     };
 
-    if (!state_ || !state_->initialized) {
+    if (!state_) {
+        return fail(PlacementReason::AllocatorUnavailable);
+    }
+    std::call_once(state_->initialize_once, [state = state_]() {
+        try {
+            state->initialize(state->configured_bytes_per_node,
+                               state->configured_total_bytes);
+        } catch (...) {
+            state->cleanup();
+        }
+    });
+    if (!state_->initialized) {
         return fail(PlacementReason::AllocatorUnavailable);
     }
     if (payload == nullptr || payload_size == 0 || intent.max_bytes < payload_size) {
@@ -381,26 +409,34 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
         return fail(PlacementReason::SizeLimit);
     }
     const std::size_t allocation_size = pages * state_->page_size;
-    const auto offset = arena.reserve(allocation_size);
-    if (!offset) {
-        return fail(PlacementReason::MemoryQuota);
-    }
+    std::optional<std::size_t> offset;
+    try {
+        offset = arena.reserve(allocation_size);
+        if (!offset) {
+            return fail(PlacementReason::MemoryQuota);
+        }
 
-    auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
-    std::memcpy(destination, payload, payload_size);
-    if (!state_->verify(arena, *offset, allocation_size)) {
-        arena.release(*offset, allocation_size);
+        auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
+        std::memcpy(destination, payload, payload_size);
+        if (!state_->verify(arena, *offset, allocation_size)) {
+            arena.release(*offset, allocation_size);
+            return fail(PlacementReason::PlacementFailed);
+        }
+
+        PlacementResult result{
+            PlacementOutcome::Honored,
+            arena.interleaved ? std::nullopt : std::optional<uint32_t>(requested_node),
+            std::nullopt
+        };
+        auto lease = std::unique_ptr<Lease>(new Lease(
+            state_, arena_index, *offset, allocation_size, payload_size));
+        return Allocation{std::move(lease), result};
+    } catch (...) {
+        if (offset) {
+            arena.release(*offset, allocation_size);
+        }
         return fail(PlacementReason::PlacementFailed);
     }
-
-    PlacementResult result{
-        PlacementOutcome::Honored,
-        arena.interleaved ? std::nullopt : std::optional<uint32_t>(requested_node),
-        std::nullopt
-    };
-    auto lease = std::unique_ptr<Lease>(new Lease(
-        state_, arena_index, *offset, allocation_size, payload_size));
-    return Allocation{std::move(lease), result};
 }
 
 } // namespace nvlink::broker
