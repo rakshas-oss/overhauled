@@ -4,10 +4,12 @@
 #include "crawl_fabric.h"
 #include "worker_scheduler.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
 
 namespace nvlink::crawler {
 
