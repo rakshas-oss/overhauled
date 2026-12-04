@@ -305,7 +305,7 @@ public:
             config.max_pending == 0 || config.max_pending > kMaxPending ||
             config.max_inflight == 0 || config.max_inflight > kMaxInflight ||
             config.max_unique_urls == 0 || config.max_unique_urls > kMaxUniqueUrls ||
-            config.max_pending > config.max_unique_urls || config.max_depth > kMaxDepth ||
+            config.max_depth > kMaxDepth ||
             config.max_links_per_page == 0 || config.max_links_per_page > kMaxLinksPerPage ||
             config.max_attempts == 0 || config.max_attempts > 8 ||
             config.lease_ttl < std::chrono::seconds(30) ||
