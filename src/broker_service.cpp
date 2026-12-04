@@ -10,6 +10,7 @@
 #include "wasm_sandbox.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <climits>
 #include <cstring>
@@ -31,6 +32,27 @@ std::vector<double> decode_payload_as_doubles(const uint8_t* payload, std::size_
         uint64_t bits = 0;
         for (std::size_t byte = 0; byte < sizeof(double); ++byte) {
             bits = (bits << 8) | payload[i * sizeof(double) + byte];
+        }
+        std::memcpy(&values[i], &bits, sizeof(bits));
+    }
+    return values;
+}
+
+std::vector<double> decode_payload_as_doubles(const NumaPayloadArena::Lease& lease) {
+    if (lease.size() % sizeof(double) != 0) {
+        throw NVLinkError("payload must be a packed array of doubles");
+    }
+    std::vector<double> values(lease.size() / sizeof(double), 0.0);
+    static_assert(sizeof(double) == sizeof(uint64_t), "inference payload requires binary64 doubles");
+    static_assert(std::numeric_limits<double>::is_iec559, "inference payload requires IEEE-754 doubles");
+    std::array<uint8_t, sizeof(double)> encoded{};
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        if (!lease.copy_to(i * sizeof(double), encoded.data(), encoded.size())) {
+            throw NVLinkError("NUMA payload lease could not read its complete segmented payload");
+        }
+        uint64_t bits = 0;
+        for (const uint8_t byte : encoded) {
+            bits = (bits << 8) | byte;
         }
         std::memcpy(&values[i], &bits, sizeof(bits));
     }
@@ -144,12 +166,14 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
                 request.payload.data(), request.payload.size(), intent);
             placement_result = allocation.result;
             placement_lease = std::move(allocation.lease);
-            if (placement_lease) {
+            if (placement_lease != nullptr && placement_lease->data() != nullptr) {
                 compute_payload_data = placement_lease->data();
             }
         }
 
-        if (!placement_lease && intent.mode != PlacementMode::Prefer) {
+        if (intent.mode != PlacementMode::Prefer &&
+            (!placement_result.has_value() ||
+             placement_result->outcome != PlacementOutcome::Honored)) {
             response.status = TaskStatus::Rejected;
             response.error = "mandatory NUMA payload placement could not be verified; refusing unplaced allocation";
             response.locality_placement_result = placement_result;
@@ -287,7 +311,11 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
          request.device_preference == "gpu" || request.device_preference == "npu");
 
     try {
-        const std::vector<double> input = decode_payload_as_doubles(compute_payload_data, compute_payload_size);
+        const std::vector<double> input = placement_lease != nullptr
+            ? (placement_lease->data() != nullptr
+                ? decode_payload_as_doubles(placement_lease->data(), placement_lease->size())
+                : decode_payload_as_doubles(*placement_lease))
+            : decode_payload_as_doubles(compute_payload_data, compute_payload_size);
 
         const auto run_model_on_cpu = [&]() {
             response.result = encode_doubles_as_payload(qnn_cpu_executor->run(input));
