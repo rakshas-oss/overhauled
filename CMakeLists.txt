@@ -81,6 +81,13 @@ if(BUILD_TESTING)
     add_executable(crawl_fabric_test tests/crawl_fabric_test.cpp)
     target_link_libraries(crawl_fabric_test PRIVATE crawl_fabric)
     add_test(NAME crawl_fabric_test COMMAND crawl_fabric_test)
+
+    if(BUILD_BROKER)
+        add_executable(crawl_worker_dispatch_test tests/crawl_worker_dispatch_test.cpp)
+        target_link_libraries(crawl_worker_dispatch_test PRIVATE broker_service)
+        add_test(NAME crawl_worker_dispatch_test COMMAND crawl_worker_dispatch_test)
+        set_tests_properties(crawl_worker_dispatch_test PROPERTIES TIMEOUT 15)
+    endif()
 endif()
 
 set(HAS_CUDA OFF)
