@@ -26,6 +26,29 @@ CrawlFrontierConfig config() {
 int main() {
     {
         CrawlFrontier frontier(config());
+        std::size_t accepted = 0;
+        std::size_t duplicates = 0;
+        const auto batch_result = frontier.enqueue_batch(
+            {"https://example.com/a", "https://example.com/b",
+             "https://example.com/a"}, 0, &accepted, &duplicates);
+        assert(batch_result == CrawlFrontierResult::Accepted);
+        assert(accepted == 2);
+        assert(duplicates == 1);
+        assert(frontier.snapshot().pending == 2);
+
+        auto small = config();
+        small.max_pending = 1;
+        small.max_unique_urls = 4;
+        CrawlFrontier bounded(small);
+        const auto rejected = bounded.enqueue_batch(
+            {"https://example.com/a", "https://example.com/b"},
+            0, &accepted, &duplicates);
+        assert(rejected == CrawlFrontierResult::QueueFull);
+        assert(bounded.snapshot().tracked_urls == 0);
+    }
+
+    {
+        CrawlFrontier frontier(config());
         assert(frontier.enqueue("https://example.com/a", 0) == CrawlFrontierResult::Accepted);
         assert(frontier.enqueue("https://EXAMPLE.com/a#fragment", 0) == CrawlFrontierResult::InvalidUrl);
         assert(frontier.enqueue("https://example.com/a", 0) == CrawlFrontierResult::Duplicate);
