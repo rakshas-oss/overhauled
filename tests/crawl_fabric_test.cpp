@@ -26,6 +26,17 @@ CrawlFrontierConfig config() {
 
 int main() {
     {
+        auto independent = config();
+        independent.max_pending = 4096;
+        independent.max_unique_urls = 2;
+        CrawlFrontier frontier(independent);
+        assert(frontier.enqueue("https://example.com/a", 0) == CrawlFrontierResult::Accepted);
+        assert(frontier.enqueue("https://example.com/b", 0) == CrawlFrontierResult::Accepted);
+        assert(frontier.snapshot().pending == 2);
+        assert(frontier.lease_renew_interval() < independent.lease_ttl);
+    }
+
+    {
         CrawlFrontier frontier(config());
         std::size_t accepted = 0;
         std::size_t duplicates = 0;
