@@ -12,14 +12,11 @@
 
 ## Version assessment
 
-The published v1.12.0 release adds deadline-aware authenticated WASM handoff activation and an opt-in bounded supervised worker-process primitive. Existing BRK1/BRK2/WSM1/NXR1/MED1 wire identities remain unchanged. The next 1.13.0 candidate adds the optional native mTLS HTTP transport adapter; it does not replace the existing broker protocol.
+The published v1.12.0 release adds deadline-aware authenticated WASM handoff activation, non-blocking activation admission and an opt-in bounded supervised worker-process primitive. CMake, Conan and the root vcpkg manifest at the published tag are 1.12.0. The release does not imply an external package upload or alter the separately maintained vcpkg/Homebrew baseline (1.6.0).
 
-- Advance the CMake project version, Conan recipe version, and root vcpkg manifest together to 1.11.2.
-- Refresh release/versioning/package documentation so the latest published tag and any future proposed version are clearly distinguished.
-- Keep the vcpkg Git registry and Homebrew formula pinned to the verified 1.6.0 archive. The root manifest is not itself a registry publication.
-- Preserve all BRK1, BRK2, WSM1, NXR1 and MED1 wire identities and all library behavior.
+The 1.13.0 candidate adds a separate optional native TLS 1.3 mTLS HTTP ingress for the existing WASM handoff receiver. It does not replace BRK1/BRK2, add a BRK listener route, or modify BRK1/BRK2/WSM1/NXR1/MED1 wire identities. The HTTP feature is OFF by default and has additional Boost.JSON/OpenSSL dependencies only when enabled. YuKKi-OS remains a separately versioned control-plane/client project.
 
-This patch increment is not a feature release and does not add a new crawler API, broker operation, GPU/NPU path, or automatic YuKKi-OS integration. YuKKi-OS consumes Overhauled through explicitly configured compatible endpoints; the two repositories remain separately versioned.
+
 
 ## v1.12.0 published release assessment
 
@@ -61,7 +58,7 @@ The proposed 1.13.0 is a transport feature release that adds a native opt-in TLS
 
 ## Release verification and future distribution process
 
-The v1.12.0 tag and GitHub Release were published on 2026-12-01. No binary assets are manually attached. The CMake, Conan and root vcpkg metadata are versioned at 1.11.2; this does not publish to external package managers. For a future external package update, use the following validation steps:
+The v1.12.0 tag and GitHub Release were published on 2026-12-01. No binary assets are manually attached. The CMake, Conan and root vcpkg metadata for the published release are versioned at 1.12.0; this does not publish to external package managers. For a future external package update, use the following validation steps:
 
 1. Re-run the native Overhauled CI suite against the exact tagged source, including compiler warnings, unit/CTest, BRK2 conformance, worker-fabric saturation and paired YuKKi-OS interoperability.
 2. Require ASan/UBSan validation and package-consumer smoke tests against the 1.12.0 CMake install/export surface.
