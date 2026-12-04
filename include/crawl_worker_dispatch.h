@@ -30,7 +30,9 @@ public:
         const CrawlLease&, const broker::WorkerExecutionContext&)>;
 
     CrawlWorkerDispatchAdapter(CrawlFrontier frontier,
-                               broker::ClassWorkerPool& workers) noexcept;
+                               broker::ClassWorkerPool& workers);
+    CrawlWorkerDispatchAdapter(const CrawlWorkerDispatchAdapter&) = delete;
+    CrawlWorkerDispatchAdapter& operator=(const CrawlWorkerDispatchAdapter&) = delete;
 
     /// Reserve process-wide queue capacity before enqueueing. The budget must
     /// outlive all submitted tasks (normally the broker server's budget).
@@ -56,6 +58,9 @@ public:
                   Task task) noexcept;
 
 private:
+    class LeaseHeartbeat;
+    std::shared_ptr<LeaseHeartbeat> heartbeat_;
+
     bool dispatch_reserved(
         const CrawlLease& lease,
         broker::WorkerClass worker_class,
