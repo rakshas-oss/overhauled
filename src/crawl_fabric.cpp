@@ -50,7 +50,8 @@ bool valid_domain_name(const std::string& domain) {
     char previous = 0;
     for (unsigned char ch : domain) {
         if (ch == '.') {
-            if (label_length == 0 || label_length > 63 || previous == '-') return false;
+            if (label_length == 0 || label_length > 63 || previous == '-' || label_starts_hyphen) return false;
+            label_starts_hyphen = false;
             label_length = 0;
             previous = '.';
             continue;
@@ -165,7 +166,6 @@ public:
             config.max_pending == 0 || config.max_pending > kMaxPending ||
             config.max_inflight == 0 || config.max_inflight > kMaxInflight ||
             config.max_unique_urls == 0 || config.max_unique_urls > kMaxUnique ||
-            config.max_pending > config.max_unique_urls ||
             config.max_depth > 16 || config.max_links_per_page == 0 ||
             config.max_links_per_page > 128 || config.max_attempts == 0 ||
             config.max_attempts > 8 ||
@@ -448,7 +448,7 @@ std::size_t CrawlFrontier::max_total_bytes() const noexcept { return impl_->conf
 std::size_t CrawlFrontier::max_depth() const noexcept { return impl_->config.max_depth; }
 std::size_t CrawlFrontier::max_links_per_page() const noexcept { return impl_->config.max_links_per_page; }
 std::chrono::milliseconds CrawlFrontier::lease_renew_interval() const noexcept {
-    return std::max(std::chrono::milliseconds(250), impl_->config.lease_ttl / 3);
+    return std::max(std::chrono::milliseconds(25), impl_->config.lease_ttl / 3);
 }
 
 bool CrawlFrontier::allows_domains(const std::vector<std::string>& input) const noexcept {
