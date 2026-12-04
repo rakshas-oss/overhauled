@@ -19,6 +19,25 @@ CrawlWorkerDispatchAdapter::CrawlWorkerDispatchAdapter(
     CrawlFrontier frontier, broker::ClassWorkerPool& workers) noexcept
     : frontier_(std::move(frontier)), workers_(workers) {}
 
+bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
+    const std::string& worker_id,
+    std::chrono::milliseconds wait_timeout,
+    broker::WorkerClass worker_class,
+    std::size_t retained_payload_bytes,
+    broker::WorkerAdmissionBudget& admission,
+    std::optional<std::uint64_t> spatial_affinity_key,
+    std::optional<std::uint32_t> preferred_numa_node,
+    Task task) {
+    try {
+        const auto lease = frontier_.claim(worker_id, wait_timeout);
+        if (!lease) return false;
+        return dispatch(*lease, worker_class, retained_payload_bytes, admission,
+                        spatial_affinity_key, preferred_numa_node, std::move(task));
+    } catch (...) {
+        return false;
+    }
+}
+
 bool CrawlWorkerDispatchAdapter::dispatch(
     const CrawlLease& lease,
     broker::WorkerClass worker_class,
