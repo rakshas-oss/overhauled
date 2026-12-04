@@ -97,10 +97,6 @@ bool supports_numa_payload_placement(const std::string& kind) {
 
 BrokerService::BrokerService(const BrokerServiceConfig& config)
     : config_(config) {
-    numa_payload_arena_ = std::make_shared<NumaPayloadArena>(
-        config_.numa_payload_arena_bytes_per_node,
-        config_.numa_payload_arena_bytes_total);
-
     const int gpu_total = (config_.synthetic_gpu_count >= 0) ? config_.synthetic_gpu_count
                                                             : get_gpu_count();
     if (!config_.force_cpu_fallback && gpu_total > 0) {
@@ -162,12 +158,39 @@ BrokerResponse BrokerService::handle_request(const BrokerRequest& request) {
                 PlacementReason::UnsupportedScope
             };
         } else {
-            auto allocation = numa_payload_arena_->allocate(
-                request.payload.data(), request.payload.size(), intent);
-            placement_result = allocation.result;
-            placement_lease = std::move(allocation.lease);
-            if (placement_lease != nullptr && placement_lease->data() != nullptr) {
-                compute_payload_data = placement_lease->data();
+            try {
+                // This once-only initialization is reached only by an explicit
+                // placement directive on the generic compute path. WASM
+                // lifecycle/task composition returns through the unsupported
+                // scope branch above and does not construct or call the arena.
+                std::call_once(numa_payload_arena_once_, [this]() {
+                    numa_payload_arena_ = std::make_shared<NumaPayloadArena>(
+                        config_.numa_payload_arena_bytes_per_node,
+                        config_.numa_payload_arena_bytes_total);
+                });
+                if (numa_payload_arena_ != nullptr) {
+                    auto allocation = numa_payload_arena_->allocate(
+                        request.payload.data(), request.payload.size(), intent);
+                    placement_result = allocation.result;
+                    placement_lease = std::move(allocation.lease);
+                    if (placement_lease != nullptr && placement_lease->data() != nullptr) {
+                        compute_payload_data = placement_lease->data();
+                    }
+                } else {
+                    placement_result = PlacementResult{
+                        intent.mode == PlacementMode::Prefer
+                            ? PlacementOutcome::Fallback : PlacementOutcome::Rejected,
+                        std::nullopt,
+                        PlacementReason::AllocatorUnavailable
+                    };
+                }
+            } catch (...) {
+                placement_result = PlacementResult{
+                    intent.mode == PlacementMode::Prefer
+                        ? PlacementOutcome::Fallback : PlacementOutcome::Rejected,
+                    std::nullopt,
+                    PlacementReason::AllocatorUnavailable
+                };
             }
         }
 
