@@ -417,8 +417,9 @@ CrawlFrontierCoordinator::~CrawlFrontierCoordinator() = default;
 CrawlFrontierEnqueueResult CrawlFrontierCoordinator::enqueue_batch(
     const std::vector<std::string>& urls, std::size_t depth) {
     auto& state = *impl_;
-    if (urls.empty() || urls.size() > kMaxBatch || depth > state.config.max_depth)
+    if (urls.empty() || urls.size() > kMaxBatch)
         invalid("invalid_url_batch");
+    if (depth > state.config.max_depth) invalid("depth_limit");
     std::vector<std::pair<std::string, std::string>> normalized;
     std::set<std::string> batch_seen;
     std::size_t duplicates = 0;
