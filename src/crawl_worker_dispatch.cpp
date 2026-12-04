@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "crawl_worker_dispatch.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -37,40 +38,19 @@ bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
         reservation->budget = &admission;
         reservation->bytes = retained_payload_bytes;
 
-        // Reserve broker admission before leasing. Under pressure this leaves
-        // the URL pending rather than consuming a retry attempt and requeueing.
-        claimed = frontier_.claim(worker_id, wait_timeout);
+        // Keep admission reservations short while avoiding lease attempts
+        // when the worker queue cannot accept work.
+        const auto bounded_wait = std::max(
+            std::chrono::milliseconds::zero(),
+            std::min(wait_timeout, std::chrono::milliseconds(100)));
+        claimed = frontier_.claim(worker_id, bounded_wait);
         if (!claimed) return false;
 
-        const auto frontier = frontier_;
-        const bool queued = workers_.enqueue(
-            worker_class, spatial_affinity_key, preferred_numa_node,
-            [frontier, lease = *claimed, task = std::move(task), reservation](
-                const broker::WorkerExecutionContext& context) mutable {
-                CrawlWorkOutcome outcome = CrawlWorkOutcome::RetryableFailure;
-                try {
-                    outcome = task(lease, context);
-                } catch (...) {
-                    outcome = CrawlWorkOutcome::RetryableFailure;
-                }
-                switch (outcome) {
-                    case CrawlWorkOutcome::Completed:
-                        (void)frontier.complete(lease);
-                        break;
-                    case CrawlWorkOutcome::RetryableFailure:
-                        (void)frontier.fail(lease, true);
-                        break;
-                    case CrawlWorkOutcome::PermanentFailure:
-                        (void)frontier.fail(lease, false);
-                        break;
-                }
-                (void)reservation;
-            });
-        if (!queued) (void)frontier_.fail(*claimed, true);
-        return queued;
+        return dispatch_reserved(*claimed, worker_class, spatial_affinity_key,
+                                 preferred_numa_node, std::move(task),
+                                 std::move(reservation));
     } catch (...) {
         if (claimed) (void)frontier_.fail(*claimed, true);
-        reservation.reset();
         return false;
     }
 }
