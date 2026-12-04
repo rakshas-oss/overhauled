@@ -1,6 +1,6 @@
 # BRK2 Locality Placement Extension v1
 
-Status: implemented cross-repository codec contract (Overhauled PR #67; YuKKi-OS PR #155). The request/response encoding and validation are implemented; the bounded arena allocator and physical-placement verification are not yet enabled. Until an allocator backend is available, Overhauled reports `fallback/allocator_unavailable` for `prefer` and rejects mandatory `bind`/`interleave` requests. It never reports a placement as honored from CPU affinity alone.
+Status: implemented cross-repository codec contract (Overhauled PR #67; YuKKi-OS PR #155). Overhauled now has a bounded, reusable Linux payload arena backend for the generic compute path. It applies the process-allowed memory policy to page-aligned arena mappings, copies only explicitly placed payloads into leased slots, and queries the resident pages before reporting `honored`. CPU affinity alone is never treated as evidence of memory placement. Other typed payload paths and platforms without a verifiable backend continue to report fallback for `prefer` and reject mandatory `bind`/`interleave`.
 
 ## Ownership and trust boundary
 
@@ -72,6 +72,21 @@ If field 14 is absent, field 13 is absent. If a legacy peer ignores an optional 
 
 Rust and C++ runners must share vectors for: optional prefer accepted by an old peer as unknown optional; critical bind rejected by an old peer; v1 prefer/bind/interleave decoded identically; unknown optional nested field accepted; unknown critical nested field rejected; duplicate nested singular field rejected; invalid scope/mode/node combinations rejected; zero/oversized max_bytes rejected; honored/fallback/rejected response decoding; absent result treated as unknown; and mandatory placement failure correlated to the original request ID.
 
+## Current Overhauled allocator behavior
+
+The first allocator implementation is intentionally scoped to the generic broker compute payload:
+
+- Linux reserves bounded virtual arenas for each process-allowed node and, when at least two nodes are available, a separate interleave arena. Arena capacity is capped by `BrokerServiceConfig::numa_payload_arena_bytes_per_node` and `numa_payload_arena_bytes_total` (defaults: 4 MiB per arena and 16 MiB total).
+- Arena slots are page-aligned, page-exclusive, reusable, and held by an RAII lease for the duration of `BrokerService::handle_request`. The lease is released back to the bounded free list after execution.
+- For explicit placement only, the payload is copied into the selected arena slot. The generic compute decoder reads from that slot. Requests without field 14 retain their existing vector-backed path and do not reserve or copy into an arena.
+- Linux applies `MPOL_BIND` or `MPOL_INTERLEAVE` to the arena mapping before pages are faulted in. After copying, `move_pages` queries every page in the lease. Bind/prefer is honored only when every page reports the requested receiver-local node. Interleave is honored only when all pages are in the allowed arena node set and at least two distinct nodes are observed.
+- Interleave requires at least two process-allowed nodes and a payload spanning at least two pages. Any quota, policy, allocation, or verification failure becomes a fallback for `prefer` or a rejection for mandatory `bind`/`interleave`.
+- The request node number is interpreted as a receiver-local NUMA node ID and must be in the broker process's allowed memory-node set. This slice does not add a topology-discovery handshake or translate remote topology identifiers.
+- NXR1, MED1, and WSM1 typed paths are not yet wired to read from the arena. They return `unsupported_scope` for `prefer` and are rejected for mandatory placement rather than reporting success against a copy their consumers do not use.
+- Windows and macOS currently have no enabled allocator-level verifier in this backend. They use the same explicit fallback/rejection behavior; no cross-platform placement guarantee is implied.
+
+The page residency check is an allocator verification at placement time. It is not a promise that the operating system will never migrate pages later, nor does it place caller-owned datasets, WASM linear memory, accelerator staging buffers, GPU VRAM, or NPU memory.
+
 ## Implementation boundary
 
-This specification is not allocator implementation or NUMA qualification. The runtime must wire the codec and explicit result reporting before enabling a platform allocator. Allocation backends must be separately tested for the broker payload copy and report allocator-level success/failure. Other memory classes remain unsupported until their owning process implements and verifies them.
+This is the first verified backend slice, not complete cross-platform NUMA qualification. Additional platform backends and typed-payload consumers must independently allocate, consume, and verify the exact memory they claim to place. No backend may report `honored` from CPU affinity, a requested node hint, or a successful policy-setting call alone.
