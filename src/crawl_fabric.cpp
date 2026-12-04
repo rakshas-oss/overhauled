@@ -450,9 +450,6 @@ std::size_t CrawlFrontier::max_links_per_page() const noexcept { return impl_->c
 std::chrono::milliseconds CrawlFrontier::lease_renew_interval() const noexcept {
     return std::max(std::chrono::milliseconds(25), impl_->config.lease_ttl / 3);
 }
-std::chrono::milliseconds CrawlFrontier::lease_renew_interval() const noexcept {
-    return std::max(std::chrono::milliseconds(25), impl_->config.lease_ttl / 3);
-}
 
 bool CrawlFrontier::allows_domains(const std::vector<std::string>& input) const noexcept {
     std::vector<std::string> domains;
