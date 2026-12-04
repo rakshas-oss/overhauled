@@ -62,8 +62,14 @@ private:
                 std::unique_lock<std::mutex> lock(mutex_);
                 changed_.wait_for(lock, interval_);
                 if (stopping_) return;
-                snapshot.reserve(leases_.size());
-                for (const auto& item : leases_) snapshot.push_back(item.second);
+                try {
+                    snapshot.reserve(leases_.size());
+                    for (const auto& item : leases_) snapshot.push_back(item.second);
+                } catch (...) {
+                    // A transient allocation failure must not terminate the
+                    // broker process; leases still expire and are fenced.
+                    continue;
+                }
             }
 
             for (const auto& lease : snapshot) {
