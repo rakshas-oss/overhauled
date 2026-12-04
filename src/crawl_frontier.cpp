@@ -308,7 +308,7 @@ public:
             config.max_depth > kMaxDepth ||
             config.max_links_per_page == 0 || config.max_links_per_page > kMaxLinksPerPage ||
             config.max_attempts == 0 || config.max_attempts > 8 ||
-            config.lease_ttl < std::chrono::seconds(30) ||
+            config.lease_ttl < std::chrono::milliseconds(250) ||
             config.lease_ttl > std::chrono::hours(1) ||
             config.per_domain_delay < std::chrono::milliseconds(100))
             invalid("crawl frontier configuration is outside bounded limits");
@@ -518,6 +518,10 @@ bool CrawlFrontierCoordinator::renew(const CrawlFrontierLease& lease) {
     return true;
 }
 
+std::chrono::milliseconds CrawlFrontierCoordinator::lease_ttl() const noexcept {
+    return impl_->config.lease_ttl;
+}
+
 CrawlFrontierSnapshot CrawlFrontierCoordinator::snapshot() const {
     auto& state = *impl_;
     std::lock_guard<std::mutex> lock(state.mutex);
@@ -584,6 +588,8 @@ public:
     Impl(CrawlFrontierCoordinator& frontier, const CrawlFrontierHttpServerConfig& config)
         : coordinator(frontier), cfg(config), tls(ssl::context::tls_server),
           acceptor(io), executor(config.connection_workers, config.maximum_queued_connections) {
+        if (coordinator.lease_ttl() < std::chrono::seconds(30))
+            invalid("remote crawl frontier lease TTL must be at least 30 seconds");
         if (cfg.bind_address.empty() || cfg.server_certificate_chain_file.empty() ||
             cfg.server_private_key_file.empty() || cfg.client_ca_file.empty() ||
             cfg.connection_workers == 0 || cfg.connection_workers > 64 ||
