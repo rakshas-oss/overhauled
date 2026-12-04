@@ -422,12 +422,16 @@ Placement validates non-empty GPU topology, model registry access is synchronize
 - [Heuristic and backend-selection verification](docs/SYSADMIN_HOWTO.md)
 - [System administration step-by-step](docs/SYSADMIN_HOWTO.md) · [Operations runbook](OPERATIONS_RUNBOOK.md) · [Deployment guide](DEPLOYMENT_GUIDE.md)
 - [Publishing](docs/PUBLISHING.md) · [Release notes](docs/RELEASE_NOTES.md) · [Benchmarks](docs/BENCHMARK_RESULTS.md) · [Dataset-driven BRK2 workloads](docs/DATASET_BROKER_BENCHMARK.md)
-- [Security hardening notes](docs/SECURITY_HARDENING_NOTES.md)
+- [Security hardening notes](docs/SECURITY_HARDENING_NOTES.md)\n- [Distributed crawler frontier](docs/CRAWL_FRONTIER.md)
 
 ## License
 
 MIT License — see [LICENSE](LICENSE). Optional CUDA Toolkit and TensorRT components are user-supplied proprietary NVIDIA software, not redistributed under this project's license; see [NOTICE](NOTICE).
 
+
+## Distributed crawler frontier (opt-in)
+
+Overhauled can host the mTLS-protected, bounded URL lease coordinator for multiple YuKKi-OS crawler workers. YuKKi retains URL/DNS/robots enforcement and performs fetch/extraction locally; this service coordinates deduplication, hostname pacing, worker leases and reassignment. It sends no page HTML through the coordinator and does not add a broker hop to the default crawler path. See [Distributed crawler frontier](docs/CRAWL_FRONTIER.md).
 
 ## YuKKi-OS service discovery
 

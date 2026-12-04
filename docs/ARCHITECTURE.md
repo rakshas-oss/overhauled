@@ -157,6 +157,29 @@ performs allowlisted HTTP/HTTPS fetching in its native host and sends bounded
 data to no-import YCR1/YCE1 guests. Overhauled does not proxy crawler requests
 or give guest code network access; `crawler_metrics` is a caller-driven CPU
 aggregation API for normalized numeric page observations, not a BRK operation.
+## Distributed crawler frontier service
+
+The optional `ENABLE_CRAWL_FRONTIER_HTTP=ON` target builds an independent
+Overhauled-owned coordinator daemon. It provides a bounded, in-memory
+`crawl-fabric/1` lease API over TLS 1.3 mTLS: atomic URL deduplication,
+bounded pending/in-flight admission, global hostname lease spacing, worker
+identity binding, lease renewal, completion, retry and expiry fencing. Client
+certificate SHA-256 fingerprints map to a tenant and a specific worker ID.
+
+YuKKi-OS workers remain the only URL fetch authorities. They continue to
+perform allowlist checks, public-DNS validation/pinning, robots evaluation,
+per-host request pacing, page/total-byte accounting, and local WASM extraction.
+Only normalized URL metadata and lease records cross the frontier API; HTML
+and fetched page payloads do not. This is not a BRK1/BRK2 extension and does
+not change the broker's existing worker classes or backend dispatcher. Work
+explicitly submitted to the broker still uses the normal class-aware scheduler.
+
+The feature is opt-in; the default YuKKi `Crawler::crawl()` path has no
+frontier connection or added serialization. Distributed mode adds small
+mTLS control-plane exchanges, while keeping fetch and extraction on each
+YuKKi worker. The coordinator is currently in-memory and is not durable across
+a daemon restart. See [distributed crawler frontier](CRAWL_FRONTIER.md).
+
 ## 2. Transport and protocol boundary
 
 Every TCP message is framed by a four-byte unsigned big-endian body length. The body magic selects BRK1/v1 or BRK2/v2; the same listener accepts both. The client chooses the format by sending its magic. There is no JSON HELLO negotiation.
