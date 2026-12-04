@@ -31,6 +31,19 @@ public:
 
     /// Reserve process-wide queue capacity before enqueueing. The budget must
     /// outlive all submitted tasks (normally the broker server's budget).
+    /// Claim one available lease from the shared frontier, then route it
+    /// through the existing worker-class/NUMA scheduler. Returns false when
+    /// no work is available or bounded admission rejects the task.
+    bool claim_and_dispatch(
+                  const std::string& worker_id,
+                  std::chrono::milliseconds wait_timeout,
+                  broker::WorkerClass worker_class,
+                  std::size_t retained_payload_bytes,
+                  broker::WorkerAdmissionBudget& admission,
+                  std::optional<std::uint64_t> spatial_affinity_key,
+                  std::optional<std::uint32_t> preferred_numa_node,
+                  Task task);
+
     bool dispatch(const CrawlLease& lease,
                   broker::WorkerClass worker_class,
                   std::size_t retained_payload_bytes,
