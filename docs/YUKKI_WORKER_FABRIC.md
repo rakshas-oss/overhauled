@@ -9,6 +9,15 @@ The repositories remain separate. This feature does not move Wasmtime,
 NXR1 interpretation, spatial freshness policy, or numerical semantics into
 Overhauled.
 
+Crawler fetching remains a YuKKi-OS host responsibility. The YuKKi native host
+performs allowlisted HTTP/HTTPS requests and passes bounded page data to
+import-free YCR1/YCE1 guests. Overhauled is not a crawler fetch proxy and does
+not grant the guest network access. Its `crawler_metrics` library is a
+caller-driven CPU aggregation component for normalized page observations,
+not a BRK operation or an automatic crawler dispatch path. The optional
+mTLS handoff HTTPS listener is for signed artifact prepare/chunk/activate
+operations only and is separate from this worker fabric and the BRK listener.
+
 ![Overhauled broker worker-fabric architecture](diagrams/overhauled-architecture.svg)
 
 The diagram summarizes the five isolated queues, their ordering rules,
