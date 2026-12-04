@@ -235,6 +235,29 @@ int main() {
         assert(decoded.latitude == frame.latitude);
         assert(decoded.payload == frame.payload);
 
+        // Typed NXR1 consumers still read their protocol vector. They must
+        // report unsupported_scope rather than claiming the unused arena copy
+        // was honored.
+        BrokerRequest geo_prefer = geo_req;
+        geo_prefer.locality_placement = PlacementIntent{
+            PlacementMode::Prefer, 0U, static_cast<uint64_t>(geo_prefer.payload.size())};
+        const BrokerResponse geo_prefer_response = service.handle_request(geo_prefer);
+        assert(geo_prefer_response.status == TaskStatus::Ok);
+        assert(geo_prefer_response.locality_placement_result.has_value());
+        assert(geo_prefer_response.locality_placement_result->outcome == PlacementOutcome::Fallback);
+        assert(geo_prefer_response.locality_placement_result->reason ==
+               PlacementReason::UnsupportedScope);
+
+        BrokerRequest geo_bind = geo_req;
+        geo_bind.locality_placement = PlacementIntent{
+            PlacementMode::Bind, 0U, static_cast<uint64_t>(geo_bind.payload.size())};
+        const BrokerResponse geo_bind_response = service.handle_request(geo_bind);
+        assert(geo_bind_response.status == TaskStatus::Rejected);
+        assert(geo_bind_response.locality_placement_result.has_value());
+        assert(geo_bind_response.locality_placement_result->outcome == PlacementOutcome::Rejected);
+        assert(geo_bind_response.locality_placement_result->reason ==
+               PlacementReason::UnsupportedScope);
+
         // A malformed NXR1 payload (bad magic) must be rejected, not crash
         // or silently fall through to the double-array compute path.
         BrokerRequest geo_bad = geo_req;
