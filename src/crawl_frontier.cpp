@@ -588,7 +588,7 @@ class CrawlFrontierHttpServer::Impl {
 public:
     Impl(CrawlFrontierCoordinator& frontier, const CrawlFrontierHttpServerConfig& config)
         : coordinator(frontier), cfg(config), tls(ssl::context::tls_server),
-          acceptor(io), executor(config.connection_workers, config.maximum_queued_connections) {
+          acceptor(io) {
         if (coordinator.lease_ttl() < std::chrono::seconds(30))
             invalid("remote crawl frontier lease TTL must be at least 30 seconds");
         if (cfg.bind_address.empty() || cfg.server_certificate_chain_file.empty() ||
@@ -632,6 +632,11 @@ public:
         acceptor.bind(tcp::endpoint(address, cfg.port));
         acceptor.listen(asio::socket_base::max_listen_connections);
         bound_port = acceptor.local_endpoint().port();
+        // Construct workers only after every operator-supplied bound and TLS
+        // credential has been validated. An invalid worker count must never
+        // be able to spawn an unbounded thread burst during construction.
+        executor = std::make_unique<FrontierExecutor>(
+            cfg.connection_workers, cfg.maximum_queued_connections);
     }
 
     void run() {
@@ -655,7 +660,7 @@ public:
                 break;
             }
             auto shared = std::make_shared<tcp::socket>(std::move(socket));
-            if (!executor.try_submit([this, shared] { serve_connection(*shared); })) {
+            if (!executor || !executor->try_submit([this, shared] { serve_connection(*shared); })) {
                 boost::system::error_code ignored;
                 shared->shutdown(tcp::socket::shutdown_both, ignored);
                 shared->close(ignored);
@@ -809,7 +814,7 @@ public:
     asio::io_context io;
     ssl::context tls;
     tcp::acceptor acceptor;
-    FrontierExecutor executor;
+    std::unique_ptr<FrontierExecutor> executor;
     std::map<std::string, CrawlWorkerCertificateBinding> bindings;
     std::atomic<bool> stopping{false}, running{false};
     std::uint16_t bound_port = 0;
