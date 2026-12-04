@@ -54,11 +54,12 @@ jobs:
             -DENABLE_TENSORRT=OFF \
             -DENABLE_WASM_HANDOFF=ON \
             -DENABLE_WASM_HANDOFF_HTTP=ON \
+            -DENABLE_CRAWL_FRONTIER_HTTP=ON \
             -DBUILD_BROKER=ON \
             -DBUILD_EXAMPLES=OFF
 
-      - name: Build receiver conformance test
-        run: cmake --build build --target broker_service wasm_handoff_receiver_test wasm_handoff_http_server_test wasm_handoff_http_live_test wasm_handoff_httpd --parallel 2
+      - name: Build receiver and distributed crawler frontier
+        run: cmake --build build --target broker_service wasm_handoff_receiver_test wasm_handoff_http_server_test wasm_handoff_http_live_test wasm_handoff_httpd crawl_frontierd crawl_frontier_test --parallel 2
 
-      - name: Run receiver conformance tests
-        run: ctest --test-dir build --output-on-failure --timeout 180 -R 'wasm_handoff_(receiver|http_server|http_live)_test'
+      - name: Run receiver and distributed crawler frontier tests
+        run: ctest --test-dir build --output-on-failure --timeout 180 -R 'wasm_handoff_(receiver|http_server|http_live)_test|crawl_frontier_test'
