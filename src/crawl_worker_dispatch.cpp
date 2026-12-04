@@ -28,11 +28,21 @@ bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
     std::optional<std::uint64_t> spatial_affinity_key,
     std::optional<std::uint32_t> preferred_numa_node,
     Task task) {
+    if (!task || !admission.try_acquire(retained_payload_bytes)) return false;
+
     try {
+        auto reservation = std::make_shared<AdmissionRelease>();
+        reservation->budget = &admission;
+        reservation->bytes = retained_payload_bytes;
+
+        // Reserve before claiming. This prevents workers from burning lease
+        // attempts while the class scheduler is saturated.
         const auto lease = frontier_.claim(worker_id, wait_timeout);
-        if (!lease) return false;
-        return dispatch(*lease, worker_class, retained_payload_bytes, admission,
-                        spatial_affinity_key, preferred_numa_node, std::move(task));
+        if (!lease) return false; // reservation releases by RAII
+
+        return dispatch_reserved(*lease, worker_class, spatial_affinity_key,
+                                 preferred_numa_node, std::move(task),
+                                 std::move(reservation));
     } catch (...) {
         return false;
     }
@@ -51,9 +61,31 @@ bool CrawlWorkerDispatchAdapter::dispatch(
         return false;
     }
 
-    auto reservation = std::make_shared<AdmissionRelease>();
-    reservation->budget = &admission;
-    reservation->bytes = retained_payload_bytes;
+    try {
+        auto reservation = std::make_shared<AdmissionRelease>();
+        reservation->budget = &admission;
+        reservation->bytes = retained_payload_bytes;
+        return dispatch_reserved(lease, worker_class, spatial_affinity_key,
+                                 preferred_numa_node, std::move(task),
+                                 std::move(reservation));
+    } catch (...) {
+        (void)frontier_.fail(lease, true);
+        return false;
+    }
+}
+
+bool CrawlWorkerDispatchAdapter::dispatch_reserved(
+    const CrawlLease& lease,
+    broker::WorkerClass worker_class,
+    std::optional<std::uint64_t> spatial_affinity_key,
+    std::optional<std::uint32_t> preferred_numa_node,
+    Task task,
+    std::shared_ptr<void> reservation) noexcept {
+    if (!task || !reservation) {
+        (void)frontier_.fail(lease, true);
+        return false;
+    }
+
     const auto frontier = frontier_;
     bool queued = false;
     try {
@@ -78,8 +110,8 @@ bool CrawlWorkerDispatchAdapter::dispatch(
                         (void)frontier.fail(lease, false);
                         break;
                 }
-                // reservation is released after the work callback and lease
-                // transition have both completed.
+                // Reservation remains alive through task completion and the
+                // terminal lease transition, then returns the global budget.
                 (void)reservation;
             });
     } catch (...) {
@@ -87,7 +119,6 @@ bool CrawlWorkerDispatchAdapter::dispatch(
     }
 
     if (!queued) {
-        reservation.reset();
         (void)frontier_.fail(lease, true);
         return false;
     }
