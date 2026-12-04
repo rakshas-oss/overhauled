@@ -25,7 +25,7 @@ CMake, Conan and the root vcpkg manifest are synchronized at 1.13.0 for this can
 ---
 
 ## v1.12.0 (published 2026-12-01)
-Date: release candidate; publication date not assigned
+Date: 2026-12-01
 
 ### Highlights
 
@@ -41,11 +41,11 @@ Date: release candidate; publication date not assigned
 - Filesystem/network namespaces, seccomp, UID/GID dropping and Windows Job Object limits are not yet provided. Windows reports the process runner as unsupported.
 - Callback deadlines are cooperative; a single blocking C++/Wasmtime call is not forcibly interrupted by the callback API.
 - No external vcpkg registry, Homebrew formula, Conan remote, Debian/RPM repository or other package publication is implied.
-- The 1.12.0 package version is a candidate only; no tag or GitHub Release has been published.
+- The v1.12.0 tag and GitHub Release were published on 2026-12-01. The release has no manually attached binary assets; no external package-manager upload is implied.
 
 ### Release and package boundary
 
-CMake, Conan and the root vcpkg manifest are synchronized at 1.12.0 for this candidate. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline pending exact checksums and downstream validation.
+CMake, Conan and the root vcpkg manifest were synchronized at 1.12.0 for the published release. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline; external package publication remains separate.
 
 ---
 
