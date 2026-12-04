@@ -253,26 +253,60 @@ CrawlFrontier::CrawlFrontier(const CrawlFrontierConfig& config)
 
 CrawlFrontierResult CrawlFrontier::enqueue(const std::string& value,
                                            std::size_t depth) noexcept {
+    std::size_t accepted = 0;
+    std::size_t duplicates = 0;
+    const auto result = enqueue_batch({value}, depth, &accepted, &duplicates);
+    if (result == CrawlFrontierResult::Accepted && accepted == 0)
+        return CrawlFrontierResult::Duplicate;
+    return result;
+}
+
+CrawlFrontierResult CrawlFrontier::enqueue_batch(
+    const std::vector<std::string>& values,
+    std::size_t depth,
+    std::size_t* accepted,
+    std::size_t* duplicates) noexcept {
+    if (accepted) *accepted = 0;
+    if (duplicates) *duplicates = 0;
     try {
         if (depth > impl_->config.max_depth) return CrawlFrontierResult::DepthLimit;
-        std::string url, host;
-        if (!extract_host(value, &url, &host) ||
-            !domain_allowed(impl_->config.allowed_domains, host))
-            return CrawlFrontierResult::InvalidUrl;
+        if (values.empty()) return CrawlFrontierResult::Accepted;
+
+        std::vector<std::pair<std::string, std::string>> normalized;
+        normalized.reserve(values.size());
+        std::unordered_set<std::string> batch_seen;
+        for (const auto& value : values) {
+            std::string url, host;
+            if (!extract_host(value, &url, &host) ||
+                !domain_allowed(impl_->config.allowed_domains, host))
+                return CrawlFrontierResult::InvalidUrl;
+            if (batch_seen.insert(url).second)
+                normalized.emplace_back(std::move(url), std::move(host));
+        }
+
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (impl_->entries.find(url) != impl_->entries.end())
-            return CrawlFrontierResult::Duplicate;
-        if (impl_->entries.size() >= impl_->config.max_unique_urls)
+        std::vector<std::pair<std::string, std::string>> pending;
+        pending.reserve(normalized.size());
+        for (auto& item : normalized) {
+            if (impl_->entries.find(item.first) == impl_->entries.end())
+                pending.push_back(std::move(item));
+        }
+        if (impl_->entries.size() + pending.size() > impl_->config.max_unique_urls)
             return CrawlFrontierResult::UniqueUrlLimit;
-        if (impl_->pending.size() >= impl_->config.max_pending)
+        if (impl_->pending.size() + pending.size() > impl_->config.max_pending)
             return CrawlFrontierResult::QueueFull;
-        Impl::Entry entry;
-        entry.url = url;
-        entry.host = host;
-        entry.depth = depth;
-        impl_->entries.emplace(url, std::move(entry));
-        impl_->pending.push_back(url);
-        impl_->changed.notify_one();
+
+        for (auto& item : pending) {
+            Impl::Entry entry;
+            entry.url = item.first;
+            entry.host = item.second;
+            entry.depth = depth;
+            impl_->entries.emplace(entry.url, std::move(entry));
+            impl_->pending.push_back(item.first);
+        }
+        if (accepted) *accepted = pending.size();
+        if (duplicates) *duplicates = values.size() - pending.size();
+        if (!pending.empty()) impl_->changed.notify_all();
         return CrawlFrontierResult::Accepted;
     } catch (...) {
         return CrawlFrontierResult::InvalidUrl;
