@@ -153,7 +153,7 @@ if(BUILD_BROKER)
     if(WIN32)
         target_compile_definitions(broker_service PRIVATE
             _WIN32_WINNT=0x0602 WINVER=0x0602 PSAPI_VERSION=1)
-        target_link_libraries(broker_service PUBLIC Psapi)
+        target_link_libraries(broker_service PUBLIC Psapi ws2_32)
     endif()
 
     if(ENABLE_WASM_HANDOFF)
