@@ -1,3 +1,25 @@
+## v1.14.0 (release candidate; not yet published)
+
+### Highlights
+
+- Add bounded, reusable, page-aligned NUMA arenas for explicit BRK2 request field 14 placement on the generic compute payload path.
+- Initialize arenas lazily; requests without field 14 keep the original vector-backed path and incur no NUMA arena syscalls or additional payload copy.
+- On Linux, apply `MPOL_BIND` or `MPOL_INTERLEAVE` before first touch and query every page in the exact active lease with `move_pages`. Report `honored` only after all pages verify on the requested receiver-local node or eligible interleave set.
+- Bound default arena capacity to 4 MiB per node and 16 MiB total. Keep request slots page-exclusive and reuse them only after the RAII lease ends.
+- Add adversarial coverage for verified-or-fallback prefer, verified-or-rejected mandatory modes, unsupported typed payload scopes, partial payload byte caps, invalid placement enums, bounded arena reuse, and an opt-in Linux hardware qualification target.
+
+### Platform, scope and compatibility limits
+
+- **Linux:** the verified backend currently covers only the generic BRK2 compute payload. The optional hardware target requires `get_mempolicy`, `mbind` and `move_pages` to be permitted; ordinary portable tests still assert conservative behavior when those capabilities are unavailable.
+- **Windows/MSVC:** no allocator-level payload-placement backend with page-residency verification is wired in. `prefer` returns `allocator_unavailable` fallback; mandatory `bind`/`interleave` reject. Processor groups, CPU affinity and NUMA discovery are not proof of payload-page placement.
+- **macOS:** no supported allocator-plus-residency verification path is wired in. `prefer` returns fallback; mandatory modes reject. Thread placement and preferred CPU sets are not memory-locality guarantees.
+- NXR1, MED1 and WSM1 typed handlers return `unsupported_scope` fallback/rejection because they do not consume the arena buffer. The first implementation leases the whole payload; `max_bytes` smaller than the payload returns `size_limit` fallback/rejection rather than partial placement.
+- Caller-owned datasets, crawler buffers, WASM linear memory, accelerator staging, GPU VRAM and NPU memory are outside scope. A residency check is point-in-time and does not prevent later kernel migration.
+- BRK2 field 14/field 13, BRK1/BRK2/WSM1/NXR1/MED1 wire identities and the no-directive path remain unchanged.
+- This is an unreleased candidate. No tag, GitHub release, vcpkg registry/Homebrew update, Conan remote upload or Debian/RPM repository publication is implied.
+
+---
+
 ## v1.13.0 (published 2026-12-04)
 Date: 2026-12-04
 
@@ -20,7 +42,7 @@ Date: 2026-12-04
 
 ### Release and package boundary
 
-Main-branch CMake, Conan and root vcpkg metadata are synchronized at 1.13.0. The immutable v1.13.0 tag snapshot retains the prior 1.12.0 metadata; the tag has not been rewritten. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline pending exact checksums and downstream validation.
+The immutable v1.13.0 tag snapshot retains 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json because synchronization merged after the tag was cut; the tag has not been rewritten. Main-branch CMake, Conan and root vcpkg metadata are now staged at 1.14.0 in the unreleased candidate. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline.
 
 ---
 

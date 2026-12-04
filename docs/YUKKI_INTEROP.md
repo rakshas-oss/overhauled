@@ -103,3 +103,32 @@ The broker protocol is not an authentication or encryption layer. Use a trusted 
 YuKKi-OS can advertise an Overhauled endpoint with `YUKKI_BROKER_ENDPOINT=host:port`; optional `YUKKI_BROKER_CAPABILITIES` supplies coarse labels such as `cpu,gpu,npu`. Its authenticated peer mesh relays versioned, lease-based broker service records. The record carries service/node IDs, endpoint, BRK1/BRK2 versions, coarse capabilities, frame limit, lease timestamps and a bounded hop count. See [YUKKI_BROKER_DISCOVERY.md](YUKKI_BROKER_DISCOVERY.md).
 
 The current mechanism is bootstrap-relayed gossip, not Kademlia DHT routing, and does not make the C++ broker a direct DHT participant. Discovery is not authorization. BRK1/BRK2 remain unauthenticated; advertise only a trusted private endpoint or one behind an independently authenticated mTLS proxy. Overhauled retains authority over local CPU-group/NUMA placement and actual device dispatch.
+
+
+## BRK2 locality: Linux, Windows and macOS
+
+BRK2 request field 14 communicates intent. Response field 13 is the
+receiver's allocator result; if it is absent, placement is unknown/not applied.
+The receiver interprets node IDs in its own allowed-memory-node namespace.
+The extension does not negotiate topology or translate node IDs between hosts.
+
+The first implementation is Linux-only and applies to the generic compute
+payload. It uses bounded page-aligned arenas, applies the memory policy before
+first touch, and checks every page of the exact active lease with `move_pages`.
+The full payload is leased as a single allocation, so a `max_bytes` limit
+smaller than the payload results in fallback/rejection, not partial placement.
+NXR1, MED1 and WSM1 typed payloads remain unsupported scope.
+
+**Windows/MSVC:** no allocator-level payload placement and page-residency
+verification backend is currently connected. `prefer` reports
+`allocator_unavailable` fallback; mandatory `bind`/`interleave` rejects.
+Processor groups, thread affinity and NUMA topology discovery alone cannot
+prove where payload pages reside.
+
+**macOS:** no supported allocator-plus-residency-verification backend is
+currently connected. `prefer` reports fallback; mandatory placement rejects.
+A preferred CPU set or thread placement is not a memory-locality guarantee.
+These are intentional fail-closed semantics, not missing success telemetry.
+A future platform implementation must verify the exact allocation consumed
+by the broker and add native adversarial tests before reporting `honored`.
+See [BRK2 locality placement](BRK2_LOCALITY_PLACEMENT_V1.md).

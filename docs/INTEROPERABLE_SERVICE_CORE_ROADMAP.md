@@ -1,6 +1,6 @@
 # Interoperable Service Core — Overhauled implementation roadmap
 
-**Status:** implementation roadmap synchronized to the published v1.13.0 baseline. The separate WASM handoff path now has an optional TLS 1.3 mTLS HTTPS ingress. This does not add TLS to the ordinary BRK1/BRK2 listener or imply HELLO negotiation of transport security.
+**Status:** implementation roadmap synchronized to published v1.13.0 and the unreleased v1.14.0 candidate for verified Linux generic-compute NUMA payload placement. The separate WASM handoff path now has an optional TLS 1.3 mTLS HTTPS ingress. This does not add TLS to the ordinary BRK1/BRK2 listener or imply HELLO negotiation of transport security.
 
 Overhauled owns the C++ execution plane: BRK1/BRK2 listener, session admission, broker dispatch, worker scheduling, runtime activation, cancellation execution, and applied placement reporting. YuKKi-OS owns workload policy, authenticated peer discovery, and the Rust-side broker client.
 
@@ -22,7 +22,7 @@ Overhauled owns the C++ execution plane: BRK1/BRK2 listener, session admission, 
 - The authenticated WASM handoff receiver is exposed through the opt-in TLS 1.3 mTLS HTTPS listener for prepare/chunks/activate. It remains separate from the ordinary BRK1/BRK2 listener.
 - The HTTP listener binds the TLS client-certificate fingerprint to a configured tenant and expected signed sender tuple. The standalone Linux bootstrap has no runtime activation callback.
 - The optional replay journal persists consumed nonces, but staged artifact bytes, prepared sessions and active runtime state are not durable; restart-safe deployment remains open.
-- Locality request/response fields exist, but physical memory placement is not yet applied and verified by the broker.
+- BRK2 request field 14 and response field 13 are now applied by a bounded Linux arena backend for the generic compute payload. `honored` requires `move_pages` verification of every page in the exact active lease. NXR1/MED1/WSM1 remain unsupported scope. Windows/MSVC and macOS intentionally return `allocator_unavailable` fallback for `prefer` and reject mandatory modes; CPU affinity and topology discovery are not memory-placement proof.
 - Runtime interruption, cancellation acknowledgement, and durable handoff replay must be treated as separate acceptance gates, not assumed from API presence.
 
 ## Paired Cargo lockfile contract
@@ -83,7 +83,7 @@ and durable state semantics:
 ### OH4 — Scale, locality, and operations
 
 - Add zone-scoped discovery metadata and bounded seed/relay behavior in coordination with YuKKi-OS.
-- Implement locality apply-and-report only where the allocator can prove placement; otherwise retain explicit experimental/unsupported outcomes.
+- Extend allocator-verified apply-and-report to Windows/MSVC and macOS only when each native allocator can enforce placement on the exact payload buffer and a supported page-residency query can verify it. Until then, keep `prefer` fallback and mandatory-mode rejection; never infer memory placement from CPU affinity.
 - Add health endpoints that distinguish ready, draining, degraded, and failed states.
 - Export session, queue wait, service time, backend, worker, applied NUMA, compile, handoff, and cancellation metrics.
 - Keep stream-ingress flood controls independently configurable and bounded; bulk array data must use an explicitly provisioned bulk-data path rather than the untrusted-stream defaults.
