@@ -13,7 +13,9 @@
 
 ## Integration boundary
 
-This component is a scheduling primitive, not an HTTP server, TLS listener, JSON parser, or certificate authorization layer. It does not itself establish end-to-end mTLS or activate untrusted artifacts. A future transport adapter must authenticate the connection and validate request framing before submitting bounded work here. Activation must still fail closed unless the runtime's required isolation is available.
+This component remains a scheduling primitive, not an HTTP server, TLS listener, JSON parser or certificate authorization layer. The optional `ENABLE_WASM_HANDOFF_HTTP` adapter is the current network integration: it authenticates TLS 1.3 client certificates, enforces certificate-to-tenant/sender binding, validates bounded endpoint-specific request bodies, and then submits receiver work through this executor. Other embedders must provide equivalent authentication and framing checks before submission.
+
+The executor does not create an OS sandbox or a durable deployment store. The standalone Linux `wasm_handoff_httpd` bootstrap has no runtime activation callback; activation remains unavailable there until an independently configured runtime bridge is supplied. See [mTLS HTTPS ingress](WASM_HANDOFF_MTLS_HTTP.md) for the transport contract.
 
 ## Tuning
 
