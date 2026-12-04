@@ -64,6 +64,7 @@ public:
     bool fail(const CrawlFrontierLease& lease, bool retryable);
     bool renew(const CrawlFrontierLease& lease);
     CrawlFrontierSnapshot snapshot() const;
+    std::chrono::milliseconds lease_ttl() const noexcept;
 
 private:
     class Impl;
