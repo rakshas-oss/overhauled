@@ -56,3 +56,52 @@ The optional `wasm_handoff_httpd` target provides a Linux service bootstrap. It 
 Build with `cmake --build build-handoff --target wasm_handoff_httpd`. Run it as a dedicated unprivileged service account and protect the TLS key and replay-journal directory with the same account-level permissions. The JSON schema requires `tls` (bind address, port, certificate chain, private key, client CA, optional worker/queue bounds), `replay_journal`, `sender_keys`, `publisher_keys`, `receipt_signer`, and `client_domains`. Sender keys require issuer, subject, key ID, audience `overhauled`, and a 32-byte public key encoded as 64 hex characters. Publisher keys use audience `wasm-artifact-publisher`; the receipt signer private key is 32 bytes encoded as 64 hex characters. Each client-domain entry binds a leaf-certificate SHA-256 fingerprint to the user domain and exact sender issuer, subject and key ID.
 
 The bootstrap deliberately installs no runtime activation callback and marks Wasmtime unavailable, so it cannot activate workloads. A separately supervised runtime adapter is required before deployment activation is enabled. This bootstrap is Linux-only; the listener library remains independently embeddable on supported platforms.
+
+
+## Trust boundaries and adversarial request handling
+
+Treat ingress authentication as two independent layers:
+
+1. **Transport principal:** TLS 1.3 validates the peer certificate against the configured client CA. The configured SHA-256 fingerprint of that exact leaf certificate selects one user-domain binding and an expected sender issuer, subject and key ID.
+2. **Artifact principal:** the signed deployment envelope and publisher attestation are still verified by HandoffReceiver. TLS certificate possession does not authorize arbitrary artifacts, and a valid Ed25519 deployment signature does not bypass the certificate-to-domain mapping.
+
+The X-Yukki-Domain header is an assertion to compare with the certificate-derived tenant mapping, not a bearer credential. Never authorize a request solely from this header, the source IP, SNI or a successfully completed TLS handshake. Do not reuse one client certificate for unrelated tenants. Provision a new leaf-certificate fingerprint and matching signer tuple before certificate rotation; remove the old binding only after the old client has been drained. This configuration uses a static fingerprint map. Do not assume automated CRL/OCSP lookup, dynamic identity discovery or immediate revocation unless the deployment adds and separately validates those controls.
+
+The HTTP parser accepts only endpoint-specific typed fields, rejects missing and unknown keys, enforces expected JSON types and bounds encoded/decoded data before handing typed requests to the receiver. Unsupported contract versions, compressed requests and Expect are rejected. Keep endpoint limits synchronized with source constants and tests; do not raise them based only on average payload size. A valid Content-Length does not make a request trustworthy.
+
+## Deployment and credential lifecycle
+
+- Keep the listener on loopback or a private interface behind a firewall and an authenticated network boundary. The default bind is 127.0.0.1:19443. Do not expose it directly to the public internet.
+- Protect the server private key, client CA and sender/publisher trust stores with least-privilege filesystem permissions. For the standalone Linux bootstrap, the JSON config must be a regular file owned by the service identity, opened without following symlinks, and mode 0600; private keys must not be placed on command lines.
+- Use a dedicated service identity. Rotate TLS keys and certificates with overlap: add new server/client trust and fingerprint mappings, verify the new path, then remove old credentials. Rotate Ed25519 sender and publisher keys separately from TLS certificates.
+- Restrict port reachability at the network edge. Application admission limits do not protect against volumetric denial of service that saturates the host network link.
+- Use a private CA and issue distinct client identities. Keep tenant/domain and signer mappings explicit and reviewed; avoid wildcard or catch-all mappings.
+- Drain clients, stop accepting new connections, observe executor/session counts, and only then replace trust material or restart the service.
+
+## Transaction, retry and durability semantics
+
+Prepare, chunk transfer and activate form a signed deployment transaction, not an ordinary idempotent REST workflow. The receiver enforces message lifetime, replay, offsets, digests, publisher provenance and runtime policy. A sender that loses a connection after sending an activate request cannot infer from the timeout whether activation committed. Do not automatically replay activation with a new message identifier or assume that a transport retry is safe; reconcile using the signed receipt and the receiver's authoritative deployment state before starting another transaction.
+
+The receiver's replay guard may be configured with a journal, but that does not make staged artifact bytes, prepared sessions, active-release metadata or runtime state durable or transactionally consistent across process restarts. The optional Linux wasm_handoff_httpd bootstrap deliberately has no runtime activation callback and sets Wasmtime unavailable: it can receive and validate handoff requests but cannot activate workloads. The shared-Store Wasmtime embedding is still not a hostile multi-tenant isolation boundary. Use trusted/operator-authorized workloads or a separately supervised, OS-confined process boundary.
+
+This HTTP service is separate from the regular BRK1/BRK2 broker listener. It does not add TLS to BRK TCP, and it does not create a general-purpose network API. Keep broker transport behind its existing trusted-network or authenticated sidecar policy.
+
+## Adversarial rollout checklist
+
+Before enabling the ingress, qualify the built binary and real certificate chain in a disposable environment:
+
+- TLS versions below 1.3, missing client certificates, untrusted issuers, expired certificates, wrong leaf fingerprints and duplicate fingerprint bindings are rejected.
+- A valid certificate presented with the wrong tenant header, wrong sender issuer/subject/key ID, wrong audience or unknown trust key is rejected.
+- A valid sender signature over an artifact from an untrusted publisher is rejected; signature, publisher provenance, expiry, digest and replay checks remain independently enforced.
+- Malformed JSON, unknown fields, wrong scalar types, invalid base64, oversized encoded values, over-limit request bodies, unsupported Content-Encoding, Expect, truncated bodies and unsupported contract versions fail without partial admission.
+- Chunk offset gaps/overlaps, wrong chunk digests, altered final flags and mismatched aggregate artifact digests fail closed.
+- Replayed nonces/message IDs, expired envelopes and mismatched tenant claims are rejected.
+- Queue saturation, worker exhaustion, slow headers/bodies, socket timeouts, excessive requests per connection and repeated connection opens remain bounded and do not consume broker/crawler worker capacity.
+- Stop/cancellation during accept, TLS handshake, request parse and receiver execution leaves no orphaned sessions or unbounded retained memory.
+- The Linux bootstrap rejects symlinked, non-regular, wrong-owner, group/world-readable or oversized configuration files and never prints private key material.
+
+The checks above are a deployment acceptance matrix, not a claim that every condition is covered by the current automated test suite. The merged live test covers a real TLS 1.3 mTLS connection, rejects a wrong certificate-derived domain, and verifies that a correctly bound tenant reaches typed request parsing. Expand native adversarial tests before broad production exposure.
+
+## Release boundary
+
+The mTLS ingress is a 1.13.0 release candidate. The option remains OFF by default and does not add a BRK listener route or change BRK1/BRK2/WSM1/NXR1/MED1 identities. No external package-manager release or runtime-activation capability is implied by the Git candidate.

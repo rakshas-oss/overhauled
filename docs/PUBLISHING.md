@@ -1,21 +1,21 @@
 # Overhauled package publishing
 
-This guide distinguishes a published GitHub source release from independent package-manager channels. The latest published GitHub Release remains v1.11.2 (2026-11-28); the project metadata is being prepared at 1.12.0 but is not published; no binary assets are manually attached. External package-manager channels remain separate.
+This guide distinguishes a published GitHub source release from independent package-manager channels. The latest published GitHub Release remains v1.12.0 (2026-12-01); the CMake, Conan and root vcpkg metadata are being prepared at 1.13.0 but are not published; no binary assets are manually attached. External package-manager channels remain separate.
 
 ## Current distribution status
 
 | Channel | Current state | Package |
 |---|---|---|
-| GitHub Releases | v1.11.2 published (2026-11-28) | Tag/source archive; no attached binary assets |
-| CMake package | Project version 1.12.0 candidate | OverhauledTensorRuntime |
-| Conan | Recipe version 1.12.0 candidate; no remote upload claimed | nvlink_placement/1.12.0 candidate |
-| Root vcpkg manifest | Version 1.12.0 candidate; registry port remains separate | nvlink-placement |
-| vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; 1.12.0 registry update not prepared | nvlink-placement |
+| GitHub Releases | v1.12.0 published (2026-12-01) | Tag/source archive; no attached binary assets |
+| CMake package | Project version 1.13.0 candidate | OverhauledTensorRuntime |
+| Conan | Recipe version 1.13.0 candidate; no remote upload claimed | nvlink_placement/1.13.0 candidate |
+| Root vcpkg manifest | Version 1.13.0 candidate; registry port remains separate | nvlink-placement |
+| vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; 1.13.0 registry update not prepared | nvlink-placement |
 | Homebrew | Formula remains pinned to verified 1.6.0 source archive; no dedicated maintained tap | nvlink-placement |
 | Conan Center Index | Not submitted; review and CLA required | nvlink_placement |
 | Debian/RPM | CPack can generate local packages on Linux; no hosted apt/dnf repository | OverhauledTensorRuntime |
 
-The v1.11.2 GitHub Release is published; v1.12.0 remains an unpublished candidate. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository, or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
+The v1.12.0 GitHub Release is published; 1.13.0 remains an unpublished candidate. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository, or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
 
 The vcpkg registry port and Homebrew formula remain pinned to this verified archive:
 
@@ -25,33 +25,33 @@ The vcpkg registry port and Homebrew formula remain pinned to this verified arch
 
 ## vcpkg Git registry
 
-The repository-hosted registry is independent of the root vcpkg manifest. The current registry port and baseline remain pinned to the last verified 1.6.0 archive. Publishing the v1.11.2 GitHub tag and updating root vcpkg.json to 1.11.2 do not change or publish that registry port.
+The repository-hosted registry is independent of the root vcpkg manifest. The current registry port and baseline remain pinned to the last verified 1.6.0 archive. Publishing the v1.12.0 GitHub tag and updating root vcpkg.json to 1.13.0 do not change or publish that registry port.
 
 A consumer's vcpkg-configuration.json should pin the registry to an immutable commit containing the port and version database. Do not substitute the main branch as a reproducible baseline. The registry port intentionally builds CPU-only and does not enable CUDA, TensorRT, Wasmtime or optional OpenSSL handoff.
 
-For a future registry update based on the already-published v1.11.2 source:
+For a future registry update based on the already-published v1.12.0 source:
 
-1. Run the .github/workflows/release-source-digests.yml workflow with release_tag=v1.11.2 and preserve the generated SHA512/SHA256 values.
+1. Run the .github/workflows/release-source-digests.yml workflow with release_tag=v1.12.0 and preserve the generated SHA512/SHA256 values.
 2. Validate the revised port and versions database on clean CPU-only consumer builds before publishing the registry update.
 3. Verify the vcpkg port's CMake export/relocation layout and build an installed downstream consumer.
 4. Update the port file, version database and baseline together in a separate reviewed change; never reuse the 1.6.0 checksum.
 
 ## Homebrew
 
-The checked-in formula remains pinned to the immutable 1.6.0 source archive and its verified digest. Automated macOS installation checks remain paused because the broker server has a known macOS SDK std::chrono build mismatch. Do not update the formula to v1.11.2 until the build issue is fixed and the exact source archive SHA256 is verified.
+The checked-in formula remains pinned to the immutable 1.6.0 source archive and its verified digest. Automated macOS installation checks remain paused because the broker server has a known macOS SDK std::chrono build mismatch. Do not update the formula to v1.13.0 until the build issue is fixed and the exact source archive SHA256 is verified.
 
 There is no dedicated maintained third-party tap or Homebrew Core acceptance. A checked-in formula does not mean it is published in a tap.
 
 ## Conan
 
-The checked-in Conan 2 recipe has version 1.11.2. Validate it with:
+The checked-in Conan 2 recipe has candidate version 1.13.0. Validate it with:
 
 ~~~sh
 conan profile detect --force
 conan create . --build=missing
 ~~~
 
-No Conan remote upload is claimed. Configure the intended remote and credentials separately; publish the v1.11.2 package only after local package validation and approval for that remote. Conan Center Index submission is separate and requires its own review and contributor agreement.
+No Conan remote upload is claimed. Configure the intended remote and credentials separately; publish the v1.13.0 package only after local package validation and approval for that remote. Conan Center Index submission is separate and requires its own review and contributor agreement.
 
 ## Debian and RPM
 
