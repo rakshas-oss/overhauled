@@ -75,7 +75,7 @@ int main() {
         require(bound.result.outcome == PlacementOutcome::Honored,
                 "Windows VirtualAllocExNuma + QueryWorkingSetEx did not verify the first memory-bearing node");
         require(bound.result.applied_numa_node == first_node,
-                "Windows bind result did not identify NUMA node 0");
+                "Windows bind result did not identify the requested receiver-local node");
         require(!bound.result.reason.has_value(),
                 "Windows honored bind unexpectedly returned a failure reason");
         require(bound.lease != nullptr && bound.lease->data() != nullptr,
