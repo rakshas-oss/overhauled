@@ -116,6 +116,26 @@ int main() {
     }
 
     {
+        CrawlFrontierConfig short_lease_config = config();
+        CrawlFrontierCoordinator short_lease_frontier(short_lease_config);
+        CrawlFrontierHttpServerConfig remote_config;
+        remote_config.server_certificate_chain_file = "not-opened.pem";
+        remote_config.server_private_key_file = "not-opened.key";
+        remote_config.client_ca_file = "not-opened-ca.pem";
+        remote_config.workers = {
+            {std::string(64, 'a'), "tenant-a", "worker-a"},
+        };
+        bool remote_ttl_rejected = false;
+        try {
+            CrawlFrontierHttpServer server(short_lease_frontier, remote_config);
+        } catch (const std::exception& error) {
+            remote_ttl_rejected =
+                std::string(error.what()).find("at least 30 seconds") != std::string::npos;
+        }
+        assert(remote_ttl_rejected);
+    }
+
+    {
         CrawlFrontierConfig frontier_config = config();
         CrawlFrontierCoordinator frontier(frontier_config);
         CrawlFrontierHttpServerConfig server_config;
