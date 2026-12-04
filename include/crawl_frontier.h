@@ -17,7 +17,6 @@ struct CrawlFrontierConfig {
     std::size_t max_inflight = 32;
     std::size_t max_unique_urls = 10000;
     std::size_t max_depth = 16;
-    std::size_t max_links_per_page = 128;
     std::uint8_t max_attempts = 3;
     std::chrono::milliseconds lease_ttl{30000};
     std::chrono::milliseconds per_domain_delay{500};
