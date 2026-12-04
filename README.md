@@ -1,16 +1,15 @@
-# Overhauled v1.13.0
+# Overhauled v1.14.0
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 library and broker service for admitting work, scheduling CPU workers, and selecting eligible CPU, GPU, or NPU execution paths. It is designed to work on CPU-only hosts as well as appropriately configured accelerator systems.
 
-> **Latest published release:** [v1.13.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0) · Published 2026-12-04 UTC. The release has a GitHub source archive but no manually attached binary assets; external package-manager publication remains separate.
-> **Unreleased main-branch candidate:** 1.14.0 adds allocator-verified Linux NUMA placement for explicit BRK2 generic-compute payloads. It is not tagged or published; Windows/MSVC and macOS currently return explicit fallback/rejection rather than claiming placement.
+> **Latest published release:** [v1.14.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.14.0) · Published 2026-12-04 UTC. The immutable tag and GitHub source archive are available; no binary assets are manually attached. External package-manager publication remains separate.
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release](https://img.shields.io/badge/Release-v1.13.0-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0)
+[![Release](https://img.shields.io/badge/Release-v1.14.0-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.14.0)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
@@ -60,17 +59,17 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-- **Latest published release:** v1.13.0 (2026-12-04 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0).
-- **Release assets:** no manually attached binary assets; GitHub source archives are available.
-- **Main-branch package metadata:** CMake, Conan and root vcpkg versions are 1.14.0 candidate metadata; this does not imply a published tag, Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
-- **Immutable-tag metadata caveat:** the v1.13.0 tag snapshot itself still reports 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json. The synchronized 1.13.0 metadata merged into main after the tag was cut; the tag has not been rewritten.
+- **Latest published release:** v1.14.0 (2026-12-04 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.14.0).
+- **Release assets:** the release has no manually attached binary assets; GitHub source archives are available.
+- **Tagged and main-branch project metadata:** CMake, Conan and root vcpkg all report 1.14.0, matching the immutable v1.14.0 tag. This does not imply a Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
+- **Historical tag note:** the older immutable v1.13.0 tag retains 1.12.0 metadata because its metadata synchronization merged after that tag was cut; it has not been rewritten.
 - **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
 
 
 
-## What's new in v1.14.0 (unreleased candidate)
+## What's new in v1.14.0 (published 2026-12-04 UTC)
 
-- **Allocator-verified Linux NUMA placement:** add bounded reusable page-aligned payload arenas for explicit BRK2 field 14 requests on the generic compute handler. Arena capacity defaults to 4 MiB per node and 16 MiB total. Placement policy is applied before first touch and every page in the active lease is queried with `move_pages`; `honored` is returned only after the exact payload allocation verifies.
+- **Allocator-verified Linux NUMA placement:** add bounded reusable page-aligned payload arenas for explicit BRK2 field 14 requests on the generic compute handler. Arena capacity defaults to 4 MiB per node and 16 MiB total. Placement policy is applied before first touch and every page in the active lease is queried with `move_pages`; `honored` is returned only after the exact payload allocation verifies. The successful outcome is point-in-time residency evidence, not a promise against later kernel page migration.
 - **Fail-closed portability:** Windows/MSVC and macOS report `allocator_unavailable` fallback for `prefer` and reject mandatory `bind`/`interleave`. CPU affinity, processor-group placement and NUMA topology discovery are not memory-placement proof.
 - **Typed path limits:** NXR1/MED1/WSM1 remain `unsupported_scope`; the first implementation leases the whole payload, so a smaller `max_bytes` falls back/rejects instead of claiming partial placement. No claim is made for crawler buffers, caller-owned data, WASM linear memory or accelerator memory.
 - **Compatibility:** BRK2 field 14/field 13 encoding and existing BRK1/BRK2/WSM1/NXR1/MED1 identities are unchanged. Requests without field 14 retain the existing no-arena/no-extra-copy path.
