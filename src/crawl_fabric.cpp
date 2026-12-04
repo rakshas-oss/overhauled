@@ -8,11 +8,19 @@
 #include <cctype>
 #include <limits>
 #include <mutex>
-#include <random>
+#include <stdexcept>
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+
+#ifdef _WIN32
+#include <bcrypt.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#include <cerrno>
+#endif
 
 namespace nvlink::crawler {
 namespace {
@@ -107,14 +115,40 @@ bool extract_host(const std::string& input, std::string* normalized_url,
 }
 
 std::string new_token() {
-    static thread_local std::mt19937_64 generator(std::random_device{}());
+    // Lease tokens are bearer fencing credentials. Generate them from the
+    // operating system CSPRNG rather than a general-purpose PRNG.
+    std::array<std::uint8_t, 16> bytes{};
+#ifdef _WIN32
+    if (BCryptGenRandom(nullptr, bytes.data(),
+            static_cast<ULONG>(bytes.size()),
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) {
+        throw std::runtime_error("could not obtain secure crawl lease randomness");
+    }
+#else
+    const int descriptor = ::open("/dev/urandom", O_RDONLY
+#ifdef O_CLOEXEC
+        | O_CLOEXEC
+#endif
+    );
+    if (descriptor < 0) throw std::runtime_error("could not open operating-system random source");
+    std::size_t offset = 0;
+    while (offset < bytes.size()) {
+        const auto count = ::read(descriptor, bytes.data() + offset, bytes.size() - offset);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) {
+            (void)::close(descriptor);
+            throw std::runtime_error("could not read operating-system random source");
+        }
+        offset += static_cast<std::size_t>(count);
+    }
+    (void)::close(descriptor);
+#endif
     static constexpr char hex[] = "0123456789abcdef";
-    std::array<std::uint64_t, 2> words{{generator(), generator()}};
     std::string result;
-    result.reserve(32);
-    for (const auto word : words) {
-        for (int shift = 60; shift >= 0; shift -= 4)
-            result.push_back(hex[(word >> shift) & 0x0fU]);
+    result.reserve(bytes.size() * 2);
+    for (const auto byte : bytes) {
+        result.push_back(hex[byte >> 4]);
+        result.push_back(hex[byte & 0x0fU]);
     }
     return result;
 }
