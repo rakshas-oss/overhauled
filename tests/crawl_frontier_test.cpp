@@ -107,7 +107,9 @@ int main() {
         CrawlFrontierHttpServerConfig bad;
         bool rejected = false;
         try {
-            CrawlFrontierCoordinator frontier(config());
+            auto remote_config = config();
+            remote_config.lease_ttl = std::chrono::seconds(30);
+            CrawlFrontierCoordinator frontier(remote_config);
             CrawlFrontierHttpServer server(frontier, bad);
         } catch (const std::exception&) {
             rejected = true;
