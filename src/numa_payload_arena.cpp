@@ -173,23 +173,26 @@ struct NumaPayloadArena::State {
     std::vector<std::unique_ptr<Arena>> arenas;
     std::map<uint32_t, std::size_t> node_arenas;
     std::optional<std::size_t> interleave_arena;
+    std::optional<std::size_t> residency_arena;
     bool initialized = false;
     std::once_flag initialize_once;
     std::size_t configured_bytes_per_node = 0;
     std::size_t configured_total_bytes = 0;
 
     void cleanup() noexcept {
-#if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA
         for (auto& arena : arenas) {
-            if (arena && arena->base != nullptr) {
-                ::munmap(arena->base, arena->capacity);
-                arena->base = nullptr;
-            }
-        }
+            if (!arena || arena->base == nullptr) continue;
+#if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA || OVERHAULED_HAS_MACOS_RESIDENCY
+            ::munmap(arena->base, arena->capacity);
+#elif OVERHAULED_HAS_WINDOWS_NUMA
+            ::VirtualFree(arena->base, 0, MEM_RELEASE);
 #endif
+            arena->base = nullptr;
+        }
         arenas.clear();
         node_arenas.clear();
         interleave_arena.reset();
+        residency_arena.reset();
         initialized = false;
     }
 
@@ -221,6 +224,52 @@ struct NumaPayloadArena::State {
         arena->interleaved = interleaved;
         arena->free_ranges.push_back(FreeRange{0, bytes});
         arenas.push_back(std::move(arena));
+        return arenas.size() - 1;
+#elif OVERHAULED_HAS_WINDOWS_NUMA
+        (void)policy;
+        (void)interleaved;
+        if (bytes < page_size || !node || *node > 63U) {
+            return std::numeric_limits<std::size_t>::max();
+        }
+        bytes = (bytes / page_size) * page_size;
+        void* memory = ::VirtualAllocExNuma(
+            ::GetCurrentProcess(), nullptr, bytes,
+            MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE, static_cast<DWORD>(*node));
+        if (memory == nullptr) return std::numeric_limits<std::size_t>::max();
+        auto arena = std::make_unique<Arena>();
+        arena->base = memory;
+        arena->capacity = bytes;
+        arena->node = node;
+        try {
+            arena->free_ranges.reserve(bytes / page_size);
+            arena->free_ranges.push_back(FreeRange{0, bytes});
+            arenas.push_back(std::move(arena));
+        } catch (...) {
+            ::VirtualFree(memory, 0, MEM_RELEASE);
+            return std::numeric_limits<std::size_t>::max();
+        }
+        return arenas.size() - 1;
+#elif OVERHAULED_HAS_MACOS_RESIDENCY
+        (void)nodes;
+        (void)policy;
+        (void)node;
+        (void)interleaved;
+        if (bytes < page_size) return std::numeric_limits<std::size_t>::max();
+        bytes = (bytes / page_size) * page_size;
+        void* memory = ::mmap(nullptr, bytes, PROT_READ | PROT_WRITE,
+                              MAP_PRIVATE | MAP_ANON, -1, 0);
+        if (memory == MAP_FAILED) return std::numeric_limits<std::size_t>::max();
+        auto arena = std::make_unique<Arena>();
+        arena->base = memory;
+        arena->capacity = bytes;
+        try {
+            arena->free_ranges.reserve(bytes / page_size);
+            arena->free_ranges.push_back(FreeRange{0, bytes});
+            arenas.push_back(std::move(arena));
+        } catch (...) {
+            ::munmap(memory, bytes);
+            return std::numeric_limits<std::size_t>::max();
+        }
         return arenas.size() - 1;
 #else
         (void)bytes;
