@@ -5,6 +5,7 @@
 #include <cassert>
 #include <chrono>
 #include <future>
+#include <thread>
 
 using namespace nvlink::crawler;
 using namespace nvlink::broker;
@@ -49,6 +50,10 @@ int main() {
     assert(accepted);
     assert(done.wait_for(5s) == std::future_status::ready);
 
+    for (int attempt = 0; attempt < 100 &&
+         frontier.snapshot().completed != 1; ++attempt) {
+        std::this_thread::sleep_for(5ms);
+    }
     const auto snapshot = frontier.snapshot();
     assert(snapshot.completed == 1);
     assert(snapshot.pending == 0);
