@@ -55,6 +55,14 @@ public:
                   Task task) noexcept;
 
 private:
+    bool dispatch_reserved(
+        const CrawlLease& lease,
+        broker::WorkerClass worker_class,
+        std::optional<std::uint64_t> spatial_affinity_key,
+        std::optional<std::uint32_t> preferred_numa_node,
+        Task task,
+        std::shared_ptr<void> reservation) noexcept;
+
     CrawlFrontier frontier_;
     broker::ClassWorkerPool& workers_;
 };
