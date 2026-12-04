@@ -308,7 +308,7 @@ public:
             config.max_pending > config.max_unique_urls || config.max_depth > kMaxDepth ||
             config.max_links_per_page == 0 || config.max_links_per_page > kMaxLinksPerPage ||
             config.max_attempts == 0 || config.max_attempts > 8 ||
-            config.lease_ttl < std::chrono::milliseconds(250) ||
+            config.lease_ttl < std::chrono::seconds(30) ||
             config.lease_ttl > std::chrono::hours(1) ||
             config.per_domain_delay < std::chrono::milliseconds(100))
             invalid("crawl frontier configuration is outside bounded limits");
@@ -356,6 +356,7 @@ public:
                 pending.push_back(url);
             } else entry.status = Status::Failed;
         }
+        if (!expired.empty()) changed.notify_all();
     }
 
     std::optional<Clock::time_point> next_wakeup(Clock::time_point now) const {
