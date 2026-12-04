@@ -11,13 +11,17 @@
 #include <utility>
 #include <vector>
 
-#if defined(__linux__) && defined(SYS_get_mempolicy) && defined(SYS_mbind) && defined(SYS_move_pages)
+#if defined(__linux__)
 #include <cerrno>
 #include <linux/mempolicy.h>
 #include <sys/mman.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#if defined(SYS_get_mempolicy) && defined(SYS_mbind) && defined(SYS_move_pages)
 #define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 1
+#else
+#define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
+#endif
 #else
 #define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
 #endif
@@ -212,24 +216,26 @@ struct NumaPayloadArena::State {
             (per_node_budget / page_size) * page_size;
         if (aligned_per_node < page_size) return false;
 
+        std::vector<uint32_t> initialized_nodes;
         for (const uint32_t node : allowed_nodes) {
             const std::size_t index = add_arena(
                 aligned_per_node, {node}, MPOL_BIND, node, false);
             if (index != std::numeric_limits<std::size_t>::max()) {
                 node_arenas.emplace(node, index);
+                initialized_nodes.push_back(node);
             }
         }
 
-        if (allowed_nodes.size() >= 2) {
+        if (initialized_nodes.size() >= 2) {
             const std::size_t remaining =
-                total_bytes - (aligned_per_node * allowed_nodes.size());
+                total_bytes - (aligned_per_node * initialized_nodes.size());
             const std::size_t interleave_budget =
                 std::min(bytes_per_node, remaining);
             const std::size_t aligned_interleave =
                 (interleave_budget / page_size) * page_size;
             if (aligned_interleave >= page_size) {
                 const std::size_t index = add_arena(
-                    aligned_interleave, allowed_nodes, MPOL_INTERLEAVE,
+                    aligned_interleave, initialized_nodes, MPOL_INTERLEAVE,
                     std::nullopt, true);
                 if (index != std::numeric_limits<std::size_t>::max()) {
                     interleave_arena = index;
