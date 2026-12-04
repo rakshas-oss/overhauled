@@ -105,3 +105,33 @@ This opt-in test requires `get_mempolicy`, `mbind`, and `move_pages` to be permi
 ## Implementation boundary
 
 This is the first verified backend slice, not complete cross-platform NUMA qualification. Additional platform backends and typed-payload consumers must independently allocate, consume, and verify the exact memory they claim to place. No backend may report `honored` from CPU affinity, a requested node hint, or a successful policy-setting call alone.
+
+
+## Platform behavior and qualification matrix
+
+The BRK2 field 14/field 13 contract is portable. The current allocator
+backend is not. Each platform must return a truthful placement result for the
+exact memory consumed by the selected handler:
+
+| Platform | Current implementation | Result contract |
+|---|---|---|
+| Linux | Bounded reusable page-aligned arenas for the generic compute payload; applies `MPOL_BIND`/`MPOL_INTERLEAVE` before first touch and verifies every touched page with `move_pages` | `honored` only when page residency matches the requested receiver-local policy. Any policy, quota, allocation or verification failure falls back for `prefer` and rejects mandatory modes. |
+| Windows / MSVC | No allocator-level BRK2 payload placement backend or page-residency verifier is wired in this release candidate | `prefer` returns `allocator_unavailable` fallback; `bind` and `interleave` reject. CPU affinity, processor groups, topology discovery or an allocation hint alone cannot yield `honored`. |
+| macOS | No supported allocator-plus-residency-verification backend is wired in this release candidate | `prefer` returns `allocator_unavailable` fallback; `bind` and `interleave` reject. Thread placement or a preferred CPU set is not proof of local memory placement. |
+
+The Windows and macOS paths are deliberate unsupported/fallback behavior,
+not Linux emulation. Portable tests must assert fallback/rejection and must
+ensure mandatory placement never silently degrades to an ordinary allocation.
+A future backend must enforce the policy on the exact allocation consumed by
+the handler, verify actual page residency through supported OS facilities,
+and add native adversarial tests for denied policy, invalid node, quota,
+allocation, verification and cleanup failures before reporting `honored`.
+
+The initial arena backend is also limited to the generic BRK2 compute payload.
+NXR1, MED1 and WSM1 typed handlers use `unsupported_scope` fallback/rejection
+because they do not consume the arena buffer. The first implementation leases
+the full payload: a smaller `max_bytes` results in `size_limit` fallback or
+rejection rather than partial-range placement. Caller-owned datasets, crawler
+buffers, WASM linear memory, accelerator staging, GPU VRAM and NPU memory are
+outside this contract. Requests without field 14 retain the original path
+without arena initialization or payload copying.
