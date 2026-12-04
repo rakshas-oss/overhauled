@@ -4,7 +4,11 @@
 #include "wasm_sandbox.h"
 #include "adi_server.h"
 
+#if defined(_WIN32)
+#include <winsock2.h>
+#else
 #include <arpa/inet.h>
+#endif
 #include <chrono>
 #include <cstring>
 #include <limits>
