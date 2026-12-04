@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace nvlink::broker {
 
@@ -24,20 +25,24 @@ public:
         ~Lease();
 
         const uint8_t* data() const noexcept;
+        bool copy_to(std::size_t offset, uint8_t* destination, std::size_t bytes) const noexcept;
         std::size_t size() const noexcept { return payload_size_; }
 
     private:
         friend class NumaPayloadArena;
+        struct Segment {
+            std::size_t arena_index = 0;
+            std::size_t offset = 0;
+            std::size_t allocation_size = 0;
+            std::size_t payload_offset = 0;
+            std::size_t payload_size = 0;
+        };
         Lease(std::shared_ptr<State> state,
-              std::size_t arena_index,
-              std::size_t offset,
-              std::size_t allocation_size,
+              std::vector<Segment> segments,
               std::size_t payload_size);
 
         std::shared_ptr<State> state_;
-        std::size_t arena_index_ = 0;
-        std::size_t offset_ = 0;
-        std::size_t allocation_size_ = 0;
+        std::vector<Segment> segments_;
         std::size_t payload_size_ = 0;
     };
 

@@ -23,8 +23,30 @@
 #else
 #define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
 #endif
+#define OVERHAULED_HAS_WINDOWS_NUMA 0
+#define OVERHAULED_HAS_MACOS_RESIDENCY 0
+#elif defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef PSAPI_VERSION
+#define PSAPI_VERSION 1
+#endif
+#include <windows.h>
+#include <psapi.h>
+#define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
+#define OVERHAULED_HAS_WINDOWS_NUMA 1
+#define OVERHAULED_HAS_MACOS_RESIDENCY 0
+#elif defined(__APPLE__)
+#include <sys/mman.h>
+#include <unistd.h>
+#define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
+#define OVERHAULED_HAS_WINDOWS_NUMA 0
+#define OVERHAULED_HAS_MACOS_RESIDENCY 1
 #else
 #define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
+#define OVERHAULED_HAS_WINDOWS_NUMA 0
+#define OVERHAULED_HAS_MACOS_RESIDENCY 0
 #endif
 
 namespace nvlink::broker {
@@ -150,23 +172,26 @@ struct NumaPayloadArena::State {
     std::vector<std::unique_ptr<Arena>> arenas;
     std::map<uint32_t, std::size_t> node_arenas;
     std::optional<std::size_t> interleave_arena;
+    std::optional<std::size_t> residency_arena;
     bool initialized = false;
     std::once_flag initialize_once;
     std::size_t configured_bytes_per_node = 0;
     std::size_t configured_total_bytes = 0;
 
     void cleanup() noexcept {
-#if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA
         for (auto& arena : arenas) {
-            if (arena && arena->base != nullptr) {
-                ::munmap(arena->base, arena->capacity);
-                arena->base = nullptr;
-            }
-        }
+            if (!arena || arena->base == nullptr) continue;
+#if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA || OVERHAULED_HAS_MACOS_RESIDENCY
+            ::munmap(arena->base, arena->capacity);
+#elif OVERHAULED_HAS_WINDOWS_NUMA
+            ::VirtualFree(arena->base, 0, MEM_RELEASE);
 #endif
+            arena->base = nullptr;
+        }
         arenas.clear();
         node_arenas.clear();
         interleave_arena.reset();
+        residency_arena.reset();
         initialized = false;
     }
 
@@ -196,8 +221,62 @@ struct NumaPayloadArena::State {
         arena->capacity = bytes;
         arena->node = node;
         arena->interleaved = interleaved;
-        arena->free_ranges.push_back(FreeRange{0, bytes});
-        arenas.push_back(std::move(arena));
+        try {
+            // Keep Lease destruction allocation-free; the maximum number of
+            // disjoint live ranges cannot exceed the page count.
+            arena->free_ranges.reserve(bytes / page_size);
+            arena->free_ranges.push_back(FreeRange{0, bytes});
+            arenas.push_back(std::move(arena));
+        } catch (...) {
+            ::munmap(memory, bytes);
+            return std::numeric_limits<std::size_t>::max();
+        }
+        return arenas.size() - 1;
+#elif OVERHAULED_HAS_WINDOWS_NUMA
+        (void)policy;
+        (void)interleaved;
+        if (bytes < page_size || !node || *node > 63U) {
+            return std::numeric_limits<std::size_t>::max();
+        }
+        bytes = (bytes / page_size) * page_size;
+        void* memory = ::VirtualAllocExNuma(
+            ::GetCurrentProcess(), nullptr, bytes,
+            MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE, static_cast<DWORD>(*node));
+        if (memory == nullptr) return std::numeric_limits<std::size_t>::max();
+        auto arena = std::make_unique<Arena>();
+        arena->base = memory;
+        arena->capacity = bytes;
+        arena->node = node;
+        try {
+            arena->free_ranges.reserve(bytes / page_size);
+            arena->free_ranges.push_back(FreeRange{0, bytes});
+            arenas.push_back(std::move(arena));
+        } catch (...) {
+            ::VirtualFree(memory, 0, MEM_RELEASE);
+            return std::numeric_limits<std::size_t>::max();
+        }
+        return arenas.size() - 1;
+#elif OVERHAULED_HAS_MACOS_RESIDENCY
+        (void)nodes;
+        (void)policy;
+        (void)node;
+        (void)interleaved;
+        if (bytes < page_size) return std::numeric_limits<std::size_t>::max();
+        bytes = (bytes / page_size) * page_size;
+        void* memory = ::mmap(nullptr, bytes, PROT_READ | PROT_WRITE,
+                              MAP_PRIVATE | MAP_ANON, -1, 0);
+        if (memory == MAP_FAILED) return std::numeric_limits<std::size_t>::max();
+        auto arena = std::make_unique<Arena>();
+        arena->base = memory;
+        arena->capacity = bytes;
+        try {
+            arena->free_ranges.reserve(bytes / page_size);
+            arena->free_ranges.push_back(FreeRange{0, bytes});
+            arenas.push_back(std::move(arena));
+        } catch (...) {
+            ::munmap(memory, bytes);
+            return std::numeric_limits<std::size_t>::max();
+        }
         return arenas.size() - 1;
 #else
         (void)bytes;
@@ -256,6 +335,58 @@ struct NumaPayloadArena::State {
         }
         initialized = !node_arenas.empty();
         return initialized;
+#elif OVERHAULED_HAS_WINDOWS_NUMA
+        (void)total_bytes;
+        if (bytes_per_node == 0 || total_bytes == 0) return false;
+        SYSTEM_INFO system_info{};
+        ::GetSystemInfo(&system_info);
+        if (system_info.dwPageSize == 0) return false;
+        page_size = static_cast<std::size_t>(system_info.dwPageSize);
+
+        ULONG highest_node = 0;
+        if (!::GetNumaHighestNodeNumber(&highest_node)) return false;
+        const ULONG last_verifiable_node = std::min<ULONG>(highest_node, 63U);
+        std::vector<uint32_t> nodes;
+        for (ULONG node = 0; node <= last_verifiable_node; ++node) {
+            ULONGLONG available_bytes = 0;
+            if (::GetNumaAvailableMemoryNodeEx(
+                    static_cast<USHORT>(node), &available_bytes) &&
+                available_bytes != 0) {
+                nodes.push_back(static_cast<uint32_t>(node));
+            }
+        }
+        if (nodes.empty()) return false;
+        if (nodes.size() > kMaxArenaNodes) nodes.resize(kMaxArenaNodes);
+
+        const std::size_t per_node_budget =
+            std::min(bytes_per_node, total_bytes / nodes.size());
+        const std::size_t aligned_per_node =
+            (per_node_budget / page_size) * page_size;
+        if (aligned_per_node < page_size) return false;
+
+        for (const uint32_t node : nodes) {
+            const std::size_t index = add_arena(
+                aligned_per_node, {node}, 0, node, false);
+            if (index != std::numeric_limits<std::size_t>::max()) {
+                node_arenas.emplace(node, index);
+            }
+        }
+        initialized = !node_arenas.empty();
+        return initialized;
+#elif OVERHAULED_HAS_MACOS_RESIDENCY
+        if (bytes_per_node == 0 || total_bytes == 0) return false;
+        const long page = ::sysconf(_SC_PAGESIZE);
+        if (page <= 0) return false;
+        page_size = static_cast<std::size_t>(page);
+        const std::size_t budget = std::min(bytes_per_node, total_bytes);
+        const std::size_t aligned_budget = (budget / page_size) * page_size;
+        if (aligned_budget < page_size) return false;
+        const std::size_t index = add_arena(
+            aligned_budget, {}, 0, std::nullopt, false);
+        if (index == std::numeric_limits<std::size_t>::max()) return false;
+        residency_arena = index;
+        initialized = true;
+        return true;
 #else
         (void)bytes_per_node;
         (void)total_bytes;
@@ -303,6 +434,43 @@ struct NumaPayloadArena::State {
             }
         }
         return !arena.interleaved || observed_nodes >= 2;
+#elif OVERHAULED_HAS_WINDOWS_NUMA
+        if (page_size == 0 || allocation_size == 0 || !arena.node) return false;
+        const std::size_t count = allocation_size / page_size;
+        if (count > std::numeric_limits<DWORD>::max() /
+                        sizeof(PSAPI_WORKING_SET_EX_INFORMATION)) {
+            return false;
+        }
+        std::vector<PSAPI_WORKING_SET_EX_INFORMATION> pages(count);
+        const auto* first = static_cast<const uint8_t*>(arena.base) + offset;
+        for (std::size_t i = 0; i < count; ++i) {
+            pages[i].VirtualAddress = const_cast<uint8_t*>(first + i * page_size);
+            pages[i].VirtualAttributes.Flags = 0;
+        }
+        const DWORD bytes = static_cast<DWORD>(
+            count * sizeof(PSAPI_WORKING_SET_EX_INFORMATION));
+        if (!::QueryWorkingSetEx(::GetCurrentProcess(), pages.data(), bytes)) {
+            return false;
+        }
+        for (const auto& page : pages) {
+            if (!page.VirtualAttributes.Valid ||
+                page.VirtualAttributes.Node != *arena.node) {
+                return false;
+            }
+        }
+        return true;
+#elif OVERHAULED_HAS_MACOS_RESIDENCY
+        if (page_size == 0 || allocation_size == 0) return false;
+        const std::size_t count = allocation_size / page_size;
+        std::vector<char> residency(count, 0);
+        const auto* address = static_cast<const char*>(arena.base) + offset;
+        if (::mincore(address, allocation_size, residency.data()) != 0) {
+            return false;
+        }
+        return std::all_of(residency.begin(), residency.end(),
+                           [](char state) {
+                               return (static_cast<unsigned char>(state) & MINCORE_INCORE) != 0;
+                           });
 #else
         (void)arena;
         (void)offset;
@@ -321,27 +489,58 @@ struct NumaPayloadArena::State {
 };
 
 NumaPayloadArena::Lease::Lease(std::shared_ptr<State> state,
-                               std::size_t arena_index,
-                               std::size_t offset,
-                               std::size_t allocation_size,
+                               std::vector<Segment> segments,
                                std::size_t payload_size)
     : state_(std::move(state)),
-      arena_index_(arena_index),
-      offset_(offset),
-      allocation_size_(allocation_size),
+      segments_(std::move(segments)),
       payload_size_(payload_size) {}
 
 NumaPayloadArena::Lease::~Lease() {
-    if (state_) {
-        state_->release(arena_index_, offset_, allocation_size_);
+    if (!state_) return;
+    for (const auto& segment : segments_) {
+        state_->release(segment.arena_index, segment.offset,
+                        segment.allocation_size);
     }
 }
 
 const uint8_t* NumaPayloadArena::Lease::data() const noexcept {
-    if (!state_ || arena_index_ >= state_->arenas.size()) return nullptr;
-    const auto& arena = state_->arenas[arena_index_];
+    if (!state_ || segments_.size() != 1) return nullptr;
+    const auto& segment = segments_.front();
+    if (segment.arena_index >= state_->arenas.size() ||
+        segment.payload_offset != 0 || segment.payload_size != payload_size_) {
+        return nullptr;
+    }
+    const auto& arena = state_->arenas[segment.arena_index];
     if (!arena || arena->base == nullptr) return nullptr;
-    return static_cast<const uint8_t*>(arena->base) + offset_;
+    return static_cast<const uint8_t*>(arena->base) + segment.offset;
+}
+
+bool NumaPayloadArena::Lease::copy_to(std::size_t offset,
+                                      uint8_t* destination,
+                                      std::size_t bytes) const noexcept {
+    if (!state_ || (destination == nullptr && bytes != 0) ||
+        offset > payload_size_ || bytes > payload_size_ - offset) {
+        return false;
+    }
+    if (bytes == 0) return true;
+
+    const std::size_t requested_end = offset + bytes;
+    std::size_t copied = 0;
+    for (const auto& segment : segments_) {
+        const std::size_t segment_end = segment.payload_offset + segment.payload_size;
+        const std::size_t begin = std::max(offset, segment.payload_offset);
+        const std::size_t end = std::min(requested_end, segment_end);
+        if (begin >= end) continue;
+        if (segment.arena_index >= state_->arenas.size()) return false;
+        const auto& arena = state_->arenas[segment.arena_index];
+        if (!arena || arena->base == nullptr) return false;
+
+        const auto* source = static_cast<const uint8_t*>(arena->base) +
+                             segment.offset + (begin - segment.payload_offset);
+        std::memcpy(destination + (begin - offset), source, end - begin);
+        copied += end - begin;
+    }
+    return copied == bytes;
 }
 
 NumaPayloadArena::NumaPayloadArena(std::size_t bytes_per_node,
@@ -383,6 +582,125 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
         return fail(PlacementReason::SizeLimit);
     }
 
+#if OVERHAULED_HAS_MACOS_RESIDENCY
+    // macOS exposes page residency through mincore, but no public NUMA node
+    // allocator or page-to-node query. Use a bounded resident-page arena as a
+    // best-effort prefer fallback; never claim a node was selected or verified.
+    if (!state_->residency_arena) {
+        return fail(PlacementReason::NodeUnavailable);
+    }
+    {
+        const std::size_t arena_index = *state_->residency_arena;
+        auto& arena = *state_->arenas[arena_index];
+        const std::size_t pages =
+            payload_size / state_->page_size +
+            (payload_size % state_->page_size == 0 ? 0U : 1U);
+        if (pages > std::numeric_limits<std::size_t>::max() / state_->page_size) {
+            return fail(PlacementReason::SizeLimit);
+        }
+        const std::size_t allocation_size = pages * state_->page_size;
+        std::optional<std::size_t> offset;
+        try {
+            offset = arena.reserve(allocation_size);
+            if (!offset) return fail(PlacementReason::MemoryQuota);
+            auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
+            std::memcpy(destination, payload, payload_size);
+            if (!state_->verify(arena, *offset, allocation_size)) {
+                arena.release(*offset, allocation_size);
+                return fail(PlacementReason::PlacementFailed);
+            }
+            std::vector<Lease::Segment> segments;
+            segments.push_back(Lease::Segment{
+                arena_index, *offset, allocation_size, 0, payload_size});
+            auto lease = std::unique_ptr<Lease>(
+                new Lease(state_, std::move(segments), payload_size));
+            return Allocation{std::move(lease),
+                              placement_failure(intent, PlacementReason::NodeUnavailable)};
+        } catch (...) {
+            if (offset) arena.release(*offset, allocation_size);
+            return fail(PlacementReason::PlacementFailed);
+        }
+    }
+#endif
+
+#if OVERHAULED_HAS_WINDOWS_NUMA
+    if (intent.mode == PlacementMode::Interleave) {
+        if (state_->node_arenas.size() < 2) {
+            return fail(PlacementReason::NodeUnavailable);
+        }
+        constexpr std::size_t kStripePages = 16;
+        if (state_->page_size > std::numeric_limits<std::size_t>::max() /
+                                    kStripePages) {
+            return fail(PlacementReason::SizeLimit);
+        }
+        const std::size_t stripe_bytes = state_->page_size * kStripePages;
+        if (payload_size < stripe_bytes * 2U) {
+            return fail(PlacementReason::SizeLimit);
+        }
+
+        std::vector<Lease::Segment> segments;
+        const std::size_t segment_count =
+            payload_size / stripe_bytes +
+            (payload_size % stripe_bytes == 0 ? 0U : 1U);
+        try {
+            segments.reserve(segment_count);
+            std::size_t payload_offset = 0;
+            std::size_t stripe_index = 0;
+            while (payload_offset < payload_size) {
+                auto node_it = state_->node_arenas.begin();
+                std::advance(node_it, static_cast<std::ptrdiff_t>(
+                    stripe_index % state_->node_arenas.size()));
+                const std::size_t arena_index = node_it->second;
+                auto& arena = *state_->arenas[arena_index];
+                const std::size_t segment_payload_size =
+                    std::min(stripe_bytes, payload_size - payload_offset);
+                const std::size_t segment_pages =
+                    segment_payload_size / state_->page_size +
+                    (segment_payload_size % state_->page_size == 0 ? 0U : 1U);
+                const std::size_t allocation_size = segment_pages * state_->page_size;
+                const auto offset = arena.reserve(allocation_size);
+                if (!offset) {
+                    for (const auto& segment : segments) {
+                        state_->release(segment.arena_index, segment.offset,
+                                        segment.allocation_size);
+                    }
+                    return fail(PlacementReason::MemoryQuota);
+                }
+
+                auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
+                std::memcpy(destination, payload + payload_offset,
+                            segment_payload_size);
+                if (!state_->verify(arena, *offset, allocation_size)) {
+                    arena.release(*offset, allocation_size);
+                    for (const auto& segment : segments) {
+                        state_->release(segment.arena_index, segment.offset,
+                                        segment.allocation_size);
+                    }
+                    return fail(PlacementReason::PlacementFailed);
+                }
+
+                segments.push_back(Lease::Segment{
+                    arena_index, *offset, allocation_size,
+                    payload_offset, segment_payload_size});
+                payload_offset += segment_payload_size;
+                ++stripe_index;
+            }
+
+            PlacementResult result{
+                PlacementOutcome::Honored, std::nullopt, std::nullopt};
+            auto lease = std::unique_ptr<Lease>(
+                new Lease(state_, std::move(segments), payload_size));
+            return Allocation{std::move(lease), result};
+        } catch (...) {
+            for (const auto& segment : segments) {
+                state_->release(segment.arena_index, segment.offset,
+                                segment.allocation_size);
+            }
+            return fail(PlacementReason::PlacementFailed);
+        }
+    }
+#endif
+
     std::size_t arena_index = std::numeric_limits<std::size_t>::max();
     uint32_t requested_node = 0;
     if (intent.mode == PlacementMode::Interleave) {
@@ -416,9 +734,7 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
     std::optional<std::size_t> offset;
     try {
         offset = arena.reserve(allocation_size);
-        if (!offset) {
-            return fail(PlacementReason::MemoryQuota);
-        }
+        if (!offset) return fail(PlacementReason::MemoryQuota);
 
         auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
         std::memcpy(destination, payload, payload_size);
@@ -427,18 +743,19 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
             return fail(PlacementReason::PlacementFailed);
         }
 
+        std::vector<Lease::Segment> segments;
+        segments.push_back(Lease::Segment{
+            arena_index, *offset, allocation_size, 0, payload_size});
         PlacementResult result{
             PlacementOutcome::Honored,
             arena.interleaved ? std::nullopt : std::optional<uint32_t>(requested_node),
             std::nullopt
         };
-        auto lease = std::unique_ptr<Lease>(new Lease(
-            state_, arena_index, *offset, allocation_size, payload_size));
+        auto lease = std::unique_ptr<Lease>(
+            new Lease(state_, std::move(segments), payload_size));
         return Allocation{std::move(lease), result};
     } catch (...) {
-        if (offset) {
-            arena.release(*offset, allocation_size);
-        }
+        if (offset) arena.release(*offset, allocation_size);
         return fail(PlacementReason::PlacementFailed);
     }
 }

@@ -150,6 +150,11 @@ if(BUILD_BROKER)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
     target_link_libraries(broker_service PUBLIC adi_server nvlink_placement Threads::Threads)
+    if(WIN32)
+        target_compile_definitions(broker_service PRIVATE
+            _WIN32_WINNT=0x0602 WINVER=0x0602 PSAPI_VERSION=1)
+        target_link_libraries(broker_service PUBLIC Psapi ws2_32)
+    endif()
 
     if(ENABLE_WASM_HANDOFF)
         find_package(OpenSSL 1.1.1 REQUIRED COMPONENTS Crypto)
@@ -321,6 +326,19 @@ if(ENABLE_WASM_HANDOFF_HTTP AND NOT (BUILD_BROKER AND ENABLE_WASM_HANDOFF))
 endif()
 
 if(BUILD_TESTING AND BUILD_BROKER)
+    if(WIN32 OR APPLE)
+        add_executable(numa_payload_arena_platform_test tests/numa_payload_arena_platform_test.cpp)
+        target_link_libraries(numa_payload_arena_platform_test PRIVATE broker_service)
+        if(WIN32)
+            target_compile_definitions(numa_payload_arena_platform_test PRIVATE
+                _WIN32_WINNT=0x0602 WINVER=0x0602)
+        endif()
+        add_test(NAME numa_payload_arena_platform_test COMMAND numa_payload_arena_platform_test)
+        set_tests_properties(numa_payload_arena_platform_test PROPERTIES
+            LABELS "platform;numa"
+            TIMEOUT 30)
+    endif()
+
     add_executable(multivariate_stats_test tests/multivariate_stats_test.cpp)
     target_link_libraries(multivariate_stats_test PRIVATE multivariate_stats)
     add_test(NAME multivariate_stats_test COMMAND multivariate_stats_test)

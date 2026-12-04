@@ -4,7 +4,14 @@
 #include "wasm_sandbox.h"
 #include "adi_server.h"
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#else
 #include <arpa/inet.h>
+#endif
 #include <chrono>
 #include <cstring>
 #include <limits>
