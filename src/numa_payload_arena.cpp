@@ -576,6 +576,125 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
         return fail(PlacementReason::SizeLimit);
     }
 
+#if OVERHAULED_HAS_MACOS_RESIDENCY
+    // macOS exposes page residency through mincore, but no public NUMA node
+    // allocator or page-to-node query. Use a bounded resident-page arena as a
+    // best-effort prefer fallback; never claim a node was selected or verified.
+    if (!state_->residency_arena) {
+        return fail(PlacementReason::NodeUnavailable);
+    }
+    {
+        const std::size_t arena_index = *state_->residency_arena;
+        auto& arena = *state_->arenas[arena_index];
+        const std::size_t pages =
+            payload_size / state_->page_size +
+            (payload_size % state_->page_size == 0 ? 0U : 1U);
+        if (pages > std::numeric_limits<std::size_t>::max() / state_->page_size) {
+            return fail(PlacementReason::SizeLimit);
+        }
+        const std::size_t allocation_size = pages * state_->page_size;
+        std::optional<std::size_t> offset;
+        try {
+            offset = arena.reserve(allocation_size);
+            if (!offset) return fail(PlacementReason::MemoryQuota);
+            auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
+            std::memcpy(destination, payload, payload_size);
+            if (!state_->verify(arena, *offset, allocation_size)) {
+                arena.release(*offset, allocation_size);
+                return fail(PlacementReason::PlacementFailed);
+            }
+            std::vector<Lease::Segment> segments;
+            segments.push_back(Lease::Segment{
+                arena_index, *offset, allocation_size, 0, payload_size});
+            auto lease = std::unique_ptr<Lease>(
+                new Lease(state_, std::move(segments), payload_size));
+            return Allocation{std::move(lease),
+                              placement_failure(intent, PlacementReason::NodeUnavailable)};
+        } catch (...) {
+            if (offset) arena.release(*offset, allocation_size);
+            return fail(PlacementReason::PlacementFailed);
+        }
+    }
+#endif
+
+#if OVERHAULED_HAS_WINDOWS_NUMA
+    if (intent.mode == PlacementMode::Interleave) {
+        if (state_->node_arenas.size() < 2) {
+            return fail(PlacementReason::NodeUnavailable);
+        }
+        constexpr std::size_t kStripePages = 16;
+        if (state_->page_size > std::numeric_limits<std::size_t>::max() /
+                                    kStripePages) {
+            return fail(PlacementReason::SizeLimit);
+        }
+        const std::size_t stripe_bytes = state_->page_size * kStripePages;
+        if (payload_size < stripe_bytes * 2U) {
+            return fail(PlacementReason::SizeLimit);
+        }
+
+        std::vector<Lease::Segment> segments;
+        const std::size_t segment_count =
+            payload_size / stripe_bytes +
+            (payload_size % stripe_bytes == 0 ? 0U : 1U);
+        try {
+            segments.reserve(segment_count);
+            std::size_t payload_offset = 0;
+            std::size_t stripe_index = 0;
+            while (payload_offset < payload_size) {
+                auto node_it = state_->node_arenas.begin();
+                std::advance(node_it, static_cast<std::ptrdiff_t>(
+                    stripe_index % state_->node_arenas.size()));
+                const std::size_t arena_index = node_it->second;
+                auto& arena = *state_->arenas[arena_index];
+                const std::size_t segment_payload_size =
+                    std::min(stripe_bytes, payload_size - payload_offset);
+                const std::size_t segment_pages =
+                    segment_payload_size / state_->page_size +
+                    (segment_payload_size % state_->page_size == 0 ? 0U : 1U);
+                const std::size_t allocation_size = segment_pages * state_->page_size;
+                const auto offset = arena.reserve(allocation_size);
+                if (!offset) {
+                    for (const auto& segment : segments) {
+                        state_->release(segment.arena_index, segment.offset,
+                                        segment.allocation_size);
+                    }
+                    return fail(PlacementReason::MemoryQuota);
+                }
+
+                auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
+                std::memcpy(destination, payload + payload_offset,
+                            segment_payload_size);
+                if (!state_->verify(arena, *offset, allocation_size)) {
+                    arena.release(*offset, allocation_size);
+                    for (const auto& segment : segments) {
+                        state_->release(segment.arena_index, segment.offset,
+                                        segment.allocation_size);
+                    }
+                    return fail(PlacementReason::PlacementFailed);
+                }
+
+                segments.push_back(Lease::Segment{
+                    arena_index, *offset, allocation_size,
+                    payload_offset, segment_payload_size});
+                payload_offset += segment_payload_size;
+                ++stripe_index;
+            }
+
+            PlacementResult result{
+                PlacementOutcome::Honored, std::nullopt, std::nullopt};
+            auto lease = std::unique_ptr<Lease>(
+                new Lease(state_, std::move(segments), payload_size));
+            return Allocation{std::move(lease), result};
+        } catch (...) {
+            for (const auto& segment : segments) {
+                state_->release(segment.arena_index, segment.offset,
+                                segment.allocation_size);
+            }
+            return fail(PlacementReason::PlacementFailed);
+        }
+    }
+#endif
+
     std::size_t arena_index = std::numeric_limits<std::size_t>::max();
     uint32_t requested_node = 0;
     if (intent.mode == PlacementMode::Interleave) {
@@ -609,9 +728,7 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
     std::optional<std::size_t> offset;
     try {
         offset = arena.reserve(allocation_size);
-        if (!offset) {
-            return fail(PlacementReason::MemoryQuota);
-        }
+        if (!offset) return fail(PlacementReason::MemoryQuota);
 
         auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
         std::memcpy(destination, payload, payload_size);
@@ -620,18 +737,19 @@ NumaPayloadArena::Allocation NumaPayloadArena::allocate(
             return fail(PlacementReason::PlacementFailed);
         }
 
+        std::vector<Lease::Segment> segments;
+        segments.push_back(Lease::Segment{
+            arena_index, *offset, allocation_size, 0, payload_size});
         PlacementResult result{
             PlacementOutcome::Honored,
             arena.interleaved ? std::nullopt : std::optional<uint32_t>(requested_node),
             std::nullopt
         };
-        auto lease = std::unique_ptr<Lease>(new Lease(
-            state_, arena_index, *offset, allocation_size, payload_size));
+        auto lease = std::unique_ptr<Lease>(
+            new Lease(state_, std::move(segments), payload_size));
         return Allocation{std::move(lease), result};
     } catch (...) {
-        if (offset) {
-            arena.release(*offset, allocation_size);
-        }
+        if (offset) arena.release(*offset, allocation_size);
         return fail(PlacementReason::PlacementFailed);
     }
 }
