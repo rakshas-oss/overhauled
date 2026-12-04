@@ -20,6 +20,9 @@ struct AdmissionRelease {
 };
 } // namespace
 
+// One adapter-owned heartbeat thread renews all queued and executing leases.
+// This keeps lease maintenance independent from the NUMA worker queues and
+// avoids creating one OS thread per crawl task.
 class CrawlWorkerDispatchAdapter::LeaseHeartbeat {
 public:
     explicit LeaseHeartbeat(CrawlFrontier frontier)
