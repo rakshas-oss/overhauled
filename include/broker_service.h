@@ -23,6 +23,8 @@ class WasmSandboxManager;
 
 namespace nvlink::broker {
 
+class NumaPayloadArena;
+
 struct BrokerServiceConfig {
     std::size_t backlog_threshold = 32;
     std::size_t max_inflight_per_gpu = 1024;
@@ -44,6 +46,9 @@ struct BrokerServiceConfig {
     nvlink::adi::GpuComputeFn gpu_compute_fn = nullptr;
     uint32_t simulated_latency_ms = 0;
     ProtocolLimits protocol_limits{};
+    // Bounded, reusable virtual arenas used only for explicit BRK2 placement.
+    std::size_t numa_payload_arena_bytes_per_node = 4U * 1024U * 1024U;
+    std::size_t numa_payload_arena_bytes_total = 16U * 1024U * 1024U;
     std::shared_ptr<nvlink::wasm::WasmSandboxManager> wasm_manager = nullptr;
 };
 
@@ -84,6 +89,7 @@ private:
     std::atomic<int> next_client_id_{1};
 
     std::shared_ptr<nvlink::wasm::WasmSandboxManager> wasm_manager_;
+    std::shared_ptr<NumaPayloadArena> numa_payload_arena_;
 };
 
 } // namespace nvlink::broker
