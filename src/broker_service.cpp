@@ -10,7 +10,6 @@
 #include "wasm_sandbox.h"
 
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <climits>
 #include <cstring>
@@ -42,21 +41,13 @@ std::vector<double> decode_payload_as_doubles(const NumaPayloadArena::Lease& lea
     if (lease.size() % sizeof(double) != 0) {
         throw NVLinkError("payload must be a packed array of doubles");
     }
-    std::vector<double> values(lease.size() / sizeof(double), 0.0);
-    static_assert(sizeof(double) == sizeof(uint64_t), "inference payload requires binary64 doubles");
-    static_assert(std::numeric_limits<double>::is_iec559, "inference payload requires IEEE-754 doubles");
-    std::array<uint8_t, sizeof(double)> encoded{};
-    for (std::size_t i = 0; i < values.size(); ++i) {
-        if (!lease.copy_to(i * sizeof(double), encoded.data(), encoded.size())) {
-            throw NVLinkError("NUMA payload lease could not read its complete segmented payload");
-        }
-        uint64_t bits = 0;
-        for (const uint8_t byte : encoded) {
-            bits = (bits << 8) | byte;
-        }
-        std::memcpy(&values[i], &bits, sizeof(bits));
+    // Windows interleave leases are segmented over node-local arenas. Coalesce
+    // once for the existing decoder instead of doing one copy_to scan per double.
+    std::vector<uint8_t> contiguous(lease.size());
+    if (!lease.copy_to(0, contiguous.data(), contiguous.size())) {
+        throw NVLinkError("NUMA payload lease could not read its complete segmented payload");
     }
-    return values;
+    return decode_payload_as_doubles(contiguous.data(), contiguous.size());
 }
 
 std::vector<uint8_t> encode_doubles_as_payload(const std::vector<double>& values) {
