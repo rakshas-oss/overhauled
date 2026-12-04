@@ -368,7 +368,10 @@ if(BUILD_TESTING AND BUILD_BROKER)
     add_executable(crawl_worker_dispatch_test tests/crawl_worker_dispatch_test.cpp)
     target_link_libraries(crawl_worker_dispatch_test PRIVATE broker_service)
     add_test(NAME crawl_worker_dispatch_test COMMAND crawl_worker_dispatch_test)
-    set_tests_properties(crawl_worker_dispatch_test PROPERTIES TIMEOUT 15)
+    # Includes a deliberate >lease-TTL queue hold to verify the shared heartbeat.
+    set_tests_properties(crawl_worker_dispatch_test PROPERTIES
+        TIMEOUT 30
+        LABELS "crawler;worker;lease")
 
     if(WIN32 OR APPLE)
         add_executable(numa_payload_arena_platform_test tests/numa_payload_arena_platform_test.cpp)
