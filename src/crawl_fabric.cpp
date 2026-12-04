@@ -275,7 +275,13 @@ std::optional<CrawlLease> CrawlFrontier::claim(
                 return CrawlLease{url, item.depth, worker_id, item.attempts, item.token};
             }
         }
-        if (impl_->pending.empty() && impl_->leases.empty()) return std::nullopt;
+        if (impl_->pending.empty() && impl_->leases.empty()) {
+            if (wait_timeout <= std::chrono::milliseconds::zero() || Clock::now() >= deadline)
+                return std::nullopt;
+            impl_->changed.wait_until(lock, deadline);
+            if (Clock::now() >= deadline) return std::nullopt;
+            continue;
+        }
         if (wait_timeout <= std::chrono::milliseconds::zero() || Clock::now() >= deadline)
             return std::nullopt;
         auto wake_at = impl_->next_wakeup();
