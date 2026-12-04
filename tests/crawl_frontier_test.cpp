@@ -93,6 +93,19 @@ int main() {
     }
 
     {
+        auto depth_bounded = config();
+        depth_bounded.max_depth = 1;
+        CrawlFrontierCoordinator frontier(depth_bounded);
+        bool rejected = false;
+        try {
+            frontier.enqueue_batch({"https://example.org/deeper"}, 2);
+        } catch (const std::runtime_error& error) {
+            rejected = std::string(error.what()) == "depth_limit";
+        }
+        assert(rejected);
+    }
+
+    {
         auto small_global_cap = config();
         small_global_cap.max_unique_urls = 2;
         // A looser pending ceiling is harmless: the unique ceiling is tighter.
