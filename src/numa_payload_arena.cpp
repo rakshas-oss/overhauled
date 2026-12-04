@@ -328,6 +328,58 @@ struct NumaPayloadArena::State {
         }
         initialized = !node_arenas.empty();
         return initialized;
+#elif OVERHAULED_HAS_WINDOWS_NUMA
+        (void)total_bytes;
+        if (!::IsWindows8OrGreater() || bytes_per_node == 0) return false;
+        SYSTEM_INFO system_info{};
+        ::GetSystemInfo(&system_info);
+        if (system_info.dwPageSize == 0) return false;
+        page_size = static_cast<std::size_t>(system_info.dwPageSize);
+
+        ULONG highest_node = 0;
+        if (!::GetNumaHighestNodeNumber(&highest_node)) return false;
+        const ULONG last_verifiable_node = std::min<ULONG>(highest_node, 63U);
+        std::vector<uint32_t> nodes;
+        for (ULONG node = 0; node <= last_verifiable_node; ++node) {
+            ULONGLONG available_bytes = 0;
+            if (::GetNumaAvailableMemoryNodeEx(
+                    static_cast<USHORT>(node), &available_bytes) &&
+                available_bytes != 0) {
+                nodes.push_back(static_cast<uint32_t>(node));
+            }
+        }
+        if (nodes.empty()) return false;
+        if (nodes.size() > kMaxArenaNodes) nodes.resize(kMaxArenaNodes);
+
+        const std::size_t per_node_budget =
+            std::min(bytes_per_node, total_bytes / nodes.size());
+        const std::size_t aligned_per_node =
+            (per_node_budget / page_size) * page_size;
+        if (aligned_per_node < page_size) return false;
+
+        for (const uint32_t node : nodes) {
+            const std::size_t index = add_arena(
+                aligned_per_node, {node}, 0, node, false);
+            if (index != std::numeric_limits<std::size_t>::max()) {
+                node_arenas.emplace(node, index);
+            }
+        }
+        initialized = !node_arenas.empty();
+        return initialized;
+#elif OVERHAULED_HAS_MACOS_RESIDENCY
+        if (bytes_per_node == 0 || total_bytes == 0) return false;
+        const long page = ::sysconf(_SC_PAGESIZE);
+        if (page <= 0) return false;
+        page_size = static_cast<std::size_t>(page);
+        const std::size_t budget = std::min(bytes_per_node, total_bytes);
+        const std::size_t aligned_budget = (budget / page_size) * page_size;
+        if (aligned_budget < page_size) return false;
+        const std::size_t index = add_arena(
+            aligned_budget, {}, 0, std::nullopt, false);
+        if (index == std::numeric_limits<std::size_t>::max()) return false;
+        residency_arena = index;
+        initialized = true;
+        return true;
 #else
         (void)bytes_per_node;
         (void)total_bytes;
