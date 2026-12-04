@@ -1,0 +1,402 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 NVLink Placement Contributors
+
+#include "numa_payload_arena.h"
+
+#include <algorithm>
+#include <cstring>
+#include <limits>
+#include <map>
+#include <mutex>
+#include <utility>
+#include <vector>
+
+#if defined(__linux__) && defined(SYS_get_mempolicy) && defined(SYS_mbind) && defined(SYS_move_pages)
+#include <cerrno>
+#include <linux/mempolicy.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 1
+#else
+#define OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA 0
+#endif
+
+namespace nvlink::broker {
+namespace {
+
+constexpr std::size_t kMaxNumaNodeId = 4096;
+constexpr std::size_t kMaxArenaNodes = 32;
+
+PlacementResult placement_failure(const PlacementIntent& intent, PlacementReason reason) {
+    return PlacementResult{
+        intent.mode == PlacementMode::Prefer ? PlacementOutcome::Fallback
+                                             : PlacementOutcome::Rejected,
+        std::nullopt,
+        reason
+    };
+}
+
+#if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA
+constexpr std::size_t kNodemaskWords =
+    (kMaxNumaNodeId + (sizeof(unsigned long) * 8U) - 1U) /
+    (sizeof(unsigned long) * 8U);
+
+using NodeMask = std::vector<unsigned long>;
+
+void set_node(NodeMask* mask, uint32_t node) {
+    const std::size_t bits = sizeof(unsigned long) * 8U;
+    (*mask)[node / bits] |= (1UL << (node % bits));
+}
+
+bool has_node(const NodeMask& mask, uint32_t node) {
+    const std::size_t bits = sizeof(unsigned long) * 8U;
+    return node < kMaxNumaNodeId &&
+           (mask[node / bits] & (1UL << (node % bits))) != 0;
+}
+
+bool query_allowed_nodes(std::vector<uint32_t>* nodes) {
+    NodeMask mask(kNodemaskWords, 0UL);
+    if (::syscall(SYS_get_mempolicy, nullptr, mask.data(),
+                  static_cast<unsigned long>(kMaxNumaNodeId), nullptr,
+                  MPOL_F_MEMS_ALLOWED) != 0) {
+        return false;
+    }
+
+    for (std::size_t node = 0; node < kMaxNumaNodeId; ++node) {
+        if (has_node(mask, static_cast<uint32_t>(node))) {
+            nodes->push_back(static_cast<uint32_t>(node));
+        }
+    }
+    return !nodes->empty();
+}
+
+bool bind_mapping(void* address,
+                  std::size_t bytes,
+                  int mode,
+                  const std::vector<uint32_t>& nodes) {
+    NodeMask mask(kNodemaskWords, 0UL);
+    for (const uint32_t node : nodes) {
+        if (node >= kMaxNumaNodeId) return false;
+        set_node(&mask, node);
+    }
+    return ::syscall(SYS_mbind, address, static_cast<unsigned long>(bytes), mode,
+                     mask.data(), static_cast<unsigned long>(kMaxNumaNodeId), 0UL) == 0;
+}
+#endif
+
+} // namespace
+
+struct NumaPayloadArena::State {
+    struct FreeRange {
+        std::size_t offset = 0;
+        std::size_t length = 0;
+    };
+
+    struct Arena {
+        void* base = nullptr;
+        std::size_t capacity = 0;
+        std::optional<uint32_t> node;
+        bool interleaved = false;
+        mutable std::mutex mutex;
+        std::vector<FreeRange> free_ranges;
+
+        std::optional<std::size_t> reserve(std::size_t bytes) {
+            std::lock_guard<std::mutex> lock(mutex);
+            for (std::size_t i = 0; i < free_ranges.size(); ++i) {
+                if (free_ranges[i].length < bytes) continue;
+                const std::size_t offset = free_ranges[i].offset;
+                free_ranges[i].offset += bytes;
+                free_ranges[i].length -= bytes;
+                if (free_ranges[i].length == 0) {
+                    free_ranges.erase(free_ranges.begin() + static_cast<std::ptrdiff_t>(i));
+                }
+                return offset;
+            }
+            return std::nullopt;
+        }
+
+        void release(std::size_t offset, std::size_t bytes) noexcept {
+            std::lock_guard<std::mutex> lock(mutex);
+            auto it = std::lower_bound(
+                free_ranges.begin(), free_ranges.end(), offset,
+                [](const FreeRange& range, std::size_t value) {
+                    return range.offset < value;
+                });
+            it = free_ranges.insert(it, FreeRange{offset, bytes});
+
+            if (it != free_ranges.begin()) {
+                auto previous = it - 1;
+                if (previous->offset + previous->length == it->offset) {
+                    previous->length += it->length;
+                    it = free_ranges.erase(it);
+                    it = previous;
+                }
+            }
+            if (it + 1 != free_ranges.end() &&
+                it->offset + it->length == (it + 1)->offset) {
+                it->length += (it + 1)->length;
+                free_ranges.erase(it + 1);
+            }
+        }
+    };
+
+    std::size_t page_size = 0;
+    std::vector<std::unique_ptr<Arena>> arenas;
+    std::map<uint32_t, std::size_t> node_arenas;
+    std::optional<std::size_t> interleave_arena;
+    bool initialized = false;
+
+    ~State() {
+#if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA
+        for (auto& arena : arenas) {
+            if (arena && arena->base != nullptr) {
+                ::munmap(arena->base, arena->capacity);
+                arena->base = nullptr;
+            }
+        }
+#endif
+    }
+
+    std::size_t add_arena(std::size_t bytes,
+                          const std::vector<uint32_t>& nodes,
+                          int policy,
+                          std::optional<uint32_t> node,
+                          bool interleaved) {
+#if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA
+        if (bytes < page_size || nodes.empty()) {
+            return std::numeric_limits<std::size_t>::max();
+        }
+        bytes = (bytes / page_size) * page_size;
+        void* memory = ::mmap(nullptr, bytes, PROT_READ | PROT_WRITE,
+                              MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+        if (memory == MAP_FAILED) return std::numeric_limits<std::size_t>::max();
+        if (!bind_mapping(memory, bytes, policy, nodes)) {
+            ::munmap(memory, bytes);
+            return std::numeric_limits<std::size_t>::max();
+        }
+        auto arena = std::make_unique<Arena>();
+        arena->base = memory;
+        arena->capacity = bytes;
+        arena->node = node;
+        arena->interleaved = interleaved;
+        arena->free_ranges.push_back(FreeRange{0, bytes});
+        arenas.push_back(std::move(arena));
+        return arenas.size() - 1;
+#else
+        (void)bytes;
+        (void)nodes;
+        (void)policy;
+        (void)node;
+        (void)interleaved;
+        return std::numeric_limits<std::size_t>::max();
+#endif
+    }
+
+    bool initialize(std::size_t bytes_per_node, std::size_t total_bytes) {
+#if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA
+        const long page = ::sysconf(_SC_PAGESIZE);
+        if (page <= 0 || bytes_per_node == 0 || total_bytes == 0) return false;
+        page_size = static_cast<std::size_t>(page);
+
+        std::vector<uint32_t> allowed_nodes;
+        if (!query_allowed_nodes(&allowed_nodes)) return false;
+        if (allowed_nodes.size() > kMaxArenaNodes) {
+            allowed_nodes.resize(kMaxArenaNodes);
+        }
+
+        const std::size_t per_node_budget = std::min(
+            bytes_per_node,
+            total_bytes / (allowed_nodes.size() + 1U));
+        const std::size_t aligned_per_node =
+            (per_node_budget / page_size) * page_size;
+        if (aligned_per_node < page_size) return false;
+
+        for (const uint32_t node : allowed_nodes) {
+            const std::size_t index = add_arena(
+                aligned_per_node, {node}, MPOL_BIND, node, false);
+            if (index != std::numeric_limits<std::size_t>::max()) {
+                node_arenas.emplace(node, index);
+            }
+        }
+
+        if (allowed_nodes.size() >= 2) {
+            const std::size_t remaining =
+                total_bytes - (aligned_per_node * allowed_nodes.size());
+            const std::size_t interleave_budget =
+                std::min(bytes_per_node, remaining);
+            const std::size_t aligned_interleave =
+                (interleave_budget / page_size) * page_size;
+            if (aligned_interleave >= page_size) {
+                const std::size_t index = add_arena(
+                    aligned_interleave, allowed_nodes, MPOL_INTERLEAVE,
+                    std::nullopt, true);
+                if (index != std::numeric_limits<std::size_t>::max()) {
+                    interleave_arena = index;
+                }
+            }
+        }
+        initialized = !node_arenas.empty();
+        return initialized;
+#else
+        (void)bytes_per_node;
+        (void)total_bytes;
+        return false;
+#endif
+    }
+
+    bool verify(const Arena& arena,
+                std::size_t offset,
+                std::size_t allocation_size,
+                uint32_t requested_node) const {
+#if OVERHAULED_HAS_VERIFIABLE_LINUX_NUMA
+        if (page_size == 0 || allocation_size == 0) return false;
+        const std::size_t count = allocation_size / page_size;
+        std::vector<void*> pages;
+        std::vector<int> status(count, -1);
+        pages.reserve(count);
+        auto* first = static_cast<uint8_t*>(arena.base) + offset;
+        for (std::size_t i = 0; i < count; ++i) {
+            pages.push_back(first + i * page_size);
+        }
+
+        if (::syscall(SYS_move_pages, 0, static_cast<unsigned long>(count),
+                      pages.data(), nullptr, status.data(), 0) != 0) {
+            return false;
+        }
+
+        std::size_t observed_nodes = 0;
+        std::map<int, bool> seen;
+        for (const int actual_node : status) {
+            if (actual_node < 0) return false;
+            if (arena.interleaved) {
+                if (std::find_if(node_arenas.begin(), node_arenas.end(),
+                                 [actual_node](const auto& item) {
+                                     return item.first == static_cast<uint32_t>(actual_node);
+                                 }) == node_arenas.end()) {
+                    return false;
+                }
+                if (seen.emplace(actual_node, true).second) ++observed_nodes;
+            } else if (actual_node != static_cast<int>(requested_node)) {
+                return false;
+            }
+        }
+        return !arena.interleaved || observed_nodes >= 2;
+#else
+        (void)arena;
+        (void)offset;
+        (void)allocation_size;
+        (void)requested_node;
+        return false;
+#endif
+    }
+
+    void release(std::size_t arena_index,
+                 std::size_t offset,
+                 std::size_t allocation_size) noexcept {
+        if (arena_index < arenas.size() && arenas[arena_index]) {
+            arenas[arena_index]->release(offset, allocation_size);
+        }
+    }
+};
+
+NumaPayloadArena::Lease::Lease(std::shared_ptr<State> state,
+                               std::size_t arena_index,
+                               std::size_t offset,
+                               std::size_t allocation_size,
+                               std::size_t payload_size)
+    : state_(std::move(state)),
+      arena_index_(arena_index),
+      offset_(offset),
+      allocation_size_(allocation_size),
+      payload_size_(payload_size) {}
+
+NumaPayloadArena::Lease::~Lease() {
+    if (state_) {
+        state_->release(arena_index_, offset_, allocation_size_);
+    }
+}
+
+const uint8_t* NumaPayloadArena::Lease::data() const noexcept {
+    if (!state_ || arena_index_ >= state_->arenas.size()) return nullptr;
+    const auto& arena = state_->arenas[arena_index_];
+    if (!arena || arena->base == nullptr) return nullptr;
+    return static_cast<const uint8_t*>(arena->base) + offset_;
+}
+
+NumaPayloadArena::NumaPayloadArena(std::size_t bytes_per_node,
+                                   std::size_t total_bytes)
+    : state_(std::make_shared<State>()) {
+    state_->initialize(bytes_per_node, total_bytes);
+}
+
+NumaPayloadArena::~NumaPayloadArena() = default;
+
+NumaPayloadArena::Allocation NumaPayloadArena::allocate(
+    const uint8_t* payload,
+    std::size_t payload_size,
+    const PlacementIntent& intent) const {
+    auto fail = [&intent](PlacementReason reason) {
+        return Allocation{nullptr, placement_failure(intent, reason)};
+    };
+
+    if (!state_ || !state_->initialized) {
+        return fail(PlacementReason::AllocatorUnavailable);
+    }
+    if (payload == nullptr || payload_size == 0 || intent.max_bytes < payload_size) {
+        return fail(PlacementReason::SizeLimit);
+    }
+
+    std::size_t arena_index = std::numeric_limits<std::size_t>::max();
+    uint32_t requested_node = 0;
+    if (intent.mode == PlacementMode::Interleave) {
+        if (!state_->interleave_arena) {
+            return fail(PlacementReason::NodeUnavailable);
+        }
+        if (payload_size < state_->page_size * 2U) {
+            return fail(PlacementReason::SizeLimit);
+        }
+        arena_index = *state_->interleave_arena;
+    } else {
+        if (!intent.numa_node) {
+            return fail(PlacementReason::NodeUnavailable);
+        }
+        requested_node = *intent.numa_node;
+        const auto it = state_->node_arenas.find(requested_node);
+        if (it == state_->node_arenas.end()) {
+            return fail(PlacementReason::NodeUnavailable);
+        }
+        arena_index = it->second;
+    }
+
+    auto& arena = *state_->arenas[arena_index];
+    const std::size_t pages =
+        payload_size / state_->page_size +
+        (payload_size % state_->page_size == 0 ? 0U : 1U);
+    if (pages > std::numeric_limits<std::size_t>::max() / state_->page_size) {
+        return fail(PlacementReason::SizeLimit);
+    }
+    const std::size_t allocation_size = pages * state_->page_size;
+    const auto offset = arena.reserve(allocation_size);
+    if (!offset) {
+        return fail(PlacementReason::MemoryQuota);
+    }
+
+    auto* destination = static_cast<uint8_t*>(arena.base) + *offset;
+    std::memcpy(destination, payload, payload_size);
+    if (!state_->verify(arena, *offset, allocation_size, requested_node)) {
+        arena.release(*offset, allocation_size);
+        return fail(PlacementReason::PlacementFailed);
+    }
+
+    PlacementResult result{
+        PlacementOutcome::Honored,
+        arena.interleaved ? std::nullopt : std::optional<uint32_t>(requested_node),
+        std::nullopt
+    };
+    auto lease = std::unique_ptr<Lease>(new Lease(
+        state_, arena_index, *offset, allocation_size, payload_size));
+    return Allocation{std::move(lease), result};
+}
+
+} // namespace nvlink::broker
