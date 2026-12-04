@@ -3,7 +3,11 @@
 
 #include "broker_protocol.h"
 
+#if defined(_WIN32)
+#include <winsock2.h>
+#else
 #include <arpa/inet.h>
+#endif
 
 #include <cstring>
 #include <limits>
