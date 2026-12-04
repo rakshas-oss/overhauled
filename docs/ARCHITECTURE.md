@@ -85,13 +85,19 @@ The NPU simulator is CPU emulation, not acceleration.
 
 
 ## Authenticated WASM deployment boundary
-The explicit artifact-deployment path is separate from the normal broker listener:
+
+The explicit artifact-deployment path is separate from the normal broker
+listener and now has an opt-in TLS 1.3 HTTPS transport:
 
 ```text
 YuKKi-OS HandoffSender
         |
-        | caller-provided HandoffTransport
-        | mutually authenticated TLS 1.3 / equivalent
+        | MtlsHandoffTransport (TLS 1.3)
+        | client certificate + domain-scoped sender identity
+        v
+Overhauled optional mTLS HTTPS listener
+        |  certificate-to-tenant and sender binding
+        |  bounded prepare / chunks / activate routes
         v
 Overhauled HandoffReceiver API
         |  sender + publisher trust, replay, size/rate admission
@@ -103,36 +109,54 @@ WasmHandoffRuntimeBridge (optional)
 atomic process-local active-runtime promotion
 ```
 
-The diagram is a library/API integration path, not a new BRK1/BRK2, HTTP or WSM1 endpoint. The transport adapter must decode the shared schema into the receiver's typed request structures and bind its authenticated peer identity to the signed sender. A local successful activation is not a distributed transaction.
+The HTTP listener is an artifact-handoff endpoint, not a BRK1/BRK2 route,
+not TLS wrapping for the broker TCP listener, and not a WSM1 task transport.
+It requires TLS 1.3 client authentication and maps the SHA-256 fingerprint of
+the leaf certificate to one configured tenant and expected Ed25519 sender
+issuer/subject/key ID. The receiver independently validates signed deployment
+intent, publisher provenance, audience, lifetime, replay state and artifact
+digests. A successful TLS handshake is not a successful deployment; prepare
+decisions and activation receipts remain independently verified.
 
 The optional `ENABLE_WASM_HANDOFF` component provides the Overhauled-side
-prepare/transfer/activation API. It verifies signed deployment messages,
-publisher provenance, replay state, bounded artifact chunks and module
-digests; signs prepare decisions and activation receipts; and delegates
-compile-only validation and atomic runtime promotion to configured callbacks.
-It is not wired into the ordinary BRK1/BRK2 listener yet. Network integrations
-must authenticate the peer (mTLS 1.3 or equivalent) and bind its identity to
-the signed sender before calling the API. The optional ReplayGuard journal can persist consumed nonces across a single-process restart. Prepared staging bytes, active receipts and runtime state remain process-local; the journal is not shared safely across multiple broker processes.
+prepare/transfer/activation API. The additional
+`ENABLE_WASM_HANDOFF_HTTP` feature exposes
+`/v1/wasm-handoff/prepare`, `/v1/wasm-handoff/chunks`, and
+`/v1/wasm-handoff/activate`; both features are OFF by default. The server
+uses bounded endpoint request bodies, fixed connection workers, queued-session
+limits and retained-memory admission. Its replay journal can preserve consumed
+nonces across a single-process restart, but staged bytes, prepared sessions,
+active receipts and runtime state remain process-local; the journal is not
+shared safely across multiple broker processes.
+
+The standalone Linux `wasm_handoff_httpd` bootstrap validates and receives
+handoff requests but deliberately has no runtime activation callback. It
+cannot activate workloads until a separately configured runtime bridge is
+supplied. The optional `WasmHandoffRuntimeBridge` is available when both
+`ENABLE_WASM_RUNTIME` and `ENABLE_WASM_HANDOFF` are enabled; it builds a
+fresh runtime/store per staged release and publishes it only after the
+complete module set compiles and registers. The broker does not route every
+WSM1 task through this bridge; callers must obtain the active runtime and
+select/invoke the appropriate module. This is not a hostile multi-tenant
+OS isolation boundary.
 
 Handoff admission is bounded by concurrent sessions, total staged bytes,
 module and chunk sizes, global/per-sender message rate, global/per-sender
 byte rate and a bounded sender bucket table. The callback must copy/own
 verified module bytes before returning and must not change active state when
-activation fails. See [WASM_HANDOFF_RECEIVER_IMPLEMENTATION.md](WASM_HANDOFF_RECEIVER_IMPLEMENTATION.md).
-
-When both `ENABLE_WASM_RUNTIME` and `ENABLE_WASM_HANDOFF` are enabled,
-`WasmHandoffRuntimeBridge` connects receiver admission to the local Wasmtime
-C API. It builds a fresh runtime/store per staged release and atomically
-publishes it after the complete module set compiles and registers. The broker
-does not yet route every WSM1 task through this bridge; callers must obtain the
-active runtime and select/invoke the appropriate module. This is not a
-multi-tenant isolation boundary.
+activation fails. See [WASM_HANDOFF_RECEIVER_IMPLEMENTATION.md](WASM_HANDOFF_RECEIVER_IMPLEMENTATION.md)
+and [native mTLS HTTPS ingress](WASM_HANDOFF_MTLS_HTTP.md).
 
 The executable-artifact trust policy does not apply to streaming. NXR1,
 MED1 and existing stream-relay paths remain usable with untrusted sources
 under their independent framing, byte, connection, rate and backpressure
 limits. No WASM publisher key is required to ingest or consume a stream.
 
+Crawler network authority is separate from the handoff service. YuKKi-OS
+performs allowlisted HTTP/HTTPS fetching in its native host and sends bounded
+data to no-import YCR1/YCE1 guests. Overhauled does not proxy crawler requests
+or give guest code network access; `crawler_metrics` is a caller-driven CPU
+aggregation API for normalized numeric page observations, not a BRK operation.
 ## 2. Transport and protocol boundary
 
 Every TCP message is framed by a four-byte unsigned big-endian body length. The body magic selects BRK1/v1 or BRK2/v2; the same listener accepts both. The client chooses the format by sending its magic. There is no JSON HELLO negotiation.
