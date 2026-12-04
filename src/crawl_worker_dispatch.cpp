@@ -30,11 +30,17 @@ bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
     Task task) {
     if (!task || !admission.try_acquire(retained_payload_bytes)) return false;
 
+    std::shared_ptr<AdmissionRelease> reservation;
     try {
-        auto reservation = std::make_shared<AdmissionRelease>();
-        reservation->budget = &admission;
-        reservation->bytes = retained_payload_bytes;
+        reservation = std::make_shared<AdmissionRelease>();
+    } catch (...) {
+        admission.release(retained_payload_bytes);
+        return false;
+    }
+    reservation->budget = &admission;
+    reservation->bytes = retained_payload_bytes;
 
+    try {
         // Reserve before claiming. This prevents workers from burning lease
         // attempts while the class scheduler is saturated.
         const auto lease = frontier_.claim(worker_id, wait_timeout);
@@ -44,7 +50,7 @@ bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
                                  preferred_numa_node, std::move(task),
                                  std::move(reservation));
     } catch (...) {
-        return false;
+        return false; // reservation releases by RAII
     }
 }
 
@@ -61,17 +67,20 @@ bool CrawlWorkerDispatchAdapter::dispatch(
         return false;
     }
 
+    std::shared_ptr<AdmissionRelease> reservation;
     try {
-        auto reservation = std::make_shared<AdmissionRelease>();
-        reservation->budget = &admission;
-        reservation->bytes = retained_payload_bytes;
-        return dispatch_reserved(lease, worker_class, spatial_affinity_key,
-                                 preferred_numa_node, std::move(task),
-                                 std::move(reservation));
+        reservation = std::make_shared<AdmissionRelease>();
     } catch (...) {
+        admission.release(retained_payload_bytes);
         (void)frontier_.fail(lease, true);
         return false;
     }
+    reservation->budget = &admission;
+    reservation->bytes = retained_payload_bytes;
+    const bool accepted = dispatch_reserved(
+        lease, worker_class, spatial_affinity_key, preferred_numa_node,
+        std::move(task), std::move(reservation));
+    return accepted;
 }
 
 bool CrawlWorkerDispatchAdapter::dispatch_reserved(
