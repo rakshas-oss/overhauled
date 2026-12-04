@@ -55,6 +55,13 @@ add_library(Overhauled::crawler_metrics ALIAS crawler_metrics)
 
 add_library(multivariate_stats src/multivariate_stats.cpp)
 add_library(Overhauled::multivariate_stats ALIAS multivariate_stats)
+
+add_library(crawl_fabric src/crawl_fabric.cpp)
+add_library(Overhauled::crawl_fabric ALIAS crawl_fabric)
+target_include_directories(crawl_fabric PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(crawl_fabric PUBLIC Threads::Threads)
 target_include_directories(multivariate_stats PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
@@ -66,6 +73,10 @@ if(BUILD_TESTING)
     add_executable(crawler_metrics_test tests/crawler_metrics_test.cpp)
     target_link_libraries(crawler_metrics_test PRIVATE crawler_metrics)
     add_test(NAME crawler_metrics_test COMMAND crawler_metrics_test)
+
+    add_executable(crawl_fabric_test tests/crawl_fabric_test.cpp)
+    target_link_libraries(crawl_fabric_test PRIVATE crawl_fabric)
+    add_test(NAME crawl_fabric_test COMMAND crawl_fabric_test)
 endif()
 
 set(HAS_CUDA OFF)
@@ -139,17 +150,17 @@ if(HAS_CUBLAS)
     target_link_libraries(adi_server PUBLIC CUDA::cublas)
 endif()
 
-set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats nvlink_placement adi_server)
+set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats crawl_fabric nvlink_placement adi_server)
 if(BUILD_BROKER)
     add_library(broker_service
         src/broker_protocol.cpp src/brk2_protocol.cpp src/broker_service.cpp
         src/numa_payload_arena.cpp src/broker_server.cpp src/worker_topology.cpp src/worker_scheduler.cpp src/geospatial_frame.cpp src/media_stream.cpp
-        src/wasm_sandbox.cpp)
+        src/wasm_sandbox.cpp src/crawl_worker_dispatch.cpp)
     add_library(Overhauled::broker_service ALIAS broker_service)
     target_include_directories(broker_service PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-    target_link_libraries(broker_service PUBLIC adi_server nvlink_placement Threads::Threads)
+    target_link_libraries(broker_service PUBLIC adi_server nvlink_placement crawl_fabric Threads::Threads)
     if(WIN32)
         target_compile_definitions(broker_service PRIVATE
             _WIN32_WINNT=0x0602 WINVER=0x0602 PSAPI_VERSION=1)
