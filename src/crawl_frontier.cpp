@@ -81,7 +81,11 @@ bool valid_dns_name(const std::string& host) {
         begin = dot + 1;
     }
     in_addr address{};
+#ifdef _WIN32
+    return ::InetPtonA(AF_INET, host.c_str(), &address) != 1;
+#else
     return ::inet_pton(AF_INET, host.c_str(), &address) != 1;
+#endif
 }
 
 bool domain_allowed(const std::vector<std::string>& allowed, const std::string& host) {
