@@ -263,10 +263,12 @@ broker hop.
   DNS resolution, robots checks and network variance mean cross-node HTTP
   start times are approximate rather than a hard real-time rate guarantee.
 - YuKKi enforces its configured max_total_bytes independently on each worker
-  node. The remote protocol does not make a network round-trip per response
-  chunk, so it does not claim an aggregate downloaded-byte quota across all
-  remote nodes. The coordinator's unique-URL and in-flight lease caps are
-  cluster-wide.
+  node. The remote HTTP protocol does not accept byte-reservation updates or
+  make a network round-trip per response chunk, so it does not claim an
+  aggregate downloaded-byte quota across all remote nodes. The C++ core has an
+  in-process byte reservation counter for embedded applications, but that
+  counter is not a distributed quota and is not reported by the HTTP snapshot.
+  The coordinator's unique-URL and in-flight lease caps are cluster-wide.
 - The coordinator does not change BRK1/BRK2 framing, Wasmtime module
   lifecycle, NXR1/MED1/WSM1 payloads, or the GPU/NPU dispatch semantics.
 
