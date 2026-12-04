@@ -67,6 +67,52 @@ int main() {
     assert(admission.outstanding_requests() == 0);
     assert(admission.outstanding_payload_bytes() == 0);
 
+    // Hold all dedicated Throughput workers so a second crawl task remains
+    // queued beyond its 250 ms lease TTL. The adapter heartbeat must renew it.
+    std::atomic<int> blockers_started{0};
+    std::atomic<bool> release_blockers{false};
+    for (int index = 0; index < 4; ++index) {
+        const bool blocker_queued = workers.enqueue(
+            WorkerClass::Throughput, std::nullopt, std::nullopt,
+            [&blockers_started, &release_blockers](const WorkerExecutionContext&) {
+                blockers_started.fetch_add(1, std::memory_order_acq_rel);
+                while (!release_blockers.load(std::memory_order_acquire))
+                    std::this_thread::sleep_for(1ms);
+            });
+        assert(blocker_queued);
+    }
+    const auto blockers_deadline = std::chrono::steady_clock::now() + 5s;
+    while (blockers_started.load(std::memory_order_acquire) != 4 &&
+           std::chrono::steady_clock::now() < blockers_deadline) {
+        std::this_thread::sleep_for(1ms);
+    }
+    assert(blockers_started.load(std::memory_order_acquire) == 4);
+
+    assert(frontier.enqueue("https://example.com/queued", 0) ==
+           CrawlFrontierResult::Accepted);
+    std::promise<void> queued_completed;
+    auto queued_done = queued_completed.get_future();
+    const bool queued_accepted = adapter.claim_and_dispatch(
+        "worker-a", 0ms, WorkerClass::Throughput, 128, admission,
+        std::nullopt, std::nullopt,
+        [&queued_completed](const CrawlLease&, const WorkerExecutionContext&) {
+            queued_completed.set_value();
+            return CrawlWorkOutcome::Completed;
+        });
+    assert(queued_accepted);
+
+    std::this_thread::sleep_for(400ms);
+    // A second worker must not be able to claim the still-heartbeating URL.
+    assert(!frontier.claim("worker-b", 0ms).has_value());
+
+    release_blockers.store(true, std::memory_order_release);
+    assert(queued_done.wait_for(5s) == std::future_status::ready);
+    for (int attempt = 0; attempt < 100 &&
+         frontier.snapshot().completed != 2; ++attempt) {
+        std::this_thread::sleep_for(5ms);
+    }
+    assert(frontier.snapshot().completed == 2);
+
     workers.stop();
     workers.join();
     return 0;
