@@ -91,7 +91,7 @@ The page residency check is an allocator verification at placement time. It is n
 
 ## Native platform validation
 
-Windows MSVC and macOS compile and execute `numa_payload_arena_platform_test` through `.github/workflows/numa-platform-backends.yml`. The Windows test requires verified node-0 bind placement, tests reuse of the released arena slot, and validates segmented interleave when the host exposes multiple memory nodes. The macOS test requires page-residency verification, checks that `prefer` remains a fallback, and checks that mandatory node placement rejects.
+Windows MSVC and macOS compile and execute `numa_payload_arena_platform_test` through `.github/workflows/numa-platform-backends.yml`. The Windows test discovers the first memory-bearing NUMA node exposed by the runner, verifies bind placement against that node, checks released-slot reuse, and validates segmented interleave when at least two memory nodes are available. The macOS test requires a resident-page snapshot, checks that `prefer` remains a `node_unavailable` fallback, and checks that mandatory node placement rejects.
 
 ## Opt-in Linux NUMA hardware validation
 

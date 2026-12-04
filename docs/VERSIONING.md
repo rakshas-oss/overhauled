@@ -2,22 +2,26 @@
 
 ## Release state
 
-- **Latest published GitHub release:** [v1.13.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.13.0) (published 2026-12-04). No binary assets are manually attached.
-- **Main-branch CMake project version:** 1.14.0 (unreleased candidate).
-- **Main-branch Conan recipe version:** 1.14.0 candidate; remote upload is not claimed.
-- **Main-branch root vcpkg manifest:** 1.14.0 candidate; the external vcpkg registry remains separately pinned to 1.6.0.
-- **Immutable-tag caveat:** the v1.13.0 tag snapshot itself still reports 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json. The synchronized 1.13.0 metadata merged into main after the tag was cut; the tag has not been rewritten.
+- **Latest published GitHub release:** [v1.14.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.14.0) (published 2026-12-04). No binary assets are manually attached.
+- **Tag-preparation CMake project version:** 1.15.0.
+- **Tag-preparation Conan recipe version:** 1.15.0; remote upload is not claimed.
+- **Tag-preparation root vcpkg manifest:** 1.15.0; the external vcpkg registry and Homebrew formula remain separately pinned to 1.6.0.
+- **Immutable-tag caveat:** the v1.14.0 release tag remains unchanged; v1.15.0 metadata is prepared for the next tag, which has not yet been created.
 - **Published vcpkg registry baseline and Homebrew formula:** remain pinned to the last verified immutable source/archive baseline (1.6.0); no 1.13.0 registry port or formula update is included.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update, Debian/RPM repository or other package-manager publication is implied by GitHub release metadata.
 
-## v1.14.0 candidate assessment
+## v1.15.0 tag-preparation assessment
 
-The unreleased 1.14.0 candidate adds allocator-verified BRK2 payload placement for the generic compute path on Linux. It uses bounded, reusable, page-aligned arenas (4 MiB per node and 16 MiB total by default), applies the requested Linux memory policy before first touch, and verifies every page in the exact active lease with `move_pages` before reporting `honored`. The normal no-directive path remains unchanged and does not initialize or copy into an arena.
+The v1.15.0 tag-preparation change extends the published v1.14.0 Linux generic-compute payload arena to native Windows/MSVC and macOS backends. Windows uses `VirtualAllocExNuma` and checks every touched page through `QueryWorkingSetEx`; bind is honored only when all pages report the requested node. Interleave uses page-aligned 64 KiB stripes across process-visible memory nodes, with each stripe verified before the segmented lease is consumed. macOS uses bounded anonymous `mmap` and `mincore` to establish a point-in-time residency snapshot only. Because this backend cannot select or query a NUMA node, `prefer` returns fallback with `node_unavailable`, and mandatory `bind`/`interleave` reject.
 
-The implementation is not a general cross-platform NUMA allocator. Windows/MSVC and macOS currently return `allocator_unavailable` fallback for `prefer` and reject mandatory `bind`/`interleave`; CPU affinity and topology discovery are not evidence of payload-memory placement. NXR1/MED1/WSM1 typed handlers remain unsupported scope; the first version handles the full payload as one lease, so a smaller `max_bytes` falls back/rejects rather than placing a partial range. Caller-owned data, crawler buffers, WASM linear memory and accelerator memory are outside scope. BRK2 field 14/field 13 and existing protocol identities do not change.
+All backends remain scoped to the broker-owned generic compute payload. NXR1/MED1/WSM1 typed consumers, caller-owned crawler buffers, WASM linear memory and accelerator staging remain outside the broker arena. Lazy initialization and the no-field-14 fast path are preserved. BRK2 field 14/field 13 and existing protocol identities do not change.
 
-CMake, Conan and root vcpkg metadata on the candidate branch are synchronized at 1.14.0. The latest published tag remains v1.13.0; no v1.14.0 tag, GitHub release, binary asset or external package publication is implied. Keep the external vcpkg registry and Homebrew formula pinned to their verified 1.6.0 baseline until a properly synchronized immutable release archive and downstream package validation exist.
+The native Windows/MSVC and macOS workflow passed broker compilation, allocator/residency tests and broker-service regression coverage. CMake, Conan and root vcpkg metadata are synchronized at 1.15.0 in this tag-preparation change. The latest published tag remains v1.14.0 until the new tag is created. Keep the external vcpkg registry and Homebrew formula pinned to their verified 1.6.0 baseline pending a new immutable source archive, checksums and separate consumer validation.
+
+## v1.14.0 published release assessment
+
+The v1.14.0 release delivered the Linux generic-compute BRK2 payload arena described in the release notes. Its allocator is lazily initialized for explicit field 14 requests, uses bounded page-aligned leases, applies policy before first touch and verifies the exact lease with `move_pages`. Windows/MSVC and macOS were not yet supported in that release; the v1.15.0 tag-preparation change adds their platform-specific backends without changing the wire contract.
 
 ## Version assessment
 

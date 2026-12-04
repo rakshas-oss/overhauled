@@ -1,4 +1,25 @@
-## v1.14.0 (release candidate; not yet published)
+## v1.15.0 (tag preparation; tag/release publication pending)
+Date: 2026-12-04
+
+### Highlights
+
+- Add the Windows/MSVC payload-memory backend using `VirtualAllocExNuma` for node-local arenas and `QueryWorkingSetEx` for per-page physical-node verification.
+- Add segmented interleave on Windows using page-aligned 64 KiB stripes allocated across process-visible memory nodes. Every stripe must verify before the exact segmented lease is consumed.
+- Add the macOS bounded anonymous `mmap` backend and post-write `mincore` residency snapshot. macOS reports residency only: `prefer` falls back with `node_unavailable`; mandatory `bind`/`interleave` reject.
+- Keep allocator construction lazy and scoped to explicit BRK2 field 14 placement on the generic compute handler. Requests without field 14 and WSM1 task/lifecycle traffic do not initialize the arena.
+- Port the broker socket layer to native Winsock while preserving frame deadlines and the POSIX implementation.
+- Add native Windows/MSVC and macOS CI for broker build, allocator/residency tests and broker-service regression coverage.
+
+### Compatibility and limitations
+
+- BRK2 field 14/field 13, BRK1/BRK2/WSM1/NXR1/MED1 identities and existing no-placement behavior remain unchanged.
+- Linux retains `mbind`/`move_pages` verification; Windows uses actual per-page node results; macOS `mincore` is only a point-in-time resident-page snapshot and is not NUMA-node proof or a pinning guarantee.
+- NXR1, MED1 and WSM1 typed payload consumers, caller-owned datasets/crawler buffers, WASM linear memory, accelerator staging, GPU VRAM and NPU memory remain outside the broker arena scope.
+- Windows/MSVC and macOS native CI passed for the dedicated allocator workflow. This entry prepares v1.15.0 for tagging; the v1.14.0 immutable tag remains unchanged.
+- The external vcpkg registry and Homebrew formula remain pinned to the verified 1.6.0 source archive; root vcpkg/Conan metadata does not publish those channels.
+
+---
+## v1.14.0 (published 2026-12-04)
 
 ### Highlights
 
@@ -16,7 +37,7 @@
 - NXR1, MED1 and WSM1 typed handlers return `unsupported_scope` fallback/rejection because they do not consume the arena buffer. The first implementation leases the whole payload; `max_bytes` smaller than the payload returns `size_limit` fallback/rejection rather than partial placement.
 - Caller-owned datasets, crawler buffers, WASM linear memory, accelerator staging, GPU VRAM and NPU memory are outside scope. A residency check is point-in-time and does not prevent later kernel migration.
 - BRK2 field 14/field 13, BRK1/BRK2/WSM1/NXR1/MED1 wire identities and the no-directive path remain unchanged.
-- This is an unreleased candidate. No tag, GitHub release, vcpkg registry/Homebrew update, Conan remote upload or Debian/RPM repository publication is implied.
+- This release-preparation entry is ready for the v1.15.0 tag after the exact commit is selected. External package-manager publication remains separate.
 
 ---
 
