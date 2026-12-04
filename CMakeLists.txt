@@ -67,7 +67,6 @@ if(ENABLE_CRAWL_FRONTIER_HTTP)
     add_executable(crawl_frontierd src/crawl_frontierd.cpp)
     target_link_libraries(crawl_frontierd PRIVATE crawl_frontier)
     install(TARGETS crawl_frontierd RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-    list(APPEND OVERHAULED_INSTALL_TARGETS crawl_frontier)
     if(BUILD_TESTING)
         add_executable(crawl_frontier_test tests/crawl_frontier_test.cpp)
         target_link_libraries(crawl_frontier_test PRIVATE crawl_frontier Threads::Threads)
@@ -166,6 +165,9 @@ if(HAS_CUBLAS)
 endif()
 
 set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats nvlink_placement adi_server)
+if(ENABLE_CRAWL_FRONTIER_HTTP)
+    list(APPEND OVERHAULED_INSTALL_TARGETS crawl_frontier)
+endif()
 if(BUILD_BROKER)
     add_library(broker_service
         src/broker_protocol.cpp src/brk2_protocol.cpp src/broker_service.cpp
