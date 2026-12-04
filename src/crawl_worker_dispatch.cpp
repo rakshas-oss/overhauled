@@ -33,24 +33,43 @@ bool CrawlWorkerDispatchAdapter::claim_and_dispatch(
     std::shared_ptr<AdmissionRelease> reservation;
     try {
         reservation = std::make_shared<AdmissionRelease>();
-    } catch (...) {
-        admission.release(retained_payload_bytes);
-        return false;
-    }
-    reservation->budget = &admission;
-    reservation->bytes = retained_payload_bytes;
+        reservation->budget = &admission;
+        reservation->bytes = retained_payload_bytes;
 
-    try {
-        // Reserve before claiming. This prevents workers from burning lease
-        // attempts while the class scheduler is saturated.
+        // Reserve broker admission before leasing. Under pressure this leaves
+        // the URL pending rather than consuming a retry attempt and requeueing.
         const auto lease = frontier_.claim(worker_id, wait_timeout);
-        if (!lease) return false; // reservation releases by RAII
+        if (!lease) return false;
 
-        return dispatch_reserved(*lease, worker_class, spatial_affinity_key,
-                                 preferred_numa_node, std::move(task),
-                                 std::move(reservation));
+        const auto frontier = frontier_;
+        const bool queued = workers_.enqueue(
+            worker_class, spatial_affinity_key, preferred_numa_node,
+            [frontier, lease = *lease, task = std::move(task), reservation](
+                const broker::WorkerExecutionContext& context) mutable {
+                CrawlWorkOutcome outcome = CrawlWorkOutcome::RetryableFailure;
+                try {
+                    outcome = task(lease, context);
+                } catch (...) {
+                    outcome = CrawlWorkOutcome::RetryableFailure;
+                }
+                switch (outcome) {
+                    case CrawlWorkOutcome::Completed:
+                        (void)frontier.complete(lease);
+                        break;
+                    case CrawlWorkOutcome::RetryableFailure:
+                        (void)frontier.fail(lease, true);
+                        break;
+                    case CrawlWorkOutcome::PermanentFailure:
+                        (void)frontier.fail(lease, false);
+                        break;
+                }
+                (void)reservation;
+            });
+        if (!queued) (void)frontier_.fail(*lease, true);
+        return queued;
     } catch (...) {
-        return false; // reservation releases by RAII
+        reservation.reset();
+        return false;
     }
 }
 
