@@ -1,5 +1,5 @@
-## v1.13.0 (release candidate; not yet published)
-Date: release candidate; publication date not assigned
+## v1.13.0 (published 2026-12-04)
+Date: 2026-12-04
 
 ### Highlights
 
@@ -16,11 +16,11 @@ Date: release candidate; publication date not assigned
 - The listener is not a general internet-facing REST API. Bind to loopback/private interfaces behind a trusted network boundary and firewall access.
 - The standalone Linux bootstrap has no runtime activation callback and marks Wasmtime unavailable. It cannot activate workloads. The handoff receiver's process-local staging and active-runtime state are not made durable by the HTTP layer; replay journaling alone is not a transactional deployment store.
 - Shared-Store Wasmtime embedding remains unsuitable for hostile multi-tenant execution. Use operator-authorized artifacts or a separately isolated runtime process.
-- No external vcpkg registry, Homebrew formula, Conan remote, Debian/RPM repository or other package publication is implied. The 1.13.0 version remains an untagged candidate.
+- The v1.13.0 GitHub tag and release are published, but no binary assets are manually attached. No external vcpkg registry, Homebrew formula, Conan remote, Debian/RPM repository or other package publication is implied. The immutable tag snapshot retains 1.12.0 in CMakeLists.txt, conanfile.py and vcpkg.json because metadata synchronization landed on main after tag creation; the tag has not been rewritten.
 
 ### Release and package boundary
 
-CMake, Conan and the root vcpkg manifest are synchronized at 1.13.0 for this candidate. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline pending exact checksums and downstream validation.
+Main-branch CMake, Conan and root vcpkg metadata are synchronized at 1.13.0. The immutable v1.13.0 tag snapshot retains the prior 1.12.0 metadata; the tag has not been rewritten. The separately maintained vcpkg registry and Homebrew formula remain pinned to their verified 1.6.0 source/archive baseline pending exact checksums and downstream validation.
 
 ---
 
