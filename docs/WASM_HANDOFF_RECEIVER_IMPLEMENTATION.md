@@ -1,8 +1,11 @@
 # WASM handoff receiver
 
 This opt-in library implements the receiver-side application state machine and
-cryptographic/artifact verification primitives. It does **not** yet add a
-network-facing BRK2 handler to the ordinary broker listener.
+cryptographic/artifact verification primitives. It does **not** add a
+network-facing BRK2 handler to the ordinary broker listener. Separately,
+`ENABLE_WASM_HANDOFF_HTTP` provides the TLS 1.3 mTLS HTTPS ingress described
+in [WASM_HANDOFF_MTLS_HTTP.md](WASM_HANDOFF_MTLS_HTTP.md); that ingress is not a
+BRK route and does not change BRK1/BRK2/WSM1 framing.
 
 Configure and run the receiver unit test with:
 
@@ -74,11 +77,13 @@ task-level isolation or wire a new network listener into the broker.
 
 ## Deliberate integration boundaries
 
-- **No network listener yet:** no BRK2 or HTTP message handler is wired to
-  `HandoffReceiver`. The caller must authenticate a TLS 1.3 peer (or an
-  equivalent protected channel), bind that peer identity to the signed
-  envelope sender, apply frame bounds before allocating/parsing the JSON
-  envelope, and map signed decisions/receipts to the shared schema.
+- **Separate transports:** no artifact-handoff handler is added to the ordinary
+  BRK1/BRK2 listener. The optional `ENABLE_WASM_HANDOFF_HTTP` adapter exposes
+  the dedicated TLS 1.3 mTLS prepare/chunks/activate routes. It binds the client
+  certificate fingerprint to a configured tenant and expected sender identity,
+  then applies bounded endpoint framing before invoking `HandoffReceiver`.
+  Other embedders must provide equivalent authenticated transport, identity
+  binding and frame validation before calling the receiver API.
 - **Replay journal (optional):** construct `ReplayGuard(capacity, journal_path)`
   to append accepted nonces to a private journal file (0600 on POSIX) and fsync each record before
   returning success. The journal is restored on process restart, is limited to
@@ -97,9 +102,12 @@ task-level isolation or wire a new network listener into the broker.
   frame limits, bounded storage, rate limits, connection quotas and
   backpressure.
 
-Do not advertise an authenticated network handoff endpoint or general
-untrusted-code sandbox until the corresponding transport and runtime
-integration requirements are implemented and tested.
+The optional mTLS HTTPS handoff endpoint is implemented and documented, but
+the standalone Linux `wasm_handoff_httpd` bootstrap has no runtime activation
+callback and cannot activate releases. Do not describe that bootstrap as a
+complete deployment service or the shared-Store runtime bridge as a general
+untrusted-code or hostile multi-tenant sandbox. Qualify the exact embedded
+runtime callbacks and process-isolation boundary used by a deployment.
 
 
 The optional replay journal prevents a previously accepted signed nonce from
