@@ -13,6 +13,33 @@ YuKKi-OS's generic JSON broker client is a different protocol and must not be po
 - [Executable BRK1/BRK2 conformance corpus](BRK_CONFORMANCE_V1.md)
 - [WASM task and lifecycle payloads](WASM_INTEROP.md)
 
+## Authenticated WASM handoff (separate from BRK)
+
+YuKKi-OS `MtlsHandoffTransport` connects to Overhauled's optional TLS 1.3
+HTTPS ingress at `/v1/wasm-handoff/prepare`,
+`/v1/wasm-handoff/chunks`, and `/v1/wasm-handoff/activate`. Enable the
+listener with `BUILD_BROKER=ON`, `ENABLE_WASM_HANDOFF=ON`, and
+`ENABLE_WASM_HANDOFF_HTTP=ON`. Each client leaf-certificate fingerprint is
+bound to one tenant and an exact Ed25519 deployment-sender identity; the
+receiver separately verifies publisher provenance, audience, expiry, replay
+and artifact digests.
+
+This is an artifact-deployment service, not a replacement for BRK transport.
+The BRK1/BRK2 listener remains raw TCP and still requires a trusted network or
+its own authenticated proxy. The standalone Linux `wasm_handoff_httpd`
+bootstrap can validate and receive handoff requests but has no runtime
+activation callback. The optional replay journal persists consumed nonces,
+not staged artifact bytes or active runtime state. See
+[WASM_HANDOFF_MTLS_HTTP.md](WASM_HANDOFF_MTLS_HTTP.md).
+
+## Crawler and guest-network ownership
+
+YuKKi-OS performs crawler HTTP/HTTPS fetching in its native host after URL,
+DNS, robots, redirect, pacing and byte checks. Its YCR1 extractor and YCE1
+page processor do not receive sockets, WASI or credentials. Overhauled does
+not proxy crawler requests or give guest code network access; its optional
+`crawler_metrics` component receives normalized numeric observations only.
+
 ## BRK2 backend selection
 
 BRK2 request field 10, `device_preference`, is optional and accepts `cpu`, `gpu`, or `npu`; unknown values are rejected. The broker uses the preference during backend dispatch. An explicit `gpu` preference bypasses the automatic minimum-byte offload heuristic, but it does not bypass forced-CPU mode, exact-CPU/verification policy, or GPU availability. Without an explicit GPU preference, the configured data-parallel byte/FLOP thresholds continue to apply. BRK2 response field 7, `backend`, reports the selected/executing backend (`cpu`, `gpu`, or `npu`) so a client can verify the outcome instead of interpreting its request as proof of hardware execution.
