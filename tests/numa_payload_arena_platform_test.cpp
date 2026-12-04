@@ -10,6 +10,13 @@
 #include <string>
 #include <vector>
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace {
 
 void require(bool condition, const std::string& message) {
@@ -23,6 +30,24 @@ std::vector<uint8_t> payload_of(std::size_t size) {
     }
     return payload;
 }
+
+#if defined(_WIN32)
+std::vector<uint32_t> windows_memory_nodes() {
+    ULONG highest = 0;
+    require(::GetNumaHighestNodeNumber(&highest) != 0,
+            "GetNumaHighestNodeNumber failed");
+    std::vector<uint32_t> nodes;
+    for (ULONG node = 0; node <= std::min<ULONG>(highest, 63U); ++node) {
+        ULONGLONG available = 0;
+        if (::GetNumaAvailableMemoryNodeEx(static_cast<USHORT>(node), &available) != 0 &&
+            available != 0) {
+            nodes.push_back(static_cast<uint32_t>(node));
+        }
+    }
+    require(!nodes.empty(), "Windows reported no memory-bearing NUMA nodes");
+    return nodes;
+}
+#endif
 
 void verify_copy(const nvlink::broker::NumaPayloadArena::Lease& lease,
                  const std::vector<uint8_t>& expected) {
@@ -42,12 +67,14 @@ int main() {
         NumaPayloadArena arena(4U * 1024U * 1024U, 16U * 1024U * 1024U);
 
 #if defined(_WIN32)
+        const std::vector<uint32_t> nodes = windows_memory_nodes();
+        const uint32_t first_node = nodes.front();
         const PlacementIntent bind{
-            PlacementMode::Bind, 0U, static_cast<uint64_t>(payload.size())};
+            PlacementMode::Bind, first_node, static_cast<uint64_t>(payload.size())};
         auto bound = arena.allocate(payload.data(), payload.size(), bind);
         require(bound.result.outcome == PlacementOutcome::Honored,
-                "Windows VirtualAllocExNuma + QueryWorkingSetEx did not verify node 0");
-        require(bound.result.applied_numa_node == 0U,
+                "Windows VirtualAllocExNuma + QueryWorkingSetEx did not verify the first memory-bearing node");
+        require(bound.result.applied_numa_node == first_node,
                 "Windows bind result did not identify NUMA node 0");
         require(!bound.result.reason.has_value(),
                 "Windows honored bind unexpectedly returned a failure reason");
@@ -68,7 +95,9 @@ int main() {
             PlacementMode::Interleave, std::nullopt,
             static_cast<uint64_t>(payload.size())};
         auto striped = arena.allocate(payload.data(), payload.size(), interleave);
-        if (striped.result.outcome == PlacementOutcome::Honored) {
+        if (nodes.size() >= 2) {
+            require(striped.result.outcome == PlacementOutcome::Honored,
+                    "Windows multi-node interleave failed despite multiple memory-bearing nodes");
             require(striped.result.applied_numa_node == std::nullopt,
                     "Windows interleave must not report one applied node");
             require(!striped.result.reason.has_value(),
@@ -79,7 +108,7 @@ int main() {
         } else {
             require(striped.result.outcome == PlacementOutcome::Rejected &&
                     striped.result.reason == PlacementReason::NodeUnavailable,
-                    "Windows interleave failed for a reason other than insufficient verified nodes");
+                    "Windows single-node host did not reject mandatory interleave");
         }
         std::cout << "Windows NUMA allocator and page-node verifier passed\n";
 #elif defined(__APPLE__)
