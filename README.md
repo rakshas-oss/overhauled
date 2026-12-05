@@ -4,20 +4,20 @@
 >
 > Overhauled is a C++17 library and broker service for admitting work, scheduling CPU workers, and selecting eligible CPU, GPU, or NPU execution paths. It is designed to work on CPU-only hosts as well as appropriately configured accelerator systems.
 
-> **Latest published release:** [v1.15.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.15.0) · Published 2026-12-04 UTC. The immutable tag and GitHub source archive are available; no binary assets are manually attached. External package-manager publication remains separate.
+> **Latest published release:** [v1.16.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.16.0) · Published 2026-12-05 UTC. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
 >
-> **v1.16.0 candidate:** includes the merged bounded `crawl-fabric/1` coordinator, TLS 1.3 mTLS service and prepared-work scheduler adapter. CMake, Conan and root vcpkg metadata are prepared at 1.16.0; tagging and external package publication remain separate.
+> **Paired YuKKi-OS release:** [v6.27.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.27.0) · Published 2026-12-05 UTC. The distributed crawler integration is included in both published source releases.
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release](https://img.shields.io/badge/Release-v1.15.0-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.15.0)
+[![Release](https://img.shields.io/badge/Release-v1.16.0-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.16.0)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
-## v1.16.0 distributed crawler coordination candidate
+## v1.16.0 distributed crawler coordination release
 
 The merged crawler-frontier implementation adds an opt-in Overhauled coordinator for YuKKi-OS workers:
 
@@ -85,16 +85,16 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-- **Latest published release:** v1.15.0 (2026-12-04 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.15.0).
-- **Release assets:** the release has no manually attached binary assets; GitHub source archives are available.
-- **Current candidate:** CMake, Conan and root vcpkg manifest are prepared at 1.16.0 for the merged crawler-frontier integration.
-- **Release metadata:** v1.15.0 metadata remains tied to the published release; the v1.16.0 candidate does not imply a Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
+- **Latest published release:** v1.16.0 (2026-12-05 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.16.0).
+- **Paired YuKKi-OS release:** v6.27.0 (2026-12-05 UTC); [GitHub tag and release](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.27.0). Both source releases include the distributed crawler integration.
+- **Release assets:** v1.16.0 has no manually attached binary assets; GitHub source archives are available.
+- **External package publication:** the v1.16.0 GitHub release does not imply a Conan remote upload, vcpkg registry, Homebrew, Debian/RPM or other package publication.
 - **Historical tag note:** the older immutable v1.13.0 tag retains 1.12.0 metadata because its metadata synchronization merged after that tag was cut; it has not been rewritten.
 - **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
 
 
 
-## What's new in v1.16.0 (tag preparation; tag/release pending)
+## What's new in v1.16.0 (published 2026-12-05 UTC)
 
 - **Distributed crawler coordinator:** add an optional bounded in-memory `CrawlFrontier` and TLS 1.3 mTLS HTTP service for the versioned `crawl-fabric/1` API.
 - **Authenticated worker identities:** bind each client-certificate SHA-256 fingerprint to one tenant and worker ID; reject foreign identities and stale lease tokens.
