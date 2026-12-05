@@ -26,7 +26,7 @@ Overhauled currently exposes three distinct WebAssembly-related paths. They are 
 
 For YuKKi-OS, enable the WSM1 adapter in the YuKKi-OS process, not here: set `YUKKI_GPU_ADAPTER_ENABLED=true`, set `YUKKI_GPU_USE_WSM1=true`, and point `YUKKI_GPU_BROKER_ENDPOINT` at this broker. See the YuKKi-OS system administration guide for guest compilation and lifecycle configuration.
 
-**2. Optional native Wasmtime composition API.** Applications may enable `ENABLE_WASM_RUNTIME=ON` to compile and compose core-Wasm modules inside the Overhauled process through `WasmCompositionRuntime`. This is a separate native API, not a WSM1 feature and not automatically connected to YuKKi-OS composition. The CI-qualified C API is Wasmtime v51.0.0 on Linux x86_64. The embedding shares a Store/resource domain and is not a multi-tenant sandbox; see [Native Wasmtime runtime composition](WASM_RUNTIME_COMPOSITION.md).
+**2. Optional native Wasmtime composition API.** Applications may enable `ENABLE_WASM_RUNTIME=ON` to compile and compose core-Wasm modules inside the Overhauled process through `WasmCompositionRuntime`. This is a separate native API, not a WSM1 feature and not automatically connected to YuKKi-OS composition. The CI-qualified C API is Wasmtime v51.0.1 on Linux x86_64. The embedding shares a Store/resource domain and is not a multi-tenant sandbox; see [Native Wasmtime runtime composition](WASM_RUNTIME_COMPOSITION.md).
 
 **Supervised worker process primitive (candidate).** The `WasmWorkerSupervisor`
 API can run an operator-configured executable in a separate POSIX process with

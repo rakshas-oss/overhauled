@@ -40,6 +40,25 @@ page processor do not receive sockets, WASI or credentials. Overhauled does
 not proxy crawler requests or give guest code network access; its optional
 `crawler_metrics` component receives normalized numeric observations only.
 
+## Distributed crawler scheduling
+
+The optional Overhauled `crawl_frontierd` daemon can coordinate multiple
+YuKKi crawler workers over TLS 1.3 mTLS. A worker's client certificate is
+bound to its tenant and worker ID. The shared frontier leases normalized
+allowlisted URLs, deduplicates discovered links across workers, applies
+hostname-wide lease spacing, and reassigns expired or retryable work with
+fencing tokens. YuKKi workers retain DNS pinning, public-address rejection,
+robots policy, byte/time limits, HTTP fetching and local YCR1 WASM extraction.
+The coordinator never fetches or receives page HTML.
+
+Build and run instructions, endpoint contracts, limits and restart behavior
+are in [Distributed crawler frontier](CRAWL_FRONTIER.md) and the paired
+[YuKKi-OS crawler documentation](https://github.com/rakshas-oss/YuKKi-OS/blob/main/docs/WASM_CRAWLER.md#distributed-crawl-workers).
+
+This is separate from the BRK compute path. It does not change the BRK1/BRK2
+wire contract or automatically submit every crawled page to CPU/GPU/NPU
+execution. The ordinary single-node YuKKi crawler path remains unchanged.
+
 ## BRK2 backend selection
 
 BRK2 request field 10, `device_preference`, is optional and accepts `cpu`, `gpu`, or `npu`; unknown values are rejected. The broker uses the preference during backend dispatch. An explicit `gpu` preference bypasses the automatic minimum-byte offload heuristic, but it does not bypass forced-CPU mode, exact-CPU/verification policy, or GPU availability. Without an explicit GPU preference, the configured data-parallel byte/FLOP thresholds continue to apply. BRK2 response field 7, `backend`, reports the selected/executing backend (`cpu`, `gpu`, or `npu`) so a client can verify the outcome instead of interpreting its request as proof of hardware execution.

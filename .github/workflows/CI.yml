@@ -70,7 +70,7 @@ jobs:
       - name: Install pinned Wasmtime C API
         run: |
           curl --fail --location --retry 3 \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-linux-c-api.tar.xz \
+            https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-linux-c-api.tar.xz \
             --output wasmtime-c-api.tar.xz
           mkdir -p "$RUNNER_TEMP/wasmtime"
           tar -xJf wasmtime-c-api.tar.xz --strip-components=1 -C "$RUNNER_TEMP/wasmtime"

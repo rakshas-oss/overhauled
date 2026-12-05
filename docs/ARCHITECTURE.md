@@ -169,6 +169,29 @@ performs allowlisted HTTP/HTTPS fetching in its native host and sends bounded
 data to no-import YCR1/YCE1 guests. Overhauled does not proxy crawler requests
 or give guest code network access; `crawler_metrics` is a caller-driven CPU
 aggregation API for normalized numeric page observations, not a BRK operation.
+## Distributed crawler frontier service
+
+The optional `ENABLE_CRAWL_FRONTIER_HTTP=ON` target builds an independent
+Overhauled-owned coordinator daemon. It provides a bounded, in-memory
+`crawl-fabric/1` lease API over TLS 1.3 mTLS: atomic URL deduplication,
+bounded pending/in-flight admission, global hostname lease spacing, worker
+identity binding, lease renewal, completion, retry and expiry fencing. Client
+certificate SHA-256 fingerprints map to a tenant and a specific worker ID.
+
+YuKKi-OS workers remain the only URL fetch authorities. They continue to
+perform allowlist checks, public-DNS validation/pinning, robots evaluation,
+per-host request pacing, page/total-byte accounting, and local WASM extraction.
+Only normalized URL metadata and lease records cross the frontier API; HTML
+and fetched page payloads do not. This is not a BRK1/BRK2 extension and does
+not change the broker's existing worker classes or backend dispatcher. Work
+explicitly submitted to the broker still uses the normal class-aware scheduler.
+
+The feature is opt-in; the default YuKKi `Crawler::crawl()` path has no
+frontier connection or added serialization. Distributed mode adds small
+mTLS control-plane exchanges, while keeping fetch and extraction on each
+YuKKi worker. The coordinator is currently in-memory and is not durable across
+a daemon restart. See [distributed crawler frontier](CRAWL_FRONTIER.md).
+
 ## 2. Transport and protocol boundary
 
 Every TCP message is framed by a four-byte unsigned big-endian body length. The body magic selects BRK1/v1 or BRK2/v2; the same listener accepts both. The client chooses the format by sending its magic. There is no JSON HELLO negotiation.
@@ -241,7 +264,7 @@ These paths are separate contracts. A client must not send an NXR1 or MED1 paylo
 
 ### WASM task and lifecycle boundary
 
-The WSM1 integration is a broker protocol and version-lifecycle manager, **not the YuKKi-OS guest runtime**. YuKKi-OS owns bytecode validation, Wasmtime compilation, guest instantiation, linear-memory limits and host imports for the WSM1 host-mediated path. Overhauled does not receive or compile a guest module during `Prepare`. Separately, Overhauled exposes an opt-in native Wasmtime composition API (`ENABLE_WASM_RUNTIME=ON`) for applications that explicitly compile and compose core-Wasm modules inside the broker process. This native path is independent of WSM1, is not an automatic handoff from YuKKi-OS, and is tested against Wasmtime C API v51.0.0 on Linux x86_64. See [WASM_RUNTIME_COMPOSITION.md](WASM_RUNTIME_COMPOSITION.md).
+The WSM1 integration is a broker protocol and version-lifecycle manager, **not the YuKKi-OS guest runtime**. YuKKi-OS owns bytecode validation, Wasmtime compilation, guest instantiation, linear-memory limits and host imports for the WSM1 host-mediated path. Overhauled does not receive or compile a guest module during `Prepare`. Separately, Overhauled exposes an opt-in native Wasmtime composition API (`ENABLE_WASM_RUNTIME=ON`) for applications that explicitly compile and compose core-Wasm modules inside the broker process. This native path is independent of WSM1, is not an automatic handoff from YuKKi-OS, and is tested against Wasmtime C API v51.0.1 on Linux x86_64. See [WASM_RUNTIME_COMPOSITION.md](WASM_RUNTIME_COMPOSITION.md).
 
 The C++ `WasmSandboxManager::prepare_module` records the sandbox/module/version identity, state, lease and optional GPU assignment. It does not parse `.wasm` bytes or retain a compiled artifact. `handle_task` checks the registered version and in-flight state, then calls an application-supplied `ComputeFn` when provided; otherwise it uses the broker's reference numeric compute path for packed binary64 payloads or echoes other payloads. The task payload is work input, not executable Wasm code.
 
@@ -273,7 +296,7 @@ RealtimeSpatial uses isolated worker capacity and cooperative EDF ordering withi
 | `ENABLE_CUDA` | ON | Probes CUDA compiler/toolkit; falls back to CPU-only if unavailable |
 | `ENABLE_TENSORRT` | OFF | Builds `gpu_runtime_server`; requires CUDA and TensorRT |
 | `ENABLE_ETHOSU_DRM` | OFF | Compiles the Linux Ethos-U DRM executor; Linux only |
-| `ENABLE_WASM_RUNTIME` | OFF | Embeds the optional native Wasmtime C API composition runtime; requires `BUILD_BROKER=ON` and a Wasmtime C API installation (CI pins v51.0.0) |
+| `ENABLE_WASM_RUNTIME` | OFF | Embeds the optional native Wasmtime C API composition runtime; requires `BUILD_BROKER=ON` and a Wasmtime C API installation (CI pins v51.0.1) |
 | `ENABLE_INTEROP_ENCRYPTION` | OFF | Requests an optional source file that must exist in the checkout; verify availability before enabling |
 | `BUILD_EXAMPLES` | ON | Builds example binaries |
 

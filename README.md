@@ -307,7 +307,7 @@ Separately, Overhauled provides an opt-in native Wasmtime C API composition
 path through `ENABLE_WASM_RUNTIME=ON`. Applications using that API compile and
 compose core-Wasm modules inside the Overhauled process. This is an independent
 execution path, not an automatic YuKKi-OS handoff. Its CI-supported dependency
-is Wasmtime C API v51.0.0 on Linux x86_64. The initial runtime shares one Store
+is Wasmtime C API v51.0.1 on Linux x86_64. The initial runtime shares one Store
 and resource domain; it is not a complete multi-tenant sandbox. See [native
 Wasmtime runtime composition](docs/WASM_RUNTIME_COMPOSITION.md), [WSM1
 interoperability](docs/WASM_INTEROP.md), and the [YuKKi-OS composition
@@ -424,12 +424,16 @@ Placement validates non-empty GPU topology, model registry access is synchronize
 - [Heuristic and backend-selection verification](docs/SYSADMIN_HOWTO.md)
 - [System administration step-by-step](docs/SYSADMIN_HOWTO.md) · [Operations runbook](OPERATIONS_RUNBOOK.md) · [Deployment guide](DEPLOYMENT_GUIDE.md)
 - [Publishing](docs/PUBLISHING.md) · [Release notes](docs/RELEASE_NOTES.md) · [Benchmarks](docs/BENCHMARK_RESULTS.md) · [Dataset-driven BRK2 workloads](docs/DATASET_BROKER_BENCHMARK.md)
-- [Security hardening notes](docs/SECURITY_HARDENING_NOTES.md)
+- [Security hardening notes](docs/SECURITY_HARDENING_NOTES.md)\n- [Distributed crawler frontier](docs/CRAWL_FRONTIER.md)
 
 ## License
 
 MIT License — see [LICENSE](LICENSE). Optional CUDA Toolkit and TensorRT components are user-supplied proprietary NVIDIA software, not redistributed under this project's license; see [NOTICE](NOTICE).
 
+
+## Distributed crawler frontier (opt-in)
+
+Overhauled can host the mTLS-protected, bounded URL lease coordinator for multiple YuKKi-OS crawler workers. YuKKi retains URL/DNS/robots enforcement and performs fetch/extraction locally; this service coordinates deduplication, hostname pacing, worker leases and reassignment. It sends no page HTML through the coordinator and does not add a broker hop to the default crawler path. See [Distributed crawler frontier](docs/CRAWL_FRONTIER.md).
 
 ## YuKKi-OS service discovery
 
