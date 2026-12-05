@@ -80,6 +80,16 @@ add_library(Overhauled::crawler_metrics ALIAS crawler_metrics)
 
 add_library(multivariate_stats src/multivariate_stats.cpp)
 add_library(Overhauled::multivariate_stats ALIAS multivariate_stats)
+
+add_library(crawl_fabric src/crawl_fabric.cpp)
+add_library(Overhauled::crawl_fabric ALIAS crawl_fabric)
+target_include_directories(crawl_fabric PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(crawl_fabric PUBLIC Threads::Threads)
+if(WIN32)
+    target_link_libraries(crawl_fabric PUBLIC bcrypt)
+endif()
 target_include_directories(multivariate_stats PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
@@ -91,6 +101,11 @@ if(BUILD_TESTING)
     add_executable(crawler_metrics_test tests/crawler_metrics_test.cpp)
     target_link_libraries(crawler_metrics_test PRIVATE crawler_metrics)
     add_test(NAME crawler_metrics_test COMMAND crawler_metrics_test)
+
+    add_executable(crawl_fabric_test tests/crawl_fabric_test.cpp)
+    target_link_libraries(crawl_fabric_test PRIVATE crawl_fabric)
+    add_test(NAME crawl_fabric_test COMMAND crawl_fabric_test)
+
 endif()
 
 set(HAS_CUDA OFF)
@@ -172,12 +187,24 @@ if(BUILD_BROKER)
     add_library(broker_service
         src/broker_protocol.cpp src/brk2_protocol.cpp src/broker_service.cpp
         src/numa_payload_arena.cpp src/broker_server.cpp src/worker_topology.cpp src/worker_scheduler.cpp src/geospatial_frame.cpp src/media_stream.cpp
-        src/wasm_sandbox.cpp)
+        src/wasm_sandbox.cpp src/crawl_worker_dispatch.cpp)
     add_library(Overhauled::broker_service ALIAS broker_service)
     target_include_directories(broker_service PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-    target_link_libraries(broker_service PUBLIC adi_server nvlink_placement Threads::Threads)
+    target_link_libraries(broker_service PUBLIC adi_server nvlink_placement crawl_fabric Threads::Threads)
+    if(ENABLE_CRAWL_FABRIC_HTTP)
+        find_package(Boost 1.75 REQUIRED COMPONENTS json)
+        find_package(OpenSSL 1.1.1 REQUIRED COMPONENTS SSL)
+        target_sources(broker_service PRIVATE src/crawl_fabric_http_server.cpp)
+        target_link_libraries(broker_service PUBLIC Boost::json OpenSSL::SSL)
+        target_compile_definitions(broker_service PUBLIC OVERHAULED_HAS_CRAWL_FABRIC_HTTP=1)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            add_executable(crawl_frontier_httpd src/crawl_frontier_httpd.cpp)
+            target_link_libraries(crawl_frontier_httpd PRIVATE broker_service Boost::json OpenSSL::SSL)
+            list(APPEND OVERHAULED_INSTALL_TARGETS crawl_frontier_httpd)
+        endif()
+    endif()
     if(WIN32)
         target_compile_definitions(broker_service PRIVATE
             _WIN32_WINNT=0x0602 WINVER=0x0602 PSAPI_VERSION=1)
@@ -353,7 +380,26 @@ if(ENABLE_WASM_HANDOFF_HTTP AND NOT (BUILD_BROKER AND ENABLE_WASM_HANDOFF))
     message(FATAL_ERROR "ENABLE_WASM_HANDOFF_HTTP=ON requires BUILD_BROKER=ON and ENABLE_WASM_HANDOFF=ON.")
 endif()
 
+if(ENABLE_CRAWL_FABRIC_HTTP AND NOT BUILD_BROKER)
+    message(FATAL_ERROR "ENABLE_CRAWL_FABRIC_HTTP=ON requires BUILD_BROKER=ON.")
+endif()
+
+if(BUILD_TESTING AND BUILD_BROKER AND ENABLE_CRAWL_FABRIC_HTTP)
+    add_executable(crawl_fabric_http_server_test tests/crawl_fabric_http_server_test.cpp)
+    target_link_libraries(crawl_fabric_http_server_test PRIVATE broker_service)
+    add_test(NAME crawl_fabric_http_server_test COMMAND crawl_fabric_http_server_test)
+    set_tests_properties(crawl_fabric_http_server_test PROPERTIES TIMEOUT 15)
+endif()
+
 if(BUILD_TESTING AND BUILD_BROKER)
+    add_executable(crawl_worker_dispatch_test tests/crawl_worker_dispatch_test.cpp)
+    target_link_libraries(crawl_worker_dispatch_test PRIVATE broker_service)
+    add_test(NAME crawl_worker_dispatch_test COMMAND crawl_worker_dispatch_test)
+    # Includes a deliberate >lease-TTL queue hold to verify the shared heartbeat.
+    set_tests_properties(crawl_worker_dispatch_test PROPERTIES
+        TIMEOUT 30
+        LABELS "crawler;worker;lease")
+
     if(WIN32 OR APPLE)
         add_executable(numa_payload_arena_platform_test tests/numa_payload_arena_platform_test.cpp)
         target_link_libraries(numa_payload_arena_platform_test PRIVATE broker_service)
