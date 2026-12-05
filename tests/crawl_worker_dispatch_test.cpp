@@ -2,11 +2,20 @@
 #include "crawl_worker_dispatch.h"
 
 #include <atomic>
-#include <cstdlib>
-#include <iostream>
 #include <chrono>
+#include <cstdlib>
 #include <future>
+#include <iostream>
 #include <thread>
+
+#define CHECK(condition)                                                        \
+    do {                                                                        \
+        if (!(condition)) {                                                     \
+            std::cerr << "CHECK failed: " #condition << " at " << __FILE__      \
+                      << ':' << __LINE__ << '\n';                              \
+            std::abort();                                                       \
+        }                                                                       \
+    } while (false)
 
 using namespace nvlink::crawler;
 using namespace nvlink::broker;
@@ -24,7 +33,6 @@ int main() {
     frontier_config.allowed_domains = {"example.com"};
     frontier_config.lease_ttl = 250ms;
     frontier_config.per_domain_delay = 100ms;
-    frontier_config.lease_ttl = 250ms;
     CrawlFrontier frontier(frontier_config);
     CHECK(frontier.enqueue("https://example.com/page", 0) == CrawlFrontierResult::Accepted);
 
