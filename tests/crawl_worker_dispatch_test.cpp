@@ -14,6 +14,7 @@ using namespace std::chrono_literals;
 int main() {
     CrawlFrontierConfig frontier_config;
     frontier_config.allowed_domains = {"example.com"};
+    frontier_config.lease_ttl = 250ms;
     frontier_config.per_domain_delay = 100ms;
     frontier_config.lease_ttl = 250ms;
     CrawlFrontier frontier(frontier_config);
