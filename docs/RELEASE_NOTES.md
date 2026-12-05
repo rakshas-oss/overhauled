@@ -6,6 +6,7 @@ Date: 2026-12-05
 - Add the optional bounded `nvlink::crawler::CrawlFrontier` and its `crawl-fabric/1` URL/lease contract: normalized URL admission, atomic batches, deduplication, pending/in-flight/unique ceilings, hostname lease pacing, retries, expiry and fencing.
 - Add the TLS 1.3 mTLS HTTP coordinator and optional `crawl_frontier_httpd` service. Client leaf-certificate SHA-256 fingerprints bind requests to one configured tenant and worker ID; request headers do not independently authenticate identity.
 - Add `CrawlWorkerDispatchAdapter` for application-supplied prepared work on the existing `ClassWorkerPool`, worker classes, NUMA queues and `WorkerAdmissionBudget`. Heartbeats renew the lease while work is queued or executing.
+- Export `crawl_fabric` alongside `broker_service` because the broker target has a public link dependency on the prepared-work adapter; this keeps installed CMake package exports complete on Windows and other consumer platforms.
 - Keep the coordinator separate from the broker TCP listener and BRK1/BRK2 framing. No page HTML, crawler request, or YCE1 processor is transferred into or executed by the coordinator.
 - Keep the service opt-in with `ENABLE_CRAWL_FRONTIER_HTTP=ON`; it requires Boost.JSON and OpenSSL TLS support. Default broker builds do not require the service dependencies.
 
