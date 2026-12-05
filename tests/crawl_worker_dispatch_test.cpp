@@ -2,7 +2,8 @@
 #include "crawl_worker_dispatch.h"
 
 #include <atomic>
-#include <cassert>
+#include <cstdlib>
+#include <iostream>
 #include <chrono>
 #include <future>
 #include <thread>
@@ -11,6 +12,13 @@ using namespace nvlink::crawler;
 using namespace nvlink::broker;
 using namespace std::chrono_literals;
 
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        std::cerr << "CHECK failed: " #condition << " at " << __FILE__ << ':' << __LINE__ << std::endl; \
+        std::abort(); \
+    } \
+} while (false)
+
 int main() {
     CrawlFrontierConfig frontier_config;
     frontier_config.allowed_domains = {"example.com"};
@@ -18,7 +26,7 @@ int main() {
     frontier_config.per_domain_delay = 100ms;
     frontier_config.lease_ttl = 250ms;
     CrawlFrontier frontier(frontier_config);
-    assert(frontier.enqueue("https://example.com/page", 0) == CrawlFrontierResult::Accepted);
+    CHECK(frontier.enqueue("https://example.com/page", 0) == CrawlFrontierResult::Accepted);
 
     WorkerPoolConfig worker_config;
     ClassWorkerPool workers(worker_config);
@@ -27,17 +35,17 @@ int main() {
 
     // Saturation is observed before a URL lease is consumed. The queued item
     // remains available and its attempt number stays at zero.
-    assert(admission.try_acquire(1));
+    CHECK(admission.try_acquire(1));
     const bool rejected = adapter.claim_and_dispatch(
         "worker-a", 0ms, WorkerClass::Throughput, 128, admission,
         std::nullopt, std::nullopt,
         [](const CrawlLease&, const WorkerExecutionContext&) {
             return CrawlWorkOutcome::Completed;
         });
-    assert(!rejected);
-    assert(frontier.snapshot().pending == 1);
-    assert(frontier.snapshot().inflight == 0);
-    assert(admission.outstanding_requests() == 1);
+    CHECK(!rejected);
+    CHECK(frontier.snapshot().pending == 1);
+    CHECK(frontier.snapshot().inflight == 0);
+    CHECK(admission.outstanding_requests() == 1);
     admission.release(1);
 
     std::promise<void> completed;
@@ -49,25 +57,25 @@ int main() {
             completed.set_value();
             return CrawlWorkOutcome::Completed;
         });
-    assert(accepted);
-    assert(done.wait_for(5s) == std::future_status::ready);
+    CHECK(accepted);
+    CHECK(done.wait_for(5s) == std::future_status::ready);
 
     for (int attempt = 0; attempt < 100 &&
          frontier.snapshot().completed != 1; ++attempt) {
         std::this_thread::sleep_for(5ms);
     }
     const auto snapshot = frontier.snapshot();
-    assert(snapshot.completed == 1);
-    assert(snapshot.pending == 0);
-    assert(snapshot.inflight == 0);
+    CHECK(snapshot.completed == 1);
+    CHECK(snapshot.pending == 0);
+    CHECK(snapshot.inflight == 0);
 
     // Worker task completion releases the retained-payload reservation.
     for (int attempt = 0; attempt < 100 &&
          admission.outstanding_requests() != 0; ++attempt) {
         std::this_thread::sleep_for(5ms);
     }
-    assert(admission.outstanding_requests() == 0);
-    assert(admission.outstanding_payload_bytes() == 0);
+    CHECK(admission.outstanding_requests() == 0);
+    CHECK(admission.outstanding_payload_bytes() == 0);
 
     // Hold all dedicated Throughput workers so a second crawl task remains
     // queued beyond its 250 ms lease TTL. The adapter heartbeat must renew it.
@@ -81,16 +89,16 @@ int main() {
                 while (!release_blockers.load(std::memory_order_acquire))
                     std::this_thread::sleep_for(1ms);
             });
-        assert(blocker_queued);
+        CHECK(blocker_queued);
     }
     const auto blockers_deadline = std::chrono::steady_clock::now() + 5s;
     while (blockers_started.load(std::memory_order_acquire) != 4 &&
            std::chrono::steady_clock::now() < blockers_deadline) {
         std::this_thread::sleep_for(1ms);
     }
-    assert(blockers_started.load(std::memory_order_acquire) == 4);
+    CHECK(blockers_started.load(std::memory_order_acquire) == 4);
 
-    assert(frontier.enqueue("https://sub.example.com/queued", 0) ==
+    CHECK(frontier.enqueue("https://sub.example.com/queued", 0) ==
            CrawlFrontierResult::Accepted);
     std::promise<void> queued_completed;
     auto queued_done = queued_completed.get_future();
@@ -98,7 +106,7 @@ int main() {
     // Claim explicitly here so this section isolates queue retention and lease
     // heartbeat behavior; claim_and_dispatch is exercised above.
     auto queued_lease = frontier.claim("worker-a", 200ms);
-    assert(queued_lease.has_value());
+    CHECK(queued_lease.has_value());
     const bool queued_accepted = adapter.dispatch(
         *queued_lease, WorkerClass::Throughput, 128, admission,
         std::nullopt, std::nullopt,
@@ -106,19 +114,19 @@ int main() {
             queued_completed.set_value();
             return CrawlWorkOutcome::Completed;
         });
-    assert(queued_accepted);
+    CHECK(queued_accepted);
 
     std::this_thread::sleep_for(400ms);
     // A second worker must not be able to claim the still-heartbeating URL.
-    assert(!frontier.claim("worker-b", 0ms).has_value());
+    CHECK(!frontier.claim("worker-b", 0ms).has_value());
 
     release_blockers.store(true, std::memory_order_release);
-    assert(queued_done.wait_for(5s) == std::future_status::ready);
+    CHECK(queued_done.wait_for(5s) == std::future_status::ready);
     for (int attempt = 0; attempt < 100 &&
          frontier.snapshot().completed != 2; ++attempt) {
         std::this_thread::sleep_for(5ms);
     }
-    assert(frontier.snapshot().completed == 2);
+    CHECK(frontier.snapshot().completed == 2);
 
     workers.stop();
     workers.join();
