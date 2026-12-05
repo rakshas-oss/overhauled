@@ -545,7 +545,7 @@ public:
         else if (target == "/v1/crawl-frontier/renew") result = frontier.renew(lease);
         if (result != CrawlFrontierResult::Accepted)
             return {http::status::conflict, json_error("lease_rejected")};
-        return {http::status::ok, "{"accepted":true}"};
+        return {http::status::ok, "{\"accepted\":true}"};
     }
 
     void write_failure(TlsStream& stream, unsigned version,
