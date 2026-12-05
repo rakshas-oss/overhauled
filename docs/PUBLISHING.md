@@ -1,21 +1,21 @@
 # Overhauled package publishing
 
-This guide distinguishes a published GitHub source release from independent package-manager channels. The latest published GitHub Release is v1.14.0 (2026-12-04); CMake, Conan and root vcpkg metadata are synchronized at 1.15.0 in the tag-preparation change. The v1.14.0 release has no manually attached binary assets. External package-manager channels remain separate.
+This guide distinguishes a published GitHub source release from independent package-manager channels. The latest published GitHub Release is v1.15.0 (2026-12-04); CMake, Conan and root vcpkg metadata are prepared at 1.16.0 for the distributed crawler frontier. The v1.15.0 release has no manually attached binary assets. External package-manager channels remain separate.
 
 ## Current distribution status
 
 | Channel | Current state | Package |
 |---|---|---|
-| GitHub Releases | v1.14.0 published (2026-12-04) | Tag/source archive; no attached binary assets |
-| CMake package | Project version 1.15.0 (tag preparation; no tag yet) | OverhauledTensorRuntime |
-| Conan | Recipe version 1.15.0 (tag preparation; no remote upload claimed) | nvlink_placement/1.15.0 (prepared) |
-| Root vcpkg manifest | Version 1.15.0 (tag preparation); registry port remains separate | nvlink-placement |
-| vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; no 1.15.0 registry update prepared | nvlink-placement |
+| GitHub Releases | v1.15.0 published (2026-12-04) | Tag/source archive; no attached binary assets |
+| CMake package | Project version 1.16.0 (tag preparation; no tag yet) | OverhauledTensorRuntime |
+| Conan | Recipe version 1.16.0 (tag preparation; no remote upload claimed) | nvlink_placement/1.16.0 (prepared) |
+| Root vcpkg manifest | Version 1.16.0 (tag preparation); registry port remains separate | nvlink-placement |
+| vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; no 1.16.0 registry update prepared | nvlink-placement |
 | Homebrew | Formula remains pinned to verified 1.6.0 source archive; no dedicated maintained tap | nvlink-placement |
 | Conan Center Index | Not submitted; review and CLA required | nvlink_placement |
 | Debian/RPM | CPack can generate local packages on Linux; no hosted apt/dnf repository | OverhauledTensorRuntime |
 
-The v1.14.0 GitHub Release is published; 1.15.0 is prepared in repository metadata for the next tag. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
+The v1.15.0 GitHub Release is published; 1.16.0 is prepared in repository metadata for the next tag. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
 
 The vcpkg registry port and Homebrew formula remain pinned to this verified archive:
 
@@ -25,31 +25,31 @@ The vcpkg registry port and Homebrew formula remain pinned to this verified arch
 
 ## vcpkg Git registry
 
-The repository-hosted registry is independent of the root vcpkg manifest. The current registry port and baseline remain pinned to the last verified 1.6.0 archive. Publishing the v1.14.0 GitHub tag and preparing root vcpkg.json at 1.15.0 do not change or publish that registry port.
+The repository-hosted registry is independent of the root vcpkg manifest. The current registry port and baseline remain pinned to the last verified 1.6.0 archive. Publishing the v1.15.0 GitHub tag and preparing root vcpkg.json at 1.16.0 do not change or publish that registry port.
 
 A consumer's vcpkg-configuration.json should pin the registry to an immutable commit containing the port and version database. Do not substitute the main branch as a reproducible baseline. The registry port intentionally builds CPU-only and does not enable CUDA, TensorRT, Wasmtime or optional OpenSSL handoff.
 
-For a future registry update, wait until a properly synchronized immutable release tag exists (the v1.15.0 tag-preparation version on this branch is not yet tagged). Then run the .github/workflows/release-source-digests.yml workflow with that exact release_tag and preserve the generated SHA512/SHA256 values.
+For a future registry update, wait until a properly synchronized immutable release tag exists (the v1.16.0 tag-preparation version on this branch is not yet tagged). Then run the .github/workflows/release-source-digests.yml workflow with that exact release_tag and preserve the generated SHA512/SHA256 values.
 2. Validate the revised port and versions database on clean CPU-only consumer builds before publishing the registry update.
 3. Verify the vcpkg port's CMake export/relocation layout and build an installed downstream consumer.
 4. Update the port file, version database and baseline together in a separate reviewed change; never reuse the 1.6.0 checksum.
 
 ## Homebrew
 
-The checked-in formula remains pinned to the immutable 1.6.0 source archive and its verified digest. The native macOS broker/allocator CI now builds and passes; however, Homebrew consumer installation validation remains a separate gate. Do not update the formula to v1.15.0 until a synchronized immutable tag exists, the exact source archive SHA256 is verified, and the formula passes a clean macOS consumer install.
+The checked-in formula remains pinned to the immutable 1.6.0 source archive and its verified digest. The native macOS broker/allocator CI now builds and passes; however, Homebrew consumer installation validation remains a separate gate. Do not update the formula to v1.16.0 until a synchronized immutable tag exists, the exact source archive SHA256 is verified, and the formula passes a clean macOS consumer install.
 
 There is no dedicated maintained third-party tap or Homebrew Core acceptance. A checked-in formula does not mean it is published in a tap.
 
 ## Conan
 
-The checked-in Conan 2 recipe has tag-preparation version 1.15.0. Validate it with:
+The checked-in Conan 2 recipe has tag-preparation version 1.16.0. Validate it with:
 
 ~~~sh
 conan profile detect --force
 conan create . --build=missing
 ~~~
 
-No Conan remote upload is claimed. Configure the intended remote and credentials separately; publish the v1.15.0 package only after local package validation and approval for that remote. Conan Center Index submission is separate and requires its own review and contributor agreement.
+No Conan remote upload is claimed. Configure the intended remote and credentials separately; publish the v1.16.0 package only after local package validation and approval for that remote. Conan Center Index submission is separate and requires its own review and contributor agreement.
 
 ## Debian and RPM
 

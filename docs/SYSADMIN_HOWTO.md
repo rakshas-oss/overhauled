@@ -2,7 +2,7 @@
 
 This guide walks through a clean setup of the Overhauled broker and its optional execution backends. Commands assume a Linux host and a shell. Replace example paths, addresses, ports, and service names with values from your environment.
 
-Overhauled is the execution/placement plane. YuKKi-OS or another control plane remains a separate application and connects over the broker's binary TCP protocol. The broker itself does not provide TLS, authentication, HTTP endpoints, or a web dashboard.
+Overhauled is the execution/placement plane. YuKKi-OS or another control plane remains a separate application and connects over the broker's binary TCP protocol. The broker itself does not add TLS or authentication to that TCP listener. The optional `crawl_frontierd` service is a separate TLS 1.3 mTLS HTTP coordinator for URL metadata and lease lifecycle; it does not fetch pages or receive HTML. See [Distributed crawler frontier](CRAWL_FRONTIER.md).
 
 ## 1. Choose the configuration you need
 

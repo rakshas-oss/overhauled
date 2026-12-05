@@ -162,11 +162,13 @@ Distributed mode necessarily adds small mTLS control-plane exchanges for
 lease claim/completion and link-batch admission. HTTP keep-alive reuses the
 authenticated connection; only URL metadata and lease tokens cross the
 coordinator link. Page HTML and extraction bytes stay on the YuKKi worker.
-The crawl's actual HTTP fetch and WASM extraction do not run inside Overhauled.
-
-The remote frontier mode currently cannot be combined with the CLI's
-`--execute-wasm` per-page processor. Use ordinary local crawling for that
-workflow until a separate bounded compute handoff is added.
+The crawl's actual HTTP fetch, YCR1 extraction and optional YCE1 `--execute-wasm`
+page processing run on YuKKi workers, not inside Overhauled. Each worker loads
+the operator-approved processor artifact locally; the coordinator neither
+distributes WASM modules nor receives processor input/output. YCE1 execution
+budgets are local to each YuKKi process. The separate
+`CrawlWorkerDispatchAdapter` is available for application-prepared bounded
+work, but crawler page jobs are not automatically submitted to it.
 
 ## Durability boundary
 

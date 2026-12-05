@@ -188,9 +188,11 @@ explicitly submitted to the broker still uses the normal class-aware scheduler.
 
 The feature is opt-in; the default YuKKi `Crawler::crawl()` path has no
 frontier connection or added serialization. Distributed mode adds small
-mTLS control-plane exchanges, while keeping fetch and extraction on each
-YuKKi worker. The coordinator is currently in-memory and is not durable across
-a daemon restart. See [distributed crawler frontier](CRAWL_FRONTIER.md).
+mTLS control-plane exchanges, while keeping fetch, YCR1 extraction and optional
+YCE1 page processing on each YuKKi worker. The separate
+`CrawlWorkerDispatchAdapter` only schedules application-prepared work and does
+not ingest crawler page bodies. The coordinator is currently in-memory and
+is not durable across a daemon restart. See [distributed crawler frontier](CRAWL_FRONTIER.md).
 
 ## 2. Transport and protocol boundary
 
