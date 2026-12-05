@@ -179,7 +179,7 @@ if(HAS_CUBLAS)
     target_link_libraries(adi_server PUBLIC CUDA::cublas)
 endif()
 
-set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats nvlink_placement adi_server)
+set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats crawl_fabric nvlink_placement adi_server)
 if(ENABLE_CRAWL_FRONTIER_HTTP)
     list(APPEND OVERHAULED_INSTALL_TARGETS crawl_frontier)
 endif()
