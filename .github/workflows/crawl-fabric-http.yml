@@ -1,0 +1,64 @@
+name: Distributed Crawler Frontier HTTP
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "CMakeLists.txt"
+      - "include/crawl_fabric*.h"
+      - "include/crawl_worker_dispatch.h"
+      - "src/crawl_fabric*.cpp"
+      - "src/crawl_frontier_httpd.cpp"
+      - "src/crawl_worker_dispatch.cpp"
+      - "tests/crawl_fabric*_test.cpp"
+      - "tests/crawl_worker_dispatch_test.cpp"
+      - ".github/workflows/crawl-fabric-http.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "CMakeLists.txt"
+      - "include/crawl_fabric*.h"
+      - "include/crawl_worker_dispatch.h"
+      - "src/crawl_fabric*.cpp"
+      - "src/crawl_frontier_httpd.cpp"
+      - "src/crawl_worker_dispatch.cpp"
+      - "tests/crawl_fabric*_test.cpp"
+      - "tests/crawl_worker_dispatch_test.cpp"
+      - ".github/workflows/crawl-fabric-http.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crawl-fabric-http-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-mtls-frontier:
+    name: Linux mTLS frontier build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install CMake and TLS/JSON build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            cmake ninja-build g++ libboost-json1.83-dev libssl-dev
+      - name: Configure CPU-only mTLS frontier
+        run: >-
+          cmake -S . -B build-crawl-fabric -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DENABLE_CUDA=OFF
+          -DENABLE_TENSORRT=OFF
+          -DBUILD_BROKER=ON
+          -DBUILD_EXAMPLES=OFF
+          -DBUILD_TESTING=ON
+          -DENABLE_CRAWL_FABRIC_HTTP=ON
+          -DENABLE_WASM_HANDOFF=OFF
+      - name: Build broker, mTLS HTTP endpoint and Linux service
+        run: cmake --build build-crawl-fabric --parallel 2
+      - name: Run all C++ tests
+        run: ctest --test-dir build-crawl-fabric --output-on-failure --timeout 180
