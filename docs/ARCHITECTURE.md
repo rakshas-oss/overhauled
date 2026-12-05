@@ -1,17 +1,5 @@
 # Architecture and Runtime Decision Model
 
-## Distributed crawler frontier
-
-The optional crawl-fabric/1 component provides a separate bounded URL
-frontier for YuKKi-OS workers. Overhauled can host the in-memory coordinator
-and TLS 1.3 mTLS endpoint; YuKKi retains URL validation, DNS/robots policy and
-HTTP fetch authority. The broker does not fetch arbitrary URLs. The C++
-CrawlWorkerDispatchAdapter can also claim prepared work and route application
-callbacks through existing class-aware NUMA worker queues and
-WorkerAdmissionBudget. The feature does not change the normal YuKKi crawler
-path or BRK1/BRK2 wire contracts. See
-[Distributed crawler frontier](CRAWL_FABRIC_V1.md).
-
 ## Crawler metric aggregation library
 
 The standalone `Overhauled::crawler_metrics` C++17 target aggregates

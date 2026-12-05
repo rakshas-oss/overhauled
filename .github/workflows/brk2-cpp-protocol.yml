@@ -16,17 +16,13 @@ concurrency:
 jobs:
   brk2-cpp:
     name: BRK2 C++ codec and mutation tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Install TLS and JSON development libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libboost-json1.83-dev libssl-dev
-      - name: Configure CPU-only broker, crawler frontier mTLS and tests
+      - name: Configure CPU-only broker and tests
         run: >-
           cmake -S . -B build
           -DCMAKE_BUILD_TYPE=Debug
@@ -35,9 +31,8 @@ jobs:
           -DBUILD_BROKER=ON
           -DBUILD_EXAMPLES=OFF
           -DBUILD_TESTING=ON
-          -DENABLE_CRAWL_FABRIC_HTTP=ON
-      - name: Build all CPU-only broker, crawler mTLS service and test targets
+      - name: Build all CPU-only broker and test targets
         run: cmake --build build --parallel 2
-      - name: Run complete C++ and crawler-frontier test suite
+      - name: Run complete C++ test suite
         run: ctest --test-dir build --output-on-failure --timeout 180
 
