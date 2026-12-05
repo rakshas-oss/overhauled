@@ -2,22 +2,25 @@
 
 ## Release state
 
-- **Latest published GitHub release:** [v1.14.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.14.0) (published 2026-12-04). No binary assets are manually attached.
-- **Tag-preparation CMake project version:** 1.15.0.
-- **Tag-preparation Conan recipe version:** 1.15.0; remote upload is not claimed.
-- **Tag-preparation root vcpkg manifest:** 1.15.0; the external vcpkg registry and Homebrew formula remain separately pinned to 1.6.0.
-- **Immutable-tag caveat:** the v1.14.0 release tag remains unchanged; v1.15.0 metadata is prepared for the next tag, which has not yet been created.
-- **Published vcpkg registry baseline and Homebrew formula:** remain pinned to the last verified immutable source/archive baseline (1.6.0); no 1.13.0 registry port or formula update is included.
+- **Latest published GitHub release:** [v1.15.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.15.0) (published 2026-12-04). No binary assets are manually attached.
+- **Tag-preparation CMake project version:** 1.16.0.
+- **Tag-preparation Conan recipe version:** 1.16.0; no remote upload is claimed.
+- **Tag-preparation root vcpkg manifest:** 1.16.0. The separately maintained vcpkg registry and Homebrew formula remain on their verified 1.6.0 source/archive baseline.
+- **Immutable-tag caveat:** v1.15.0 remains immutable and unchanged; v1.16.0 is a new candidate and has not yet been tagged or published.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
-- **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update, Debian/RPM repository or other package-manager publication is implied by GitHub release metadata.
+- **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
 
-## v1.15.0 tag-preparation assessment
+## v1.16.0 tag-preparation assessment
 
-The v1.15.0 tag-preparation change extends the published v1.14.0 Linux generic-compute payload arena to native Windows/MSVC and macOS backends. Windows uses `VirtualAllocExNuma` and checks every touched page through `QueryWorkingSetEx`; bind is honored only when all pages report the requested node. Interleave uses page-aligned 64 KiB stripes across process-visible memory nodes, with each stripe verified before the segmented lease is consumed. macOS uses bounded anonymous `mmap` and `mincore` to establish a point-in-time residency snapshot only. Because this backend cannot select or query a NUMA node, `prefer` returns fallback with `node_unavailable`, and mandatory `bind`/`interleave` reject.
+The v1.16.0 candidate adds the optional distributed crawler frontier coordinator and prepared-work dispatch adapter. `CrawlFrontier` provides bounded atomic URL admission, normalized URL deduplication, hostname lease pacing, short-lived fenced leases, retry/reassignment and true frontier-exhaustion reporting. The `crawl-fabric/1` HTTP service requires TLS 1.3 mutual authentication and maps each client-certificate fingerprint to one tenant and worker identity. The optional Linux daemon and embeddable server are both available behind `ENABLE_CRAWL_FRONTIER_HTTP=ON`.
 
-All backends remain scoped to the broker-owned generic compute payload. NXR1/MED1/WSM1 typed consumers, caller-owned crawler buffers, WASM linear memory and accelerator staging remain outside the broker arena. Lazy initialization and the no-field-14 fast path are preserved. BRK2 field 14/field 13 and existing protocol identities do not change.
+`CrawlWorkerDispatchAdapter` is a separate C++ embedding API that submits application-prepared bounded work through the existing `ClassWorkerPool`, worker classes, NUMA queues and `WorkerAdmissionBudget`; heartbeat renewal covers queued and executing work. It does not fetch URLs or receive HTML. YuKKi-OS remains the fetch authority and keeps YCR1 extraction and optional YCE1 `--execute-wasm` page processing local to its workers. The coordinator receives URL metadata and lease lifecycle messages only.
 
-The native Windows/MSVC and macOS workflow passed broker compilation, allocator/residency tests and broker-service regression coverage. CMake, Conan and root vcpkg metadata are synchronized at 1.15.0 in this tag-preparation change. The latest published tag remains v1.14.0 until the new tag is created. Keep the external vcpkg registry and Homebrew formula pinned to their verified 1.6.0 baseline pending a new immutable source archive, checksums and separate consumer validation.
+The coordinator is bounded and in-memory, not durable job storage. Lease expiry can reassign work, so the contract is at-least-once rather than exactly-once. The feature adds no BRK1/BRK2 operation or wire-field change. The v1.15.0 tag remains immutable; tag/release and external package publication are separate steps.
+
+## v1.15.0 published release assessment
+
+The v1.15.0 release extends allocator-verified generic BRK2 payload placement from Linux to native Windows/MSVC and macOS. Windows uses `VirtualAllocExNuma` and per-page `QueryWorkingSetEx` verification; macOS uses `mmap`/`mincore` residency snapshots only and never reports NUMA-node placement. The arena remains scoped to broker-owned generic compute payloads; crawler buffers, WASM linear memory and caller-owned datasets remain outside it. The v1.15.0 tag and GitHub Release are published; external package channels remain separate.
 
 ## v1.14.0 published release assessment
 

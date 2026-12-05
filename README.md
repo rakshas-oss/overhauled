@@ -1,10 +1,12 @@
-# Overhauled v1.15.0
+# Overhauled v1.16.0
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 library and broker service for admitting work, scheduling CPU workers, and selecting eligible CPU, GPU, or NPU execution paths. It is designed to work on CPU-only hosts as well as appropriately configured accelerator systems.
 
 > **Latest published release:** [v1.15.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.15.0) · Published 2026-12-04 UTC. The immutable tag and GitHub source archive are available; no binary assets are manually attached. External package-manager publication remains separate.
+>
+> **v1.16.0 candidate:** includes the merged bounded `crawl-fabric/1` coordinator, TLS 1.3 mTLS service and prepared-work scheduler adapter. CMake, Conan and root vcpkg metadata are prepared at 1.16.0; tagging and external package publication remain separate.
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -14,6 +16,18 @@
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
+
+## v1.16.0 distributed crawler coordination candidate
+
+The merged crawler-frontier implementation adds an opt-in Overhauled coordinator for YuKKi-OS workers:
+
+- **Bounded URL frontier:** canonicalization, allowlist enforcement, atomic batches, deduplication, pending/in-flight/unique caps, hostname lease pacing and bounded retries.
+- **TLS 1.3 mTLS service:** certificate-fingerprint-to-tenant/worker binding, bounded HTTP ingress, lease renewal, completion and expiry fencing through the versioned `crawl-fabric/1` contract.
+- **Worker dispatch adapter:** `CrawlWorkerDispatchAdapter` can submit application-prepared bounded work to the existing class-aware `ClassWorkerPool`, NUMA queues and `WorkerAdmissionBudget`, with heartbeat renewal while queued or executing.
+- **Clear data ownership:** YuKKi remains the only URL-fetch authority and keeps HTML, YCR1 extraction and optional YCE1 `--execute-wasm` page processing local. Overhauled receives URL metadata and lease lifecycle messages; it does not fetch URLs or receive page bodies.
+- **Compatibility:** the coordinator is opt-in, in-memory and separate from BRK1/BRK2. The default broker path and existing wire identities remain unchanged.
+
+The coordinator is not durable job storage and does not provide exactly-once execution. Lease expiry can reassign work. The scheduler adapter is a separate embedding API for already-prepared work; it does not automatically route crawler page fetches through the broker. See [Distributed crawler frontier](docs/CRAWL_FRONTIER.md) and [architecture](docs/ARCHITECTURE.md).
 
 ## v1.15.0 platform allocator release
 
@@ -40,6 +54,7 @@ The native Windows and macOS workflow passed broker builds, allocator/residency 
 - **CPU worker fabric:** isolated workload classes, queueing, Linux CPU/NUMA discovery and affinity where supported, plus bounded worker elasticity.
 - **Backend selection:** CPU-first policy with optional CUDA/TensorRT, Windows ARM64 Qualcomm QNN (Adreno GPU and Hexagon HTP/NPU), and Linux Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
 - **Reusable C++ components:** standalone fixed-memory crawler metrics and pairwise multivariate statistics libraries.
+- **Distributed crawler coordinator (opt-in):** bounded `crawl-fabric/1` URL leasing over TLS 1.3 mTLS, plus a distinct adapter for prepared application work on existing broker worker classes.
 - **Authenticated handoff ingress:** an optional TLS 1.3 mTLS HTTP listener accepts the dedicated prepare/chunks/activate endpoints and keeps certificate-to-tenant binding separate from signed sender and publisher verification.
 - **WASM handoff execution lane:** a dedicated 1–64 worker executor isolates deployment-control tasks from broker and crawler queues. Submission is non-blocking, queue count and caller-accounted retained bytes are bounded, saturation is rejected, callback exceptions are contained, and accepted work drains at shutdown. This is a scheduling boundary—not by itself an OS sandbox or a durable deployment store.
 
@@ -72,11 +87,21 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 - **Latest published release:** v1.15.0 (2026-12-04 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.15.0).
 - **Release assets:** the release has no manually attached binary assets; GitHub source archives are available.
-- **Release metadata:** CMake, Conan and root vcpkg version metadata are synchronized at 1.15.0 in the release source. This does not imply a Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
+- **Current candidate:** CMake, Conan and root vcpkg manifest are prepared at 1.16.0 for the merged crawler-frontier integration.
+- **Release metadata:** v1.15.0 metadata remains tied to the published release; the v1.16.0 candidate does not imply a Conan remote, vcpkg registry, Homebrew, Debian/RPM or other package publication.
 - **Historical tag note:** the older immutable v1.13.0 tag retains 1.12.0 metadata because its metadata synchronization merged after that tag was cut; it has not been rewritten.
 - **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
 
 
+
+## What's new in v1.16.0 (tag preparation; tag/release pending)
+
+- **Distributed crawler coordinator:** add an optional bounded in-memory `CrawlFrontier` and TLS 1.3 mTLS HTTP service for the versioned `crawl-fabric/1` API.
+- **Authenticated worker identities:** bind each client-certificate SHA-256 fingerprint to one tenant and worker ID; reject foreign identities and stale lease tokens.
+- **Queue and lease bounds:** atomically admit bounded URL batches, deduplicate normalized URLs, pace lease assignment by hostname, cap pending/in-flight/unique work, and fence expired leases before reassignment.
+- **Prepared-work dispatch:** add `CrawlWorkerDispatchAdapter` to send application-prepared work through the existing class-aware worker pool, NUMA queues and admission budget. Heartbeats cover queued and executing tasks.
+- **Ownership boundary:** YuKKi-OS retains URL fetching, page policy, YCR1 and optional worker-local YCE1 processing. The coordinator transports URL metadata and lease state only; HTML does not enter Overhauled.
+- **Compatibility and limits:** opt-in service, in-memory state, at-least-once lease semantics, no new BRK1/BRK2 fields or wire-identity changes. External registry/formula updates remain separate.
 
 ## What's new in v1.15.0 (published 2026-12-04 UTC)
 

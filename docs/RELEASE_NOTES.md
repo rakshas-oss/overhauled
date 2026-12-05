@@ -1,4 +1,25 @@
-## v1.15.0 (tag preparation; tag/release publication pending)
+## v1.16.0 (tag preparation; tag/release pending)
+Date: 2026-12-05
+
+### Distributed crawler frontier and prepared-work dispatch
+
+- Add the optional bounded `nvlink::crawler::CrawlFrontier` and its `crawl-fabric/1` URL/lease contract: normalized URL admission, atomic batches, deduplication, pending/in-flight/unique ceilings, hostname lease pacing, retries, expiry and fencing.
+- Add the TLS 1.3 mTLS HTTP coordinator and optional `crawl_frontier_httpd` service. Client leaf-certificate SHA-256 fingerprints bind requests to one configured tenant and worker ID; request headers do not independently authenticate identity.
+- Add `CrawlWorkerDispatchAdapter` for application-supplied prepared work on the existing `ClassWorkerPool`, worker classes, NUMA queues and `WorkerAdmissionBudget`. Heartbeats renew the lease while work is queued or executing.
+- Keep the coordinator separate from the broker TCP listener and BRK1/BRK2 framing. No page HTML, crawler request, or YCE1 processor is transferred into or executed by the coordinator.
+- Keep the service opt-in with `ENABLE_CRAWL_FRONTIER_HTTP=ON`; it requires Boost.JSON and OpenSSL TLS support. Default broker builds do not require the service dependencies.
+
+### Compatibility and operational limits
+
+- YuKKi-OS remains the only URL-fetch authority and retains URL normalization, DNS validation/pinning, robots policy, HTTP fetching, YCR1 extraction and optional worker-local YCE1 page processing.
+- The Overhauled coordinator transfers URL metadata and lease lifecycle only. Its `CrawlWorkerDispatchAdapter` is a separate API for prepared bounded application work; it does not automatically send crawler fetches through `ClassWorkerPool`.
+- Coordinator state is in-memory and is lost on restart. Expired leases can be reassigned, so processing is at-least-once; applications must make external side effects idempotent.
+- Existing BRK1/BRK2/WSM1/NXR1/MED1 wire identities and ordinary broker request paths remain unchanged.
+- The v1.16.0 entry prepares a new minor release after published v1.15.0. The immutable v1.15.0 tag is not rewritten. vcpkg registry, Homebrew formula and Conan remote publication remain separate, later validations.
+
+---
+
+## v1.15.0 (published 2026-12-04)
 Date: 2026-12-04
 
 ### Highlights
