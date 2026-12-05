@@ -8,7 +8,7 @@ broker's WSM1 path.
 
 ## Supported build configuration
 
-The integration is pinned and exercised in CI against **Wasmtime C API v51.0.0**
+The integration is pinned and exercised in CI against **Wasmtime C API v51.0.1**
 on Linux x86_64. Other Wasmtime versions and target platforms are not implied
 to be supported merely because their headers or libraries are discoverable.
 
@@ -44,7 +44,7 @@ Wasmtime installation is required.
 
 ## Wasmtime v51 API and regression coverage
 
-The supported CI lane pins Wasmtime C API **v51.0.0**. In this API, trap-message
+The supported CI lane pins Wasmtime C API **v51.0.1**. In this API, trap-message
 handling uses `wasm_name_t` and its `wasm_name_new_empty` /
 `wasm_name_delete` lifecycle. Do not use the nonexistent
 `wasm_message_new_empty` or `wasm_message_delete` symbols. Scalar

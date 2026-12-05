@@ -166,7 +166,7 @@ int main() {
     policy.wasmtime_available = true;
     policy.allow_trusted_shared_store_workloads = true;
     policy.engine = "wasmtime";
-    policy.engine_version = "51.0.0";
+    policy.engine_version = "51.0.1";
     policy.backend_id = "wasmtime-test";
     policy.available_capabilities = {"wasm-core-1"};
     policy.module_validator_until = [](const ModuleDescriptor&,

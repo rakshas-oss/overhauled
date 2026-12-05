@@ -307,7 +307,7 @@ Separately, Overhauled provides an opt-in native Wasmtime C API composition
 path through `ENABLE_WASM_RUNTIME=ON`. Applications using that API compile and
 compose core-Wasm modules inside the Overhauled process. This is an independent
 execution path, not an automatic YuKKi-OS handoff. Its CI-supported dependency
-is Wasmtime C API v51.0.0 on Linux x86_64. The initial runtime shares one Store
+is Wasmtime C API v51.0.1 on Linux x86_64. The initial runtime shares one Store
 and resource domain; it is not a complete multi-tenant sandbox. See [native
 Wasmtime runtime composition](docs/WASM_RUNTIME_COMPOSITION.md), [WSM1
 interoperability](docs/WASM_INTEROP.md), and the [YuKKi-OS composition
