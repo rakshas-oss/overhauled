@@ -270,6 +270,8 @@ CrawlFrontierResult CrawlFrontier::enqueue_batch(
     try {
         if (depth > impl_->config.max_depth) return CrawlFrontierResult::DepthLimit;
         if (values.empty()) return CrawlFrontierResult::Accepted;
+        if (values.size() > impl_->config.max_unique_urls)
+            return CrawlFrontierResult::UniqueUrlLimit;
 
         std::vector<std::pair<std::string, std::string>> normalized;
         normalized.reserve(values.size());
