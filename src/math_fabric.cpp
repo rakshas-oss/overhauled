@@ -175,16 +175,20 @@ Status norm_l2(ConstVectorView input, double& result) noexcept {
     return Status::ok;
 }
 
-Status matmul(ConstMatrixView lhs, ConstMatrixView rhs, MatrixView output) noexcept {
+Status prepare_matmul(ConstMatrixView lhs, ConstMatrixView rhs,
+                      MatrixView output, MatmulPlan& plan) noexcept {
+    plan = MatmulPlan{};
     if (lhs.columns != rhs.rows || output.rows != lhs.rows
-        || output.columns != rhs.columns)
-        return Status::shape_mismatch;
+        || output.columns != rhs.columns) {
+        plan.status = Status::shape_mismatch;
+        return plan.status;
+    }
     const auto a = validate_matrix(lhs);
-    if (a != Status::ok) return a;
+    if (a != Status::ok) { plan.status = a; return a; }
     const auto b = validate_matrix(rhs);
-    if (b != Status::ok) return b;
+    if (b != Status::ok) { plan.status = b; return b; }
     const auto o = validate_matrix_output(output);
-    if (o != Status::ok) return o;
+    if (o != Status::ok) { plan.status = o; return o; }
 
     const auto lhs_span = lhs.rows == 0 || lhs.columns == 0
         ? 0 : (lhs.rows - 1) * lhs.stride + lhs.columns;
@@ -194,21 +198,48 @@ Status matmul(ConstMatrixView lhs, ConstMatrixView rhs, MatrixView output) noexc
         ? 0 : (output.rows - 1) * output.stride + output.columns;
     const auto out_range = byte_range(output.data, out_span);
     if (overlaps(out_range, byte_range(lhs.data, lhs_span))
-        || overlaps(out_range, byte_range(rhs.data, rhs_span)))
+        || overlaps(out_range, byte_range(rhs.data, rhs_span))) {
+        plan.status = Status::invalid_argument;
+        return plan.status;
+    }
+    plan.lhs = lhs;
+    plan.rhs = rhs;
+    plan.output = output;
+    plan.status = Status::ok;
+    return plan.status;
+}
+
+Status matmul_tile(const MatmulPlan& plan, MatrixTile tile) noexcept {
+    if (plan.status != Status::ok) return plan.status;
+    if (tile.row_begin >= tile.row_end || tile.row_end > plan.output.rows
+        || tile.column_begin >= tile.column_end
+        || tile.column_end > plan.output.columns)
         return Status::invalid_argument;
 
-    for (std::size_t r = 0; r < output.rows; ++r) {
-        for (std::size_t c = 0; c < output.columns; ++c) {
-            if (!std::isfinite(static_cast<double>(product_sum(lhs, rhs, r, c))))
+    // Validate the entire tile before writing any element, so overflow cannot
+    // leave a partially updated tile. Different workers may safely own
+    // non-overlapping tiles of the same prepared plan.
+    for (std::size_t r = tile.row_begin; r < tile.row_end; ++r) {
+        for (std::size_t c = tile.column_begin; c < tile.column_end; ++c) {
+            if (!std::isfinite(static_cast<double>(
+                    product_sum(plan.lhs, plan.rhs, r, c))))
                 return Status::numeric_overflow;
         }
     }
-    for (std::size_t r = 0; r < output.rows; ++r) {
-        for (std::size_t c = 0; c < output.columns; ++c)
-            output.data[r * output.stride + c] =
-                static_cast<double>(product_sum(lhs, rhs, r, c));
+    for (std::size_t r = tile.row_begin; r < tile.row_end; ++r) {
+        for (std::size_t c = tile.column_begin; c < tile.column_end; ++c)
+            plan.output.data[r * plan.output.stride + c] =
+                static_cast<double>(product_sum(plan.lhs, plan.rhs, r, c));
     }
     return Status::ok;
+}
+
+Status matmul(ConstMatrixView lhs, ConstMatrixView rhs, MatrixView output) noexcept {
+    MatmulPlan plan;
+    const auto status = prepare_matmul(lhs, rhs, output, plan);
+    if (status != Status::ok) return status;
+    if (output.rows == 0 || output.columns == 0) return Status::ok;
+    return matmul_tile(plan, MatrixTile{0, output.rows, 0, output.columns});
 }
 
 
