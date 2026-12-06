@@ -2,6 +2,7 @@
 #include "sparse_lanczos.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -134,7 +135,8 @@ Status lanczos_largest_eigenpair(CsrMatrixView matrix,
 
     std::size_t basis_required = 0, square_required = 0;
     if (!checked_product(matrix.rows, options.max_iterations, basis_required)
-        || !checked_product(options.max_iterations, options.max_iterations, square_required))
+        || !checked_product(options.max_iterations, options.max_iterations, square_required)
+        || basis_required > kMaxLanczosBasisElements)
         return Status::invalid_argument;
     if (workspace.basis == nullptr || workspace.basis_capacity < basis_required
         || workspace.work == nullptr || workspace.work_capacity < matrix.rows
@@ -146,9 +148,11 @@ Status lanczos_largest_eigenpair(CsrMatrixView matrix,
         || workspace.eigenvectors_capacity < square_required)
         return Status::size_mismatch;
 
-    // Reject output overlap with any workspace or matrix storage before writes.
+    // All caller-owned buffers must be disjoint. This prevents aliasing from
+    // corrupting the Krylov basis or the matrix during a supposedly read-only solve.
     auto overlaps = [](const void* a, std::size_t ac, const void* b, std::size_t bc) noexcept {
         if (ac == 0 || bc == 0) return false;
+        if (a == nullptr || b == nullptr) return true;
         const auto ab = reinterpret_cast<std::uintptr_t>(a);
         const auto bb = reinterpret_cast<std::uintptr_t>(b);
         if (ac > std::numeric_limits<std::uintptr_t>::max() - ab
@@ -158,14 +162,26 @@ Status lanczos_largest_eigenpair(CsrMatrixView matrix,
     const std::size_t vec_bytes = matrix.rows * sizeof(double);
     const std::size_t basis_bytes = basis_required * sizeof(double);
     const std::size_t square_bytes = square_required * sizeof(double);
-    if (overlaps(eigenvector, vec_bytes, workspace.basis, basis_bytes)
-        || overlaps(eigenvector, vec_bytes, workspace.work, vec_bytes)
-        || overlaps(eigenvector, vec_bytes, workspace.alpha, options.max_iterations * sizeof(double))
-        || overlaps(eigenvector, vec_bytes, workspace.beta, options.max_iterations * sizeof(double))
-        || overlaps(eigenvector, vec_bytes, workspace.tridiagonal, square_bytes)
-        || overlaps(eigenvector, vec_bytes, workspace.eigenvectors, square_bytes))
-        return Status::invalid_argument;
-
+    const std::array<const void*, 9> pointers{{
+        eigenvector, workspace.basis, workspace.work, workspace.alpha, workspace.beta,
+        workspace.tridiagonal, workspace.eigenvectors, matrix.row_offsets,
+        matrix.column_indices
+    }};
+    const std::array<std::size_t, 9> byte_counts{{
+        vec_bytes, basis_bytes, vec_bytes, options.max_iterations * sizeof(double),
+        options.max_iterations * sizeof(double), square_bytes, square_bytes,
+        (matrix.rows + 1) * sizeof(std::size_t),
+        matrix.nonzeros * sizeof(std::uint32_t)
+    }};
+    for (std::size_t i = 0; i < pointers.size(); ++i) {
+        for (std::size_t j = i + 1; j < pointers.size(); ++j) {
+            if (overlaps(pointers[i], byte_counts[i], pointers[j], byte_counts[j]))
+                return Status::invalid_argument;
+        }
+        if (overlaps(pointers[i], byte_counts[i], matrix.values,
+                     matrix.nonzeros * sizeof(double)))
+            return Status::invalid_argument;
+    }
     // Deterministic nonzero starting vector, normalized with a scaled norm.
     std::uint64_t random_state = options.seed;
     double* q = workspace.basis;
