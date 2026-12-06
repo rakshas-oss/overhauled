@@ -2,6 +2,7 @@
 // Copyright (c) 2024 NVLink Placement Contributors
 #include "rtp_transport.h"
 
+#include <algorithm>
 #include <limits>
 #include <utility>
 
