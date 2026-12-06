@@ -215,3 +215,32 @@ cmake -S . -B build-cpu -DBUILD_TESTING=ON -DBUILD_BROKER=ON \\
 cmake --build build-cpu --target sparse_eigen_test sparse_lanczos_test --parallel
 ctest --test-dir build-cpu --output-on-failure -R '^sparse_(eigen|lanczos)_test$'
 ```
+
+
+## Optional CUDA sparse primitive (R3)
+
+When CMake detects a CUDA compiler and toolkit, Math Fabric also builds an
+optional single-device CSR SpMV primitive. The CPU implementation remains the
+portable reference and the CUDA-disabled build provides an explicit
+`unavailable` result rather than requiring CUDA at runtime.
+
+The CUDA operation validates canonical CSR input on the host, bounds combined
+temporary transfer storage to 512 MiB, uses temporary device buffers, and
+commits output only after the device result has been copied back and checked
+for finite values. It does not create a worker, alter the active device, call
+the scheduler, or touch crawler ingestion. CUDA hardware tests are skipped
+when no usable device is present.
+
+This is a GPU sparse-kernel foundation, **not yet a GPU Lanczos eigensolver**.
+A complete GPU eigensolver must keep Krylov vectors and reorthogonalization
+on-device across iterations; repeatedly copying vectors for each CPU Lanczos
+iteration would erase much of the acceleration and is deliberately not used.
+Benchmark crossover against CPU SpMV before enabling any automatic dispatch.
+
+CUDA build and test:
+
+```sh
+cmake -S . -B build-cuda -DBUILD_TESTING=ON -DENABLE_CUDA=ON
+cmake --build build-cuda --target sparse_eigen_test sparse_lanczos_test sparse_eigen_cuda_test --parallel
+ctest --test-dir build-cuda --output-on-failure -R '^sparse_(eigen|lanczos|eigen_cuda)_test$'
+```
