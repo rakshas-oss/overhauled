@@ -1,6 +1,8 @@
 # Benchmark Results & Analysis
 
-This document contains detailed benchmark results from NVLink-Aware Placement evaluation.
+This document contains historical benchmark results from an NVLink-aware placement evaluation.
+
+> **Scope and evidence boundary:** These figures describe the recorded placement workload and must not be presented as Math Fabric CPU-kernel results, proof of an implemented GPU/NPU Math Fabric adapter, or a universal performance guarantee. They are not the v1.17.0 Math Fabric acceptance baseline. For new comparisons, use the repeatable protocols in `benchmarks/README.md` and preserve raw reports, hardware/topology, compiler, build flags and repeated-trial dispersion. Treat modeled energy-per-operation figures as estimates, not measured power or OPEX.
 
 ## Executive Summary
 
