@@ -2,25 +2,25 @@
 
 ## Release state
 
-- **Latest published GitHub release:** [v1.16.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.16.0) (published 2026-12-05). The source release has no manually attached binary assets.
-- **Next tag-preparation CMake project version:** 1.17.0.
-- **Next tag-preparation Conan recipe version:** 1.17.0; no remote upload is claimed.
-- **Next tag-preparation root vcpkg manifest:** 1.17.0. The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
-- **Immutable-tag caveat:** v1.16.0 remains published and unchanged; v1.17.0 is a source-release candidate and has not been tagged or released.
+- **Latest published GitHub release:** [v1.17.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0) (published 2026-12-06). The source release has no manually attached binary assets.
+- **CMake project version:** 1.17.0.
+- **Conan recipe version:** 1.17.0; no remote upload is claimed.
+- **Root vcpkg manifest:** 1.17.0. The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
+- **Immutable-tag caveat:** v1.17.0 is published and immutable. Registry, formula and package-server publication are separate actions.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
 
-## v1.17.0 tag-preparation assessment
+## v1.17.0 published release assessment
 
-The v1.17.0 candidate integrates Math Fabric as an in-process computational subsystem. The public target is `Overhauled::math_fabric`; the umbrella header exposes allocation-free CPU reference kernels, the existing multivariate statistics API, capability-described backend selection and prepared matrix-tile execution.
+The published v1.17.0 release integrates Math Fabric as an in-process computational subsystem. The public target is `Overhauled::math_fabric`; the umbrella header exposes allocation-free CPU reference kernels, the existing multivariate statistics API, capability-described backend selection and prepared matrix-tile execution.
 
 Backend selection is a capability filter over a caller-owned list of initialized backends, not a predictive cost model. It checks operation, scalar type, memory domains, alignment, strides, asynchronous execution, peer memory and mixed-domain support. A preferred backend is selected only when it satisfies the request; mandatory preference fails closed. Selection does not instantiate backends, migrate/copy buffers, or promise that an accelerator adapter exists.
 
-Prepared matrix plans validate matrix views and output overlap before execution. Callers may dispatch disjoint tiles to the existing worker fabric; the plan itself creates no thread pool, broker hop, hidden synchronization or allocation. The initial CPU kernels remain synchronous, deterministic reference operations. The candidate does not claim physical accelerator execution or alter BRK1/BRK2/WSM1/NXR1/MED1 identities.
+Prepared matrix plans validate matrix views and output overlap before execution. Callers may dispatch disjoint tiles to the existing worker fabric; the plan itself creates no thread pool, broker hop, hidden synchronization or allocation. The initial CPU kernels remain synchronous, deterministic reference operations. The release does not claim physical accelerator execution or alter BRK1/BRK2/WSM1/NXR1/MED1 identities.
 
 Adversarial tests cover invalid pointers and dimensions, stride/address overflow, non-finite inputs, arithmetic overflow, overlapping buffers, out-of-range tiles, missing backend capabilities and strict no-fallback requests. The standalone microbenchmark is opt-in and CPU-only; it reports direct kernel timings but is not a broker, GPU/NPU or end-to-end application benchmark.
 
-CMake, Conan and the root vcpkg manifest are aligned to 1.17.0. External package registries and the separately maintained 1.6.0 vcpkg/Homebrew baseline are not advanced by this candidate. The v1.16.0 source release remains immutable.
+CMake, Conan and the root vcpkg manifest are aligned to 1.17.0. External package registries and the separately maintained 1.6.0 vcpkg/Homebrew baseline are not advanced by this GitHub source release. The v1.17.0 tag and GitHub Release are published and immutable.
 
 
 ## v1.16.0 published release assessment
@@ -99,6 +99,9 @@ The v1.12.0 tag and GitHub Release were published on 2026-12-01. No binary asset
 
 ## Published release history
 
+- v1.17.0 — published 2026-12-06; in-process Math Fabric API, prepared matrix-tile execution, adversarial validation and opt-in CPU microbenchmark. No manually attached binary assets; external package publication remains separate.
+- v1.16.0 — published 2026-12-05; opt-in bounded distributed crawler frontier coordinator, TLS 1.3 mTLS service and prepared-work dispatch adapter.
+- v1.15.0 — published 2026-12-04; Windows/MSVC payload placement and macOS resident-page verification backend.
 - v1.13.0 — published 2026-12-04; opt-in TLS 1.3 mTLS HTTP ingress for signed WASM handoff, with bounded sessions and tenant-to-certificate/sender binding.
 - v1.12.0 — published 2026-12-01; deadline-aware handoff activation and bounded supervised worker-process primitive.
 

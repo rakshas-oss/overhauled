@@ -1,6 +1,6 @@
 # Benchmarks
 
-## Math Fabric CPU reference microbenchmark
+## Math Fabric CPU reference microbenchmark (v1.17.0)
 
 The optional `math_fabric_benchmark` isolates the in-process CPU reference
 kernels. It is disabled in normal builds and adds no runtime dependency or
