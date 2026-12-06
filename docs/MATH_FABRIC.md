@@ -1,5 +1,7 @@
 # Math Fabric in Overhauled
 
+Math Fabric is included in the published [Overhauled v1.17.0 release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0).
+
 Math Fabric is an in-process computational subsystem of Overhauled, not a
 separate service, broker, scheduler, or required runtime process. Its public
 CMake target is `Overhauled::math_fabric` and its umbrella header is
