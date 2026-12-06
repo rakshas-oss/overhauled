@@ -89,6 +89,16 @@ int main() {
                                     {untouched.data(), 2}) == Status::numeric_overflow);
     assert((untouched == std::array<double, 2>{{17.0, 19.0}}));
 
+    // Null non-empty vector views are rejected before pointer dereference.
+    double null_sentinel = 41.0;
+    assert(nvlink::math_fabric::add({nullptr, 1}, {b.data(), 1},
+                                    {&null_sentinel, 1}) == Status::invalid_argument);
+    assert(null_sentinel == 41.0);
+    assert(nvlink::math_fabric::add({a.data(), 1}, {b.data(), 1},
+                                    {nullptr, 1}) == Status::invalid_argument);
+    assert(nvlink::math_fabric::norm_l2({nullptr, 1}, scalar)
+           == Status::invalid_argument);
+
     // Non-finite input and scalar arguments fail before output writes.
     std::array<double, 2> non_finite{{1.0, std::numeric_limits<double>::quiet_NaN()}};
     assert(nvlink::math_fabric::add({non_finite.data(), 2}, {ones.data(), 2},
