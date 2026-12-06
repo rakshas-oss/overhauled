@@ -10,7 +10,7 @@ int main() {
     // A = [2 -1 0; -1 2 -1; 0 -1 2], lambda_max = 2 + sqrt(2).
     const std::array<std::size_t, 4> offsets{{0, 2, 5, 7}};
     const std::array<std::uint32_t, 7> columns{{0, 1, 0, 1, 2, 1, 2}};
-    const std::array<double, 7> values{{2, -1, -1, 2, -1, -1, 2}};
+    std::array<double, 7> values{{2, -1, -1, 2, -1, -1, 2}};
     const CsrMatrixView matrix{offsets.data(), columns.data(), values.data(), 3, 3, 7};
 
     CudaLanczosOptions options;
@@ -49,6 +49,13 @@ int main() {
     if (cuda_lanczos_largest_eigenpair(matrix, too_small, unchanged.data(),
         unchanged.size(), rejected) != CudaStatus::resource_limit) return 7;
     if (unchanged != std::array<double, 3>{{17.0, 17.0, 17.0}}) return 8;
+
+    // Reject output that aliases the caller-owned CSR matrix.
+    const auto matrix_values_before = values;
+    LanczosResult aliased_result;
+    if (cuda_lanczos_largest_eigenpair(matrix, options, values.data(), 3,
+        aliased_result) != CudaStatus::invalid_argument) return 9;
+    if (values != matrix_values_before) return 10;
 
     // Resource-limit behavior is testable even on toolkit-only runners.
     if (!cuda_spmv_available()) return 77;
