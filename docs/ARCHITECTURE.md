@@ -27,20 +27,36 @@ durations and fixed 64-bucket log2 histograms. P50/P95/P99 values are bucket
 upper bounds, not exact quantiles. Integer overflow and self-merge are
 rejected without partial mutation. See [Crawler metric aggregation](CRAWLER_METRICS.md).
 
-## Multivariate stream aggregation library
+## Math Fabric computational subsystem
 
-The standalone Overhauled::multivariate_stats C++17 target maintains bounded
-online pairwise covariance and Pearson correlation for up to 32 normalized
-dimensions. Each pair has its own sample count and co-moment; absent values
+The in-process `Overhauled::math_fabric` target is the computational subsystem
+for CPU-first numerical operations. It exposes allocation-free vector
+arithmetic, dot product, L2 norm, and strided row-major matrix multiplication.
+It also re-exports the existing bounded online pairwise covariance and Pearson
+correlation API for up to 32 normalized dimensions through `math_fabric.h`;
+the original `Overhauled::multivariate_stats` target remains installed for
+compatibility. Each pair has its own sample count and co-moment; absent values
 are omitted for that pair rather than treated as zero. Snapshots therefore
 carry pair counts so consumers can interpret cells with different sample
 sizes.
 
 Use one fixed-memory accumulator per worker or NUMA shard, then merge at a
-controlled barrier. The library does not provide internal synchronization,
-ingest untrusted streams, establish source provenance, add a BRK operation or
-dispatch calculations to GPU/NPU. The YuKKi-OS NDJSON decoder and application
-admission/backpressure remain outside this C++ library. See
+controlled barrier. Kernels accept caller-owned buffers, validate dimensions
+and finite inputs, and reject unsafe overlap or numeric overflow before
+mutating outputs. They do not allocate, create worker threads, ingest
+untrusted streams, establish source provenance, add a BRK operation or
+implicitly dispatch calculations to GPU/NPU. A prepared `MatmulPlan` validates matrix views once and supports disjoint
+`MatrixTile` callbacks. Callers can submit tiles to the existing class-aware
+worker pool; the plan adds no new scheduler, broker operation, queue, or
+protocol hop. The caller must keep the plan and buffers alive until all tiles
+finish and must never submit overlapping output regions. YuKKi-OS may use its
+opt-in per-thread Lorenz signal only to break exact ties between equally loaded
+crawler admission lanes; it cannot override queue pressure, NUMA locality,
+deadlines, backend capability, or device residency. Math Fabric remains
+deterministic and does not depend on the chaos engine.
+YuKKi-OS continues to own distributed workload semantics, source admission,
+deadlines and advisory locality hints. See
+[Math Fabric](MATH_FABRIC.md) and
 [Multivariate stream aggregation](MULTIVARIATE_STREAMS.md).
 
 ## 1. System boundary

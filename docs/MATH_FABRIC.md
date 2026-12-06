@@ -1,0 +1,114 @@
+# Math Fabric in Overhauled
+
+Math Fabric is an in-process computational subsystem of Overhauled, not a
+separate service, broker, scheduler, or required runtime process. Its public
+CMake target is `Overhauled::math_fabric` and its umbrella header is
+`math_fabric.h`.
+
+## Heterogeneous execution model
+
+Math Fabric is a capability-described execution fabric, not a CPU abstraction
+that every accelerator must emulate. The direct CPU kernels below are a
+reference implementation and a convenient host path; they are not the
+architectural center of the subsystem.
+
+The backend contract exposes:
+
+- Backend identity and explicit operation, scalar-type, and memory-domain
+  capability masks.
+- Per-backend alignment, strided-tensor, asynchronous-execution, peer-memory,
+  and mixed-memory-domain capabilities.
+- Non-owning buffer descriptors with memory domain, device ordinal, opaque
+  native handle, host address where applicable, and an explicit lifetime
+  owner token.
+- A generic invocation descriptor whose dimensions and operation parameters
+  remain backend-defined.
+- Allocation-free selection over a caller-owned backend list, with optional
+  preferred-backend and strict no-fallback policies.
+
+A CUDA backend can retain CUDA device pointers and stream semantics; an NPU
+backend can retain its native allocations and queue model; a WASM backend can
+use linear-memory offsets/handles. Math Fabric does not map, stage, migrate, or
+copy these buffers during selection. The selected backend owns execution and
+must honor the descriptors' lifetime and memory-domain contracts. Mixed
+host/device or peer-memory operations are advertised explicitly rather than
+assumed.
+
+The backend interface is an extension seam in this change, not a claim that
+CUDA, TensorRT, QNN, Ethos-U85, or WASM adapters are already implemented.
+Only register adapters that exist, are initialized, and can truthfully report
+their capabilities. If a requested device backend is mandatory, set
+`require_preferred_kind`; selection then fails closed instead of silently
+routing to CPU. If fallback is permitted, it remains an explicit caller policy.
+
+## Initial CPU reference kernel set
+
+The first integrated CPU slice provides allocation-free C++17 primitives:
+
+- Element-wise vector addition, subtraction and Hadamard multiplication.
+- Scalar vector scaling.
+- Dot product and numerically stable L2 norm.
+- Row-major matrix multiplication with explicit dimensions and strides.
+- Existing pairwise multivariate stream statistics through the umbrella header.
+
+These direct APIs operate on caller-owned host buffers. They do not allocate,
+create worker threads, enqueue broker work, or alter the existing BRK1/BRK2,
+WSM1, NXR1 or MED1 protocols. No SIMD, CUDA, TensorRT, QNN or NPU execution is
+claimed by this initial CPU implementation.
+
+## Safety and numerical contract
+
+CPU views must describe valid caller-owned storage. Present inputs must be
+finite. Dimension, stride, pointer-range and output-overlap checks are performed
+before execution. Exact in-place aliases are supported for element-wise vector
+operations; partial overlap is rejected. Matrix multiplication requires
+disjoint output storage. Operations validate their complete result before
+writing, so invalid input or numeric overflow does not leave a partially
+updated output buffer.
+
+Backend buffer descriptors are non-owning: callers keep allocations, queues,
+and device contexts alive through completion. The fabric does not infer that
+a host address is valid for a device backend. A backend must reject unsupported
+domains or layouts rather than reinterpret a foreign pointer.
+
+The CPU API is synchronous and allocation-free. A `MatmulPlan` validates
+matrix views once and exposes disjoint `MatrixTile` execution. Callers may
+submit those tiles to the existing Overhauled worker pool and keep the plan and
+buffers alive until all callbacks complete. Tiles must not overlap in output;
+the plan adds no worker pool, broker hop, allocation, or hidden synchronization.
+Use one `MultivariateAccumulator` per worker or NUMA shard and merge at an
+existing synchronization barrier; do not add a shared hot lock.
+
+YuKKi-OS may use its optional thread-local Lorenz signal to break ties between
+equally loaded crawler lanes. That signal is not a tile-cost estimate and must
+not override queue pressure, explicit NUMA affinity, device residency, backend
+capability, or deadlines. Math Fabric itself remains deterministic and does not
+depend on the chaos engine. A caller may use the same tie-break signal when
+choosing among equivalent tile workers, but it must remain outside numerical
+kernels and be disabled unless benchmarks show a benefit.
+
+## YuKKi-OS boundary
+
+YuKKi-OS remains responsible for distributed workload semantics, source and
+dataset admission, logical affinity, deadlines, and advisory NUMA hints.
+Overhauled owns local execution, backend selection, and Math Fabric kernels.
+YuKKi-OS may request a backend preference and placement constraints through a
+future explicitly versioned contract; Overhauled validates those requests
+against locally registered capabilities. This change adds no broker opcode,
+wire field, scheduler hop, or protocol dependency.
+
+## Build and test
+
+```sh
+cmake -S . -B build-cpu -DBUILD_TESTING=ON -DBUILD_BROKER=ON \
+  -DENABLE_CUDA=OFF -DENABLE_TENSORRT=OFF
+cmake --build build-cpu --target math_fabric_test --parallel
+ctest --test-dir build-cpu --output-on-failure -R '^math_fabric_test$'
+```
+
+The backend-selection tests use capability stubs to verify device-domain
+matching, alignment/feature requirements, preferred-backend selection, and
+strict no-fallback behavior. They do not claim hardware execution. The
+existing `Overhauled::multivariate_stats` target remains installed for source
+and build compatibility. New consumers should link
+`Overhauled::math_fabric`, which re-exports the statistics dependency.

@@ -81,6 +81,15 @@ add_library(Overhauled::crawler_metrics ALIAS crawler_metrics)
 add_library(multivariate_stats src/multivariate_stats.cpp)
 add_library(Overhauled::multivariate_stats ALIAS multivariate_stats)
 
+# Math Fabric is an in-process, CPU-first computational library. It reuses the
+# established stream-statistics component and does not add a broker or scheduler.
+add_library(math_fabric src/math_fabric.cpp)
+add_library(Overhauled::math_fabric ALIAS math_fabric)
+target_include_directories(math_fabric PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(math_fabric PUBLIC multivariate_stats)
+
 add_library(crawl_fabric src/crawl_fabric.cpp)
 add_library(Overhauled::crawl_fabric ALIAS crawl_fabric)
 target_include_directories(crawl_fabric PUBLIC
@@ -106,6 +115,9 @@ if(BUILD_TESTING)
     target_link_libraries(crawl_fabric_test PRIVATE crawl_fabric)
     add_test(NAME crawl_fabric_test COMMAND crawl_fabric_test)
 
+    add_executable(math_fabric_test tests/math_fabric_test.cpp)
+    target_link_libraries(math_fabric_test PRIVATE Overhauled::math_fabric)
+    add_test(NAME math_fabric_test COMMAND math_fabric_test)
 endif()
 
 set(HAS_CUDA OFF)
@@ -179,7 +191,7 @@ if(HAS_CUBLAS)
     target_link_libraries(adi_server PUBLIC CUDA::cublas)
 endif()
 
-set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats crawl_fabric nvlink_placement adi_server)
+set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats math_fabric crawl_fabric nvlink_placement adi_server)
 if(ENABLE_CRAWL_FRONTIER_HTTP)
     list(APPEND OVERHAULED_INSTALL_TARGETS crawl_frontier)
 endif()
