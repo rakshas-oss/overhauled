@@ -102,6 +102,54 @@ int main() {
     }
 
     {
+        auto make_fragment_packet = [](std::uint16_t sequence, std::uint32_t timestamp,
+                                       std::uint32_t offset, std::vector<std::uint8_t> payload,
+                                       bool marker) {
+            Packet packet;
+            packet.marker = marker;
+            packet.payload_type = 96;
+            packet.sequence_number = sequence;
+            packet.timestamp = timestamp;
+            packet.ssrc = 77;
+            YkrfFragment fragment;
+            fragment.frame_offset = offset;
+            fragment.frame_length = 6;
+            fragment.payload = std::move(payload);
+            std::string fragment_error;
+            assert(encode_ykrf_fragment(fragment, &packet.payload, &fragment_error));
+            return packet;
+        };
+
+        YkrfReassembler reassembler(64);
+        assert(reassembler.valid());
+        std::vector<std::uint8_t> completed;
+        bool is_complete = false;
+        const auto first = make_fragment_packet(10, 900, 0, {1, 2}, false);
+        const auto middle = make_fragment_packet(11, 900, 2, {3, 4}, false);
+        const auto last = make_fragment_packet(12, 900, 4, {5, 6}, true);
+        assert(reassembler.push_packet(last, &completed, &is_complete, &error));
+        assert(!is_complete);
+        assert(reassembler.push_packet(last, &completed, &is_complete, &error));
+        assert(!is_complete); // exact retransmission is idempotent
+        assert(reassembler.push_packet(middle, &completed, &is_complete, &error));
+        assert(!is_complete);
+        assert(reassembler.push_packet(first, &completed, &is_complete, &error));
+        assert(is_complete);
+        assert((completed == std::vector<std::uint8_t>{1, 2, 3, 4, 5, 6}));
+
+        YkrfReassembler overlap_reassembler(64);
+        const auto base = make_fragment_packet(20, 901, 0, {1, 2, 3, 4}, false);
+        const auto overlap = make_fragment_packet(21, 901, 2, {3, 4, 5, 6}, true);
+        assert(overlap_reassembler.push_packet(base, &completed, &is_complete, &error));
+        assert(!overlap_reassembler.push_packet(overlap, &completed, &is_complete, &error));
+        assert(error == "YKRF fragments overlap");
+
+        YkrfReassembler invalid_limit(0);
+        assert(!invalid_limit.valid());
+        assert(!invalid_limit.push_packet(first, &completed, &is_complete, &error));
+    }
+
+    {
         SenderReport report;
         report.ssrc = 7;
         report.ntp_timestamp = 0x123456789abcdef0ULL;
