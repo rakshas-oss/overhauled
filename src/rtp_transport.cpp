@@ -78,10 +78,11 @@ bool encode_packet(const Packet& packet, std::vector<std::uint8_t>* out,
         return fail(error, "RTP payload size overflow");
     }
     total += packet.payload.size();
-    if (packet.padding_bytes > std::numeric_limits<std::size_t>::max() - total) {
+    const std::size_t padding_bytes = packet.padding_bytes;
+    if (padding_bytes > std::numeric_limits<std::size_t>::max() - total) {
         return fail(error, "RTP padding size overflow");
     }
-    total += packet.padding_bytes;
+    total += padding_bytes;
     if (total > max_datagram_bytes || total > 65535) {
         return fail(error, "RTP packet exceeds configured datagram limit");
     }
