@@ -82,6 +82,13 @@ add_library(Overhauled::crawler_metrics ALIAS crawler_metrics)
 add_library(multivariate_stats src/multivariate_stats.cpp)
 add_library(Overhauled::multivariate_stats ALIAS multivariate_stats)
 
+# Standards-based RTP/RTCP packet codec plus the bounded YKRF/1 YKMC fragment envelope.
+add_library(media_transport src/rtp_transport.cpp)
+add_library(Overhauled::media_transport ALIAS media_transport)
+target_include_directories(media_transport PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
 # Math Fabric is an in-process, CPU-first computational library. It reuses the
 # established stream-statistics component and does not add a broker or scheduler.
 add_library(math_fabric src/math_fabric.cpp)
@@ -119,6 +126,10 @@ if(BUILD_TESTING)
     add_executable(math_fabric_test tests/math_fabric_test.cpp)
     target_link_libraries(math_fabric_test PRIVATE Overhauled::math_fabric)
     add_test(NAME math_fabric_test COMMAND math_fabric_test)
+
+    add_executable(rtp_transport_test tests/rtp_transport_test.cpp)
+    target_link_libraries(rtp_transport_test PRIVATE Overhauled::media_transport)
+    add_test(NAME rtp_transport_test COMMAND rtp_transport_test)
 endif()
 
 # Standalone diagnostic benchmark; off by default and never linked into runtime targets.
@@ -198,7 +209,7 @@ if(HAS_CUBLAS)
     target_link_libraries(adi_server PUBLIC CUDA::cublas)
 endif()
 
-set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats math_fabric crawl_fabric nvlink_placement adi_server)
+set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats math_fabric media_transport crawl_fabric nvlink_placement adi_server)
 if(ENABLE_CRAWL_FRONTIER_HTTP)
     list(APPEND OVERHAULED_INSTALL_TARGETS crawl_frontier)
 endif()

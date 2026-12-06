@@ -41,6 +41,16 @@ claim CUDA, TensorRT, QNN, Ethos-U85 or WASM Math Fabric adapters, and does not
 add a broker opcode, protocol field, hidden scheduler, worker pool or
 copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md) and
 [versioning](docs/VERSIONING.md).
+## Optional RTP/RTCP media transport
+
+Overhauled includes the standalone CPU-only `Overhauled::media_transport`
+codec for RTP v2 packets, YKRF/1 media-frame fragments and compound RTCP sender
+reports. It is wire-compatible with the matching YuKKi-OS RTP envelope.
+
+YKRF/1 is a project-specific dynamic-payload envelope for complete YKMC/MED1
+frames. It does not claim codec-specific H.264, H.265, Opus or AV1 RTP
+packetization. SRTP, RTSP, feedback-driven congestion control and HLS/DASH/CMAF
+muxing are not included. See [media transport documentation](docs/MEDIA_TRANSPORT.md).
 ## v1.16.0 distributed crawler coordination release
 
 The merged crawler-frontier implementation adds an opt-in Overhauled coordinator for YuKKi-OS workers:
