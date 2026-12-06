@@ -39,13 +39,17 @@ jobs:
             -DENABLE_NVLINK_HARDWARE_TESTS=OFF \
             -DENABLE_TENSORRT=OFF \
             -DBUILD_BROKER=ON \
-            -DBUILD_TESTING=ON
+            -DBUILD_TESTING=ON \
+            -DBUILD_BENCHMARKS=ON
 
       - name: Build with Parallel Jobs
         run: cmake --build build-asan --parallel $(nproc)
 
       - name: Run CTest Conformance Suite
         run: ctest --test-dir build-asan --output-on-failure --timeout 180
+
+      - name: Smoke Math Fabric CPU microbenchmark (no timing threshold)
+        run: ./build-asan/math_fabric_benchmark --iterations 1
 
       - name: Validate dataset-driven BRK2 benchmark adapter
         run: |

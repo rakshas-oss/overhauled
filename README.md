@@ -1,4 +1,4 @@
-# Overhauled v1.16.0
+# Overhauled v1.17.0 (release candidate)
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
@@ -9,14 +9,38 @@
 > **Paired YuKKi-OS release:** [v6.27.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.27.0) · Published 2026-12-05 UTC. The distributed crawler integration is included in both published source releases.
 
 
+> **Next source-release candidate:** v1.17.0 integrates the Math Fabric execution contract and prepared matrix-tile API. CMake, Conan and the root vcpkg manifest are synchronized to 1.17.0 on the candidate branch; the latest published release remains v1.16.0. No external package publication is implied.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release](https://img.shields.io/badge/Release-v1.16.0-blueviolet)](https://github.com/rakshas-oss/overhauled/releases/tag/v1.16.0)
+[![Release candidate](https://img.shields.io/badge/Release%20candidate-v1.17.0-blueviolet)](docs/VERSIONING.md)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
+## v1.17.0 Math Fabric computational subsystem (source-release candidate)
+
+The merged Math Fabric integration adds a direct in-process API and an explicit
+capability-described backend seam:
+
+- **CPU reference kernels:** allocation-free vector add/subtract/Hadamard,
+  scaling, dot product, L2 norm and strided row-major matrix multiplication.
+- **Prepared tile execution:** validate a `MatmulPlan` once, then let callers
+  submit disjoint output `MatrixTile` regions to the existing worker pool.
+- **Heterogeneous contract:** backend descriptors expose operation, scalar,
+  memory-domain, alignment, stride, async, peer-memory and mixed-domain support.
+  Selection does not copy or migrate buffers and can enforce strict no-fallback.
+- **Adversarial validation and benchmark:** cover malformed views, non-finite
+  values, overlap, arithmetic overflow, invalid tiles and missing capabilities.
+  An opt-in standalone CPU microbenchmark is built only with
+  `BUILD_BENCHMARKS=ON`.
+
+The CPU kernels are a synchronous host reference path. This candidate does not
+claim CUDA, TensorRT, QNN, Ethos-U85 or WASM Math Fabric adapters, and does not
+add a broker opcode, protocol field, hidden scheduler, worker pool or
+copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md) and
+[versioning](docs/VERSIONING.md).
 ## v1.16.0 distributed crawler coordination release
 
 The merged crawler-frontier implementation adds an opt-in Overhauled coordinator for YuKKi-OS workers:

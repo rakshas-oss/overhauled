@@ -89,6 +89,60 @@ int main() {
                                     {untouched.data(), 2}) == Status::numeric_overflow);
     assert((untouched == std::array<double, 2>{{17.0, 19.0}}));
 
+    // Null non-empty vector views are rejected before pointer dereference.
+    double null_sentinel = 41.0;
+    assert(nvlink::math_fabric::add({nullptr, 1}, {b.data(), 1},
+                                    {&null_sentinel, 1}) == Status::invalid_argument);
+    assert(null_sentinel == 41.0);
+    assert(nvlink::math_fabric::add({a.data(), 1}, {b.data(), 1},
+                                    {nullptr, 1}) == Status::invalid_argument);
+    assert(nvlink::math_fabric::norm_l2({nullptr, 1}, scalar)
+           == Status::invalid_argument);
+
+    // Non-finite input and scalar arguments fail before output writes.
+    std::array<double, 2> non_finite{{1.0, std::numeric_limits<double>::quiet_NaN()}};
+    assert(nvlink::math_fabric::add({non_finite.data(), 2}, {ones.data(), 2},
+                                    {untouched.data(), 2}) == Status::invalid_argument);
+    assert((untouched == std::array<double, 2>{{17.0, 19.0}}));
+    assert(nvlink::math_fabric::scale({a.data(), 2},
+                                      std::numeric_limits<double>::infinity(),
+                                      {untouched.data(), 2}) == Status::invalid_argument);
+    assert((untouched == std::array<double, 2>{{17.0, 19.0}}));
+
+    // Partial input/output overlap is rejected without corrupting the source.
+    std::array<double, 4> overlapping{{1.0, 2.0, 3.0, 4.0}};
+    const auto overlap_before = overlapping;
+    assert(nvlink::math_fabric::add({overlapping.data(), 3}, {b.data(), 3},
+                                    {overlapping.data() + 1, 3}) == Status::invalid_argument);
+    assert(overlapping == overlap_before);
+
+    // Conversion of an extended-precision dot result to double is checked.
+    std::array<double, 1> max_value{{std::numeric_limits<double>::max()}};
+    std::array<double, 1> two{{2.0}};
+    double overflow_result = 123.0;
+    assert(nvlink::math_fabric::dot({max_value.data(), 1}, {two.data(), 1},
+                                   overflow_result) == Status::numeric_overflow);
+    assert(overflow_result == 123.0);
+
+    // Matrix overflow must leave the caller's output sentinel untouched.
+    std::array<double, 1> matrix_lhs{{std::numeric_limits<double>::max()}};
+    std::array<double, 1> matrix_rhs{{2.0}};
+    std::array<double, 1> matrix_output{{77.0}};
+    assert(nvlink::math_fabric::matmul({matrix_lhs.data(), 1, 1, 1},
+                                       {matrix_rhs.data(), 1, 1, 1},
+                                       {matrix_output.data(), 1, 1, 1})
+           == Status::numeric_overflow);
+    assert(matrix_output[0] == 77.0);
+
+    // Reject impossible dimension/stride spans before dereferencing input memory.
+    const auto largest = std::numeric_limits<std::size_t>::max();
+    nvlink::math_fabric::MatmulPlan invalid_plan;
+    assert(nvlink::math_fabric::prepare_matmul(
+        {matrix_lhs.data(), largest, 1, 2},
+        {matrix_rhs.data(), 1, 1, 1},
+        {matrix_output.data(), largest, 1, 1},
+        invalid_plan) == Status::invalid_argument);
+
     assert(nvlink::math_fabric::add({a.data(), 2}, {b.data(), 3},
                                     {out.data(), 4}) == Status::size_mismatch);
     assert(nvlink::math_fabric::dot({a.data(), 2}, {b.data(), 3}, scalar)
@@ -136,6 +190,11 @@ int main() {
     assert(select_backend(backends, 2, request, selected) == Status::ok);
     assert(selected == &cuda);
 
+    // A null backend array with a non-zero count is rejected and clears output.
+    selected = &cpu;
+    assert(select_backend(nullptr, 1, request, selected) == Status::invalid_argument);
+    assert(selected == nullptr);
+
     request.require_preferred_kind = true;
     assert(select_backend(backends, 2, request, selected) == Status::ok);
     // Neither registered backend advertises accelerator_device. Even with
@@ -146,6 +205,12 @@ int main() {
     assert(selected == nullptr); // strict device policy never silently falls back
     request.require_preferred_kind = false;
     assert(select_backend(backends, 2, request, selected) == Status::backend_unavailable);
+
+    request.require_preferred_kind = true;
+    request.prefer_kind = false;
+    assert(select_backend(backends, 2, request, selected) == Status::invalid_argument);
+    request.require_preferred_kind = false;
+    request.prefer_kind = false;
     // Relax the device requirement and optional execution features; with no
     // backend preference the ordinary CPU reference path is now eligible.
     request.required_memory_domains = memory_domain_bit(MemoryDomain::host);

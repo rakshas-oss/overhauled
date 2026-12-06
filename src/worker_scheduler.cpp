@@ -79,12 +79,9 @@ bool WorkerAdmissionBudget::try_acquire(std::size_t payload_bytes) noexcept {
 }
 
 void WorkerAdmissionBudget::release(std::size_t payload_bytes) noexcept {
-    std::size_t requests = outstanding_requests_.load(std::memory_order_relaxed);
-    while (requests > 0 &&
-           !outstanding_requests_.compare_exchange_weak(
-               requests, requests - 1, std::memory_order_acq_rel,
-               std::memory_order_relaxed)) {}
-
+    // Clear the retained-payload reservation before publishing the request
+    // slot as available. Observers that see zero outstanding requests can
+    // then rely on all completed releases having cleared their byte charges.
     std::size_t bytes = outstanding_payload_bytes_.load(std::memory_order_relaxed);
     for (;;) {
         const std::size_t next = payload_bytes > bytes ? 0 : bytes - payload_bytes;
@@ -92,6 +89,12 @@ void WorkerAdmissionBudget::release(std::size_t payload_bytes) noexcept {
                 bytes, next, std::memory_order_acq_rel,
                 std::memory_order_relaxed)) break;
     }
+
+    std::size_t requests = outstanding_requests_.load(std::memory_order_relaxed);
+    while (requests > 0 &&
+           !outstanding_requests_.compare_exchange_weak(
+               requests, requests - 1, std::memory_order_acq_rel,
+               std::memory_order_relaxed)) {}
 }
 
 std::size_t WorkerAdmissionBudget::outstanding_requests() const noexcept {

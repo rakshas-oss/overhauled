@@ -1,4 +1,33 @@
-# Worker-fabric saturation benchmark
+# Benchmarks
+
+## Math Fabric CPU reference microbenchmark
+
+The optional `math_fabric_benchmark` isolates the in-process CPU reference
+kernels. It is disabled in normal builds and adds no runtime dependency or
+broker/worker path:
+
+```sh
+cmake -S . -B build-math-bench -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF -DBUILD_BROKER=OFF -DBUILD_BENCHMARKS=ON \
+  -DENABLE_CUDA=OFF -DENABLE_TENSORRT=OFF
+cmake --build build-math-bench --target math_fabric_benchmark --parallel
+./build-math-bench/math_fabric_benchmark --iterations 50
+```
+
+It reports median and minimum nanoseconds per call across repeated samples for
+vector add/dot/norm at 64, 1,024, 16,384 and 65,536 elements, and direct versus
+prepared matrix multiplication at 16, 32 and 64 square dimensions. Inputs,
+outputs, and matrix plans are created before the timed loops. The measurement
+includes public API validation cost for each direct call. Results are CPU-only
+microbenchmarks; they do not test registered hardware adapters, broker
+scheduling, crawler workloads, energy use or end-to-end application throughput.
+
+Use the same machine, compiler, optimization flags, CPU power profile and
+iteration count for before/after comparisons. Retain raw output and report
+sample dispersion; do not make cross-host or accelerator claims from these
+numbers.
+
+## Worker-fabric saturation benchmark
 
 The mixed-class benchmark compares five configurations:
 
@@ -48,3 +77,13 @@ The workflow builds the fixed historical baseline and the current `origin/main` 
 Compare medians across all ten repetitions, and read the median absolute deviation (MAD) percentage alongside the throughput values. The summary reports total throughput for baseline, dedicated-only, and elastic budgets 1/2/4; percentage deltas for each budget against dedicated-only; per-class p95 queue wait and client-observed response latency at 32 clients/pipeline depth 32; throughput median absolute deviation (MAD) at the same load; and process CPU/RSS medians. A large MAD means the environment is too noisy for a strong conclusion. Inspect p95/p99 latency and class-specific queue wait before considering throughput alone.
 
 The benchmark exercises CPU fallback and a synthetic vector transform. It does not establish GPU/NPU, WASM, geospatial, real application, power, or production workload performance. A one-node result cannot establish physical multi-node NUMA benefits. Keep production scheduler policy unchanged unless the measurements are stable and the improvements are repeatable under representative workload and topology.
+
+## Adversarial rejection-path microbenchmarks
+
+Alongside successful reference operations, the Math Fabric executable measures
+the cost of rejecting NaN input, partial buffer overlap, numeric overflow and
+overflowing matrix spans. Each fixture is set up before timing. These numbers
+are validation-path measurements, not throughput claims. The CTest suite also
+checks null non-empty views and verifies output sentinels/source data remain
+unchanged after rejection. Do not construct benchmarks that rely on invalid
+memory access or undefined behavior.

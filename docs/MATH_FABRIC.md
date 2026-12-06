@@ -97,6 +97,38 @@ future explicitly versioned contract; Overhauled validates those requests
 against locally registered capabilities. This change adds no broker opcode,
 wire field, scheduler hop, or protocol dependency.
 
+## Heuristic and adversarial qualification
+
+Backend selection is deterministic capability filtering over the caller-provided
+backend order. It is not a latency predictor, autotuner, learned cost model, or
+claim that the first matching device is fastest. A preferred kind is considered
+only when it satisfies every requested capability. With
+`require_preferred_kind` enabled, absence of a compatible preferred backend
+returns `backend_unavailable`; it must not fall back to CPU.
+
+The CPU reference path validates finite inputs, dimensions, strides, pointer
+ranges, output aliases and complete-result overflow before writing. Exact
+in-place element-wise aliases are permitted; partial overlap is rejected.
+Matrix outputs must be disjoint from inputs. Prepared matrix tiles must be
+non-empty, in range and disjoint when submitted concurrently. Capability
+descriptors are declarations supplied by an adapter, not independently
+verified hardware attestations.
+
+The adversarial suite should include NaN/Inf input, non-finite scale factors,
+dot/matrix overflow with sentinel outputs unchanged, partial-overlap ranges,
+extreme dimensions/strides that overflow address arithmetic, null backend
+arrays, missing memory-domain/feature flags, invalid tile boundaries and
+strict preferred-backend failure. Keep all tests bounded and deterministic;
+do not introduce expensive validation inside an unrelated broker hot path.
+### Adversarial rejection-path measurements
+
+The CPU benchmark also measures deterministic rejection paths for non-finite
+vector input, partial input/output overlap, numeric overflow, and matrix spans
+whose address arithmetic would overflow. These cases measure validation cost
+and verify rejection status; the test suite separately verifies that failed
+operations leave output sentinels and source buffers unchanged. They are not
+attack-throughput tests and they must never use malformed pointers that would
+be dereferenced or invoke undefined behavior.
 ## Build and test
 
 ```sh
@@ -107,8 +139,27 @@ ctest --test-dir build-cpu --output-on-failure -R '^math_fabric_test$'
 ```
 
 The backend-selection tests use capability stubs to verify device-domain
-matching, alignment/feature requirements, preferred-backend selection, and
-strict no-fallback behavior. They do not claim hardware execution. The
-existing `Overhauled::multivariate_stats` target remains installed for source
-and build compatibility. New consumers should link
+matching, alignment/feature requirements, preferred-backend selection and
+strict no-fallback behavior. The adversarial test cases also verify output
+sentinels remain unchanged after invalid input or overflow. These tests do not
+claim hardware execution. The existing `Overhauled::multivariate_stats` target
+remains installed for source and build compatibility. New consumers should link
 `Overhauled::math_fabric`, which re-exports the statistics dependency.
+
+
+Build and run the optional direct CPU microbenchmark (not part of default builds):
+
+```sh
+cmake -S . -B build-math-bench -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF -DBUILD_BROKER=OFF -DBUILD_BENCHMARKS=ON \
+  -DENABLE_CUDA=OFF -DENABLE_TENSORRT=OFF
+cmake --build build-math-bench --target math_fabric_benchmark --parallel
+./build-math-bench/math_fabric_benchmark --iterations 50
+```
+
+The benchmark covers vector operations at multiple sizes, direct and prepared
+matrix multiplication, and reports median/minimum nanoseconds per call over
+repeated samples. Its setup, allocations and matrix-plan preparation occur
+outside timed loops. Record the compiler, CPU, OS, build flags and raw output
+when comparing hosts. It does not establish accelerator performance, power
+consumption, broker throughput or production application speed.

@@ -2,7 +2,7 @@
 # Copyright (c) 2024 NVLink Placement Contributors
 
 cmake_minimum_required(VERSION 3.18)
-project(OverhauledTensorRuntime VERSION 1.16.0 LANGUAGES CXX)
+project(OverhauledTensorRuntime VERSION 1.17.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -16,6 +16,7 @@ option(ENABLE_NUMA_HARDWARE_TESTS "Build strict tests that require Linux NUMA po
 option(ENABLE_TENSORRT "Enable TensorRT runtime server" OFF)
 option(BUILD_BROKER "Build broker interoperability service and server" ON)
 option(BUILD_EXAMPLES "Build example binaries" ON)
+option(BUILD_BENCHMARKS "Build opt-in Math Fabric CPU microbenchmarks" OFF)
 option(ENABLE_INTEROP_ENCRYPTION "Enable interop encryption layer" OFF)
 option(ENABLE_ETHOSU_DRM "Enable the mainline Linux Ethos-U DRM executor" OFF)
 option(ENABLE_QNN "Enable Qualcomm ONNX Runtime QNN execution on Windows ARM64" OFF)
@@ -118,6 +119,12 @@ if(BUILD_TESTING)
     add_executable(math_fabric_test tests/math_fabric_test.cpp)
     target_link_libraries(math_fabric_test PRIVATE Overhauled::math_fabric)
     add_test(NAME math_fabric_test COMMAND math_fabric_test)
+endif()
+
+# Standalone diagnostic benchmark; off by default and never linked into runtime targets.
+if(BUILD_BENCHMARKS)
+    add_executable(math_fabric_benchmark benchmarks/math_fabric_benchmark.cpp)
+    target_link_libraries(math_fabric_benchmark PRIVATE Overhauled::math_fabric)
 endif()
 
 set(HAS_CUDA OFF)
