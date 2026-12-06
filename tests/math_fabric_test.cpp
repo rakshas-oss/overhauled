@@ -8,6 +8,24 @@
 
 using nvlink::math_fabric::Status;
 
+namespace {
+class FakeBackend final : public nvlink::math_fabric::Backend {
+public:
+    explicit FakeBackend(nvlink::math_fabric::BackendDescriptor descriptor)
+        : descriptor_(descriptor) {}
+    nvlink::math_fabric::BackendDescriptor descriptor() const noexcept override {
+        return descriptor_;
+    }
+    Status execute(const nvlink::math_fabric::Invocation&) noexcept override {
+        ++executions;
+        return Status::ok;
+    }
+    int executions{0};
+private:
+    nvlink::math_fabric::BackendDescriptor descriptor_;
+};
+} // namespace
+
 int main() {
     std::array<double, 4> a{{1.0, 2.0, 3.0, 4.0}};
     std::array<double, 4> b{{5.0, 6.0, 7.0, 8.0}};
@@ -75,6 +93,42 @@ int main() {
     const auto summary = stats.snapshot();
     assert(summary.pair_counts[1] == 2);
     assert(std::fabs(summary.correlation[1] - 1.0) < 1e-12);
+
+
+    // Backend selection respects device memory and advertised capabilities.
+    using namespace nvlink::math_fabric;
+    FakeBackend cpu({BackendKind::cpu, operation_bit(Operation::matmul),
+                     scalar_type_bit(ScalarType::f64),
+                     memory_domain_bit(MemoryDomain::host), 1, true, false, false});
+    FakeBackend cuda({BackendKind::cuda, operation_bit(Operation::matmul),
+                      scalar_type_bit(ScalarType::f64),
+                      memory_domain_bit(MemoryDomain::cuda_device), 64, true, true, true});
+    Backend* backends[] = {&cpu, &cuda};
+    Backend* selected = nullptr;
+    BackendRequest request;
+    request.operation = Operation::matmul;
+    request.scalar_type = ScalarType::f64;
+    request.memory_domain = MemoryDomain::cuda_device;
+    request.provided_alignment = 64;
+    request.needs_strides = true;
+    request.needs_async = true;
+    request.needs_peer_memory = true;
+    request.prefer_kind = true;
+    request.preferred_kind = BackendKind::cuda;
+    assert(select_backend(backends, 2, request, selected) == Status::ok);
+    assert(selected == &cuda);
+
+    request.require_preferred_kind = true;
+    assert(select_backend(backends, 2, request, selected) == Status::ok);
+    request.memory_domain = MemoryDomain::host;
+    assert(select_backend(backends, 2, request, selected) == Status::backend_unavailable);
+    assert(selected == nullptr); // strict device policy never silently falls back
+    request.require_preferred_kind = false;
+    assert(select_backend(backends, 2, request, selected) == Status::backend_unavailable);
+    request.needs_async = false;
+    request.needs_peer_memory = false;
+    assert(select_backend(backends, 2, request, selected) == Status::ok);
+    assert(selected == &cpu);
 
     return 0;
 }
