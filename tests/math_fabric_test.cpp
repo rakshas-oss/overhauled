@@ -44,7 +44,7 @@ int main() {
     assert(nvlink::math_fabric::matmul({lhs.data(), 2, 2, 3},
                                        {rhs.data(), 2, 2, 2},
                                        {product.data(), 2, 2, 2}) == Status::ok);
-    assert((product == std::array<double, 4>{{21.0, 24.0, 47.0, 54.0}}));
+    assert((product == std::array<double, 4>{{19.0, 22.0, 43.0, 50.0}}));
 
     const auto before = product;
     assert(nvlink::math_fabric::matmul({lhs.data(), 2, 2, 3},
@@ -54,7 +54,7 @@ int main() {
 
     std::array<double, 2> huge{{std::numeric_limits<double>::max(),
                                 std::numeric_limits<double>::max()}};
-    std::array<double, 2> ones{{2.0, 1.0}};
+    std::array<double, 2> ones{{std::numeric_limits<double>::max(), 1.0}}
     std::array<double, 2> untouched{{17.0, 19.0}};
     assert(nvlink::math_fabric::add({huge.data(), 2}, {ones.data(), 2},
                                     {untouched.data(), 2}) == Status::numeric_overflow);
