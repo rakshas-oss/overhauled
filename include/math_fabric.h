@@ -117,6 +117,25 @@ struct BackendRequest {
 Status select_backend(Backend* const* backends, std::size_t backend_count,
                       const BackendRequest& request, Backend*& selected) noexcept;
 
+// A prepared matrix plan validates all shapes, strides, input values and output
+// overlap once. It is immutable after preparation and may be shared by workers;
+// callers must submit disjoint output tiles and keep all buffers alive.
+struct MatrixTile {
+    std::size_t row_begin{0};
+    std::size_t row_end{0};
+    std::size_t column_begin{0};
+    std::size_t column_end{0};
+};
+struct MatmulPlan {
+    ConstMatrixView lhs{};
+    ConstMatrixView rhs{};
+    MatrixView output{};
+    Status status{Status::invalid_argument};
+};
+Status prepare_matmul(ConstMatrixView lhs, ConstMatrixView rhs,
+                      MatrixView output, MatmulPlan& plan) noexcept;
+Status matmul_tile(const MatmulPlan& plan, MatrixTile tile) noexcept;
+
 // Direct CPU reference operations. Allocation-free; exact in-place vector
 // aliases are supported and partial overlap is rejected.
 Status add(ConstVectorView lhs, ConstVectorView rhs, VectorView output) noexcept;
