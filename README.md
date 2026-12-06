@@ -52,8 +52,9 @@ The native Windows and macOS workflow passed broker builds, allocator/residency 
 
 Math Fabric is integrated directly into Overhauled as the `Overhauled::math_fabric`
 CMake target. It provides allocation-free vector arithmetic, dot product, L2
-norm, strided row-major matrix multiplication, and the existing pairwise
-multivariate statistics API through one public umbrella header. The direct CPU kernels are a synchronous, caller-buffered reference path. The
+norm, strided row-major matrix multiplication, prepared matrix plans with disjoint
+tile execution for submission to the existing worker pool, and the existing
+pairwise multivariate statistics API through one public umbrella header. The direct CPU kernels are a synchronous, caller-buffered reference path. The
 backend contract describes operation, data-type and memory-domain capabilities,
 non-owning device buffers, alignment, striding, async execution and mixed-domain
 support. Selection does not copy or migrate buffers and can enforce strict
