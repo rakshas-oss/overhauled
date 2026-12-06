@@ -6,11 +6,7 @@
 #include <cmath>
 #include <limits>
 
-using nvlink::math_fabric::ConstMatrixView;
-using nvlink::math_fabric::ConstVectorView;
-using nvlink::math_fabric::MatrixView;
 using nvlink::math_fabric::Status;
-using nvlink::math_fabric::VectorView;
 
 int main() {
     std::array<double, 4> a{{1.0, 2.0, 3.0, 4.0}};
