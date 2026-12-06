@@ -99,10 +99,10 @@ int main() {
     using namespace nvlink::math_fabric;
     FakeBackend cpu({BackendKind::cpu, operation_bit(Operation::matmul),
                      scalar_type_bit(ScalarType::f64),
-                     memory_domain_bit(MemoryDomain::host), 1, true, false, false});
+                     memory_domain_bit(MemoryDomain::host), 1, true, false, false, false});
     FakeBackend cuda({BackendKind::cuda, operation_bit(Operation::matmul),
                       scalar_type_bit(ScalarType::f64),
-                      memory_domain_bit(MemoryDomain::cuda_device), 64, true, true, true});
+                      memory_domain_bit(MemoryDomain::cuda_device), 64, true, true, true, true});
     Backend* backends[] = {&cpu, &cuda};
     Backend* selected = nullptr;
     BackendRequest request;
@@ -113,6 +113,7 @@ int main() {
     request.needs_strides = true;
     request.needs_async = true;
     request.needs_peer_memory = true;
+    request.needs_mixed_memory_domains = true;
     request.prefer_kind = true;
     request.preferred_kind = BackendKind::cuda;
     assert(select_backend(backends, 2, request, selected) == Status::ok);
