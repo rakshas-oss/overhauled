@@ -7,8 +7,10 @@
 #include <cstddef>
 #include <cstdlib>
 #include <iomanip>
+#include <limits>
 #include <iostream>
 #include <stdexcept>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,13 @@ void require_ok(Status status, const char* operation) {
     if (status != Status::ok) {
         throw std::runtime_error(std::string(operation) + " failed with Math Fabric status "
                                  + std::to_string(static_cast<unsigned>(status)));
+    }
+}
+
+void require_status(Status actual, Status expected, const char* operation) {
+    if (actual != expected) {
+        throw std::runtime_error(std::string(operation) + " returned unexpected Math Fabric status "
+                                 + std::to_string(static_cast<unsigned>(actual)));
     }
 }
 
@@ -106,6 +115,31 @@ void benchmark_vectors(std::size_t iterations) {
             require_ok(nvlink::math_fabric::norm_l2(left, scalar), "norm_l2");
             benchmark_sink = scalar;
         });
+
+        // Measure rejection cost for an adversarial non-finite input and a
+        // partial-overlap output. Fixtures are prepared before timed loops.
+        auto invalid_lhs = lhs;
+        invalid_lhs.back() = std::numeric_limits<double>::quiet_NaN();
+        std::vector<double> reject_output(size, 41.0);
+        const ConstVectorView invalid_view{invalid_lhs.data(), invalid_lhs.size()};
+        measure("reject_non_finite_input", size, iterations, [&] {
+            require_status(nvlink::math_fabric::add(invalid_view, right, result),
+                           Status::invalid_argument, "reject_non_finite_input");
+            benchmark_sink = reject_output[0];
+        });
+
+        std::vector<double> overlapping(size + 1, 3.0);
+        const auto overlap_before = overlapping;
+        const ConstVectorView overlap_input{overlapping.data(), size};
+        const VectorView overlap_output{overlapping.data() + 1, size};
+        measure("reject_partial_overlap", size, iterations, [&] {
+            require_status(nvlink::math_fabric::add(overlap_input, right, overlap_output),
+                           Status::invalid_argument, "reject_partial_overlap");
+            benchmark_sink = overlapping[0];
+        });
+        if (overlapping != overlap_before) {
+            throw std::runtime_error("partial-overlap rejection modified the input buffer");
+        }
     }
 }
 
@@ -140,6 +174,32 @@ void benchmark_matrices(std::size_t iterations) {
             benchmark_sink = output[0];
         });
     }
+
+    const double largest_finite = std::numeric_limits<double>::max();
+    std::array<double, 1> overflow_lhs{{largest_finite}};
+    std::array<double, 1> overflow_rhs{{largest_finite}};
+    std::array<double, 1> overflow_output{{97.0}};
+    measure("reject_numeric_overflow", 1, iterations, [&] {
+        require_status(nvlink::math_fabric::add(
+                           {overflow_lhs.data(), 1}, {overflow_rhs.data(), 1},
+                           {overflow_output.data(), 1}),
+                       Status::numeric_overflow, "reject_numeric_overflow");
+        benchmark_sink = overflow_output[0];
+    });
+    if (overflow_output[0] != 97.0) {
+        throw std::runtime_error("overflow rejection modified the output sentinel");
+    }
+
+    const auto largest_size = std::numeric_limits<std::size_t>::max();
+    MatmulPlan invalid_plan;
+    const ConstMatrixView impossible_lhs{overflow_lhs.data(), largest_size, 1, 2};
+    const ConstMatrixView valid_rhs{overflow_rhs.data(), 1, 1, 1};
+    const MatrixView impossible_output{overflow_output.data(), largest_size, 1, 1};
+    measure("reject_overflowing_matrix_span", 1, iterations, [&] {
+        require_status(nvlink::math_fabric::prepare_matmul(
+                           impossible_lhs, valid_rhs, impossible_output, invalid_plan),
+                       Status::invalid_argument, "reject_overflowing_matrix_span");
+    });
 }
 
 } // namespace
