@@ -1,3 +1,20 @@
+## Unreleased integration work
+
+### Math Fabric computational subsystem
+
+- Integrate the CPU-first Math Fabric API into Overhauled as the
+  `Overhauled::math_fabric` CMake target and public `math_fabric.h` header.
+- Add allocation-free vector addition, subtraction, Hadamard multiplication,
+  scalar scaling, dot product, L2 norm, and strided row-major matrix
+  multiplication.
+- Re-export the existing pairwise multivariate statistics API while retaining
+  the original `Overhauled::multivariate_stats` target for compatibility.
+- Validate shapes, strides, finite inputs, output aliasing and numeric
+  overflow before writing output buffers.
+- Keep the implementation CPU-only and synchronous for this first slice;
+  do not add broker opcodes, wire fields, worker pools, protocol changes or
+  claims of GPU/NPU kernel execution.
+
 ## v1.16.0 (tag preparation; tag/release pending)
 Date: 2026-12-05
 
