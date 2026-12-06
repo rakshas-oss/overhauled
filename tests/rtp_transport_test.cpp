@@ -111,9 +111,14 @@ int main() {
         report.cname = "node-a";
         std::vector<std::uint8_t> compound;
         assert(encode_sender_report(report, &compound, &error));
-        assert(compound.size() >= 28 + 12);
-        assert(compound[0] == 0x80 && compound[1] == kRtcpSenderReportType);
-        assert(compound[28] == 0x81 && compound[29] == kRtcpSdesType);
+        const std::vector<std::uint8_t> expected_compound{
+            0x80, 200, 0, 6, 0, 0, 0, 7,
+            0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0,
+            0, 0, 0, 9, 0, 0, 0, 10, 0, 0, 0, 11,
+            0x81, 202, 0, 4, 0, 0, 0, 7, 1, 6,
+            'n', 'o', 'd', 'e', '-', 'a', 0, 0, 0
+        };
+        assert(compound == expected_compound);
         assert(!encode_sender_report(SenderReport{}, &compound, &error));
     }
 
