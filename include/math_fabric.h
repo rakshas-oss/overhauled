@@ -101,7 +101,7 @@ public:
 struct BackendRequest {
     Operation operation{Operation::custom};
     ScalarType scalar_type{ScalarType::f64};
-    MemoryDomain memory_domain{MemoryDomain::host};
+    std::uint32_t required_memory_domains{memory_domain_bit(MemoryDomain::host)};
     std::size_t provided_alignment{0};
     bool needs_strides{false};
     bool needs_async{false};
