@@ -79,6 +79,24 @@ int main() {
         assert(roundtrip.frame_offset == fragment.frame_offset);
         assert(roundtrip.frame_length == fragment.frame_length);
         assert(roundtrip.payload == fragment.payload);
+
+        // Same YKRF/1 fragment vector is pinned in YuKKi-OS tests.
+        YkrfFragment shared;
+        shared.frame_offset = 8;
+        shared.frame_length = 11;
+        shared.payload = {1, 2, 3};
+        const std::vector<std::uint8_t> shared_expected{
+            0x59, 0x4b, 0x52, 0x46, 0x01, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x0b,
+            0x01, 0x02, 0x03
+        };
+        assert(encode_ykrf_fragment(shared, &fragment_bytes, &error));
+        assert(fragment_bytes == shared_expected);
+        YkrfFragment shared_roundtrip;
+        assert(decode_ykrf_fragment(shared_expected, &shared_roundtrip, &error));
+        assert(shared_roundtrip.frame_offset == 8 && shared_roundtrip.frame_length == 11);
+        assert(shared_roundtrip.payload == std::vector<std::uint8_t>({1, 2, 3}));
+
         fragment.frame_offset = fragment.frame_length;
         assert(!encode_ykrf_fragment(fragment, &fragment_bytes, &error));
     }
