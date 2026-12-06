@@ -103,11 +103,11 @@ int main() {
 
     {
         SenderReport report;
-        report.ssrc = 0x10203040;
+        report.ssrc = 7;
         report.ntp_timestamp = 0x123456789abcdef0ULL;
-        report.rtp_timestamp = 0x11223344;
-        report.packet_count = 90;
-        report.octet_count = 8192;
+        report.rtp_timestamp = 9;
+        report.packet_count = 10;
+        report.octet_count = 11;
         report.cname = "node-a";
         std::vector<std::uint8_t> compound;
         assert(encode_sender_report(report, &compound, &error));
