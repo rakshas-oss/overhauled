@@ -102,13 +102,15 @@ int main() {
                      memory_domain_bit(MemoryDomain::host), 1, true, false, false, false});
     FakeBackend cuda({BackendKind::cuda, operation_bit(Operation::matmul),
                       scalar_type_bit(ScalarType::f64),
-                      memory_domain_bit(MemoryDomain::cuda_device), 64, true, true, true, true});
+                      memory_domain_bit(MemoryDomain::host) | memory_domain_bit(MemoryDomain::cuda_device),
+                      64, true, true, true, true});
     Backend* backends[] = {&cpu, &cuda};
     Backend* selected = nullptr;
     BackendRequest request;
     request.operation = Operation::matmul;
     request.scalar_type = ScalarType::f64;
-    request.memory_domain = MemoryDomain::cuda_device;
+    request.required_memory_domains = memory_domain_bit(MemoryDomain::host)
+        | memory_domain_bit(MemoryDomain::cuda_device);
     request.provided_alignment = 64;
     request.needs_strides = true;
     request.needs_async = true;
@@ -121,7 +123,7 @@ int main() {
 
     request.require_preferred_kind = true;
     assert(select_backend(backends, 2, request, selected) == Status::ok);
-    request.memory_domain = MemoryDomain::host;
+    request.required_memory_domains = memory_domain_bit(MemoryDomain::host);
     assert(select_backend(backends, 2, request, selected) == Status::backend_unavailable);
     assert(selected == nullptr); // strict device policy never silently falls back
     request.require_preferred_kind = false;
