@@ -60,6 +60,21 @@ int main() {
                                        {product.data(), 2, 2, 2}) == Status::ok);
     assert((product == std::array<double, 4>{{19.0, 22.0, 43.0, 50.0}}));
 
+    // Prepared plans can be divided into disjoint tiles and submitted to the
+    // existing worker pool without another broker or scheduler hop.
+    std::array<double, 4> tiled{{-1.0, -1.0, -1.0, -1.0}};
+    nvlink::math_fabric::MatmulPlan plan;
+    assert(nvlink::math_fabric::prepare_matmul(
+        {lhs.data(), 2, 2, 3}, {rhs.data(), 2, 2, 2},
+        {tiled.data(), 2, 2, 2}, plan) == Status::ok);
+    assert(nvlink::math_fabric::matmul_tile(
+        plan, {0, 1, 0, 2}) == Status::ok);
+    assert(nvlink::math_fabric::matmul_tile(
+        plan, {1, 2, 0, 2}) == Status::ok);
+    assert((tiled == std::array<double, 4>{{19.0, 22.0, 43.0, 50.0}}));
+    assert(nvlink::math_fabric::matmul_tile(
+        plan, {0, 3, 0, 2}) == Status::invalid_argument);
+
     const auto before = product;
     assert(nvlink::math_fabric::matmul({lhs.data(), 2, 2, 3},
                                        {rhs.data(), 2, 2, 2},
