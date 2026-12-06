@@ -1,25 +1,25 @@
-# Overhauled v1.17.0 (release candidate)
+# Overhauled v1.17.0
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and CPU reference kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. Accelerator adapters retain native memory and queue semantics; CPU-only hosts remain supported.
 
-> **Latest published release:** [v1.16.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.16.0) · Published 2026-12-05 UTC. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
+> **Latest published release:** [v1.17.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0) · Published 2026-12-06 UTC. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
 >
-> **Paired YuKKi-OS release:** [v6.27.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.27.0) · Published 2026-12-05 UTC. The distributed crawler integration is included in both published source releases.
+> **Paired YuKKi-OS release:** [v6.28.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.28.0) · Published 2026-12-06 UTC. The paired release includes replayable caller-owned Chaos Scheduler contexts; the distributed crawler contract remains compatible.
 
 
-> **Next source-release candidate:** v1.17.0 integrates the Math Fabric execution contract and prepared matrix-tile API. CMake, Conan and the root vcpkg manifest are synchronized to 1.17.0 on the candidate branch; the latest published release remains v1.16.0. No external package publication is implied.
+> **v1.17.0 release:** integrates the in-process Math Fabric API, prepared matrix-tile execution, adversarial validation and an opt-in CPU microbenchmark. CMake, Conan and the root vcpkg manifest identify version 1.17.0; external package registry and formula publication remain separate.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release candidate](https://img.shields.io/badge/Release%20candidate-v1.17.0-blueviolet)](docs/VERSIONING.md)
+[![Release](https://img.shields.io/badge/Release-v1.17.0-blue)](docs/VERSIONING.md)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
-## v1.17.0 Math Fabric computational subsystem (source-release candidate)
+## v1.17.0 Math Fabric computational subsystem (published 2026-12-06 UTC)
 
 The merged Math Fabric integration adds a direct in-process API and an explicit
 capability-described backend seam:
@@ -36,7 +36,7 @@ capability-described backend seam:
   An opt-in standalone CPU microbenchmark is built only with
   `BUILD_BENCHMARKS=ON`.
 
-The CPU kernels are a synchronous host reference path. This candidate does not
+The CPU kernels are a synchronous host reference path. This release does not
 claim CUDA, TensorRT, QNN, Ethos-U85 or WASM Math Fabric adapters, and does not
 add a broker opcode, protocol field, hidden scheduler, worker pool or
 copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md) and
