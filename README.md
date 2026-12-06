@@ -2,7 +2,7 @@
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
-> Overhauled is a C++17 computational and broker-execution runtime. It combines Math Fabric's CPU-first numerical kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. It remains useful on CPU-only hosts.
+> Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and CPU reference kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. Accelerator adapters retain native memory and queue semantics; CPU-only hosts remain supported.
 
 > **Latest published release:** [v1.16.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.16.0) · Published 2026-12-05 UTC. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
 >
@@ -53,10 +53,13 @@ The native Windows and macOS workflow passed broker builds, allocator/residency 
 Math Fabric is integrated directly into Overhauled as the `Overhauled::math_fabric`
 CMake target. It provides allocation-free vector arithmetic, dot product, L2
 norm, strided row-major matrix multiplication, and the existing pairwise
-multivariate statistics API through one public umbrella header. The CPU
-reference implementation is synchronous and caller-buffered; it does not
-create threads, add broker operations, or change BRK1/BRK2/WSM1/NXR1/MED1.
-GPU/NPU dispatch for these kernels is not claimed by this initial integration.
+multivariate statistics API through one public umbrella header. The direct CPU kernels are a synchronous, caller-buffered reference path. The
+backend contract describes operation, data-type and memory-domain capabilities,
+non-owning device buffers, alignment, striding, async execution and mixed-domain
+support. Selection does not copy or migrate buffers and can enforce strict
+no-fallback device requirements. This PR establishes the adapter contract; it
+does not claim that CUDA, QNN, TensorRT, Ethos-U85 or WASM Math Fabric adapters
+are already implemented. No broker operation or protocol change is introduced.
 See [Math Fabric](docs/MATH_FABRIC.md).
 
 - **Broker and protocol:** BRK1 compatibility and BRK2 framing, bounded request handling, validation, admission limits, and response telemetry.
@@ -64,7 +67,7 @@ See [Math Fabric](docs/MATH_FABRIC.md).
 
 - **CPU worker fabric:** isolated workload classes, queueing, Linux CPU/NUMA discovery and affinity where supported, plus bounded worker elasticity.
 - **Backend selection:** CPU-first policy with optional CUDA/TensorRT, Windows ARM64 Qualcomm QNN (Adreno GPU and Hexagon HTP/NPU), and Linux Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
-- **Math Fabric:** an in-process CPU-first computational library for vector operations, reductions, matrix multiplication, and pairwise multivariate stream statistics. It uses caller-owned buffers and can run inside existing worker callbacks without another broker or scheduler.
+- **Math Fabric:** an in-process heterogeneous execution contract plus direct CPU reference kernels for vector operations, reductions, matrix multiplication, and pairwise multivariate stream statistics. Backend capabilities and native memory domains are explicit; selection is allocation-free and does not impose a copy-first path or another broker/scheduler hop.
 - **Distributed crawler coordinator (opt-in):** bounded `crawl-fabric/1` URL leasing over TLS 1.3 mTLS, plus a distinct adapter for prepared application work on existing broker worker classes.
 - **Authenticated handoff ingress:** an optional TLS 1.3 mTLS HTTP listener accepts the dedicated prepare/chunks/activate endpoints and keeps certificate-to-tenant binding separate from signed sender and publisher verification.
 - **WASM handoff execution lane:** a dedicated 1–64 worker executor isolates deployment-control tasks from broker and crawler queues. Submission is non-blocking, queue count and caller-accounted retained bytes are bounded, saturation is rejected, callback exceptions are contained, and accepted work drains at shutdown. This is a scheduling boundary—not by itself an OS sandbox or a durable deployment store.
