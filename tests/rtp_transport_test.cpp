@@ -116,7 +116,7 @@ int main() {
             0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0,
             0, 0, 0, 9, 0, 0, 0, 10, 0, 0, 0, 11,
             0x81, 202, 0, 4, 0, 0, 0, 7, 1, 6,
-            'n', 'o', 'd', 'e', '-', 'a', 0, 0, 0
+            'n', 'o', 'd', 'e', '-', 'a', 0, 0, 0, 0
         };
         if (compound != expected_compound) {
             std::cerr << "RTCP actual (" << compound.size() << "):";
