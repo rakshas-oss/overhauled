@@ -56,7 +56,7 @@ constexpr std::uint32_t memory_domain_bit(MemoryDomain value) noexcept {
 }
 
 struct BufferView {
-    const void* host_address{nullptr};
+    void* host_address{nullptr};
     std::uintptr_t native_handle{0};
     std::size_t bytes{0};
     std::size_t alignment{0}; // Guaranteed alignment; zero means unknown.
@@ -74,6 +74,7 @@ struct BackendDescriptor {
     bool strided_tensors{false};
     bool asynchronous_execution{false};
     bool peer_memory{false};
+    bool mixed_memory_domains{false};
 };
 
 struct Invocation {
@@ -105,6 +106,7 @@ struct BackendRequest {
     bool needs_strides{false};
     bool needs_async{false};
     bool needs_peer_memory{false};
+    bool needs_mixed_memory_domains{false};
     bool prefer_kind{false};
     bool require_preferred_kind{false};
     BackendKind preferred_kind{BackendKind::custom};
