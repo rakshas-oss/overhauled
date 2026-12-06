@@ -120,6 +120,15 @@ extreme dimensions/strides that overflow address arithmetic, null backend
 arrays, missing memory-domain/feature flags, invalid tile boundaries and
 strict preferred-backend failure. Keep all tests bounded and deterministic;
 do not introduce expensive validation inside an unrelated broker hot path.
+### Adversarial rejection-path measurements
+
+The CPU benchmark also measures deterministic rejection paths for non-finite
+vector input, partial input/output overlap, numeric overflow, and matrix spans
+whose address arithmetic would overflow. These cases measure validation cost
+and verify rejection status; the test suite separately verifies that failed
+operations leave output sentinels and source buffers unchanged. They are not
+attack-throughput tests and they must never use malformed pointers that would
+be dereferenced or invoke undefined behavior.
 ## Build and test
 
 ```sh
