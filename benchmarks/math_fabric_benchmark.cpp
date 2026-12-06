@@ -122,11 +122,16 @@ void benchmark_vectors(std::size_t iterations) {
         invalid_lhs.back() = std::numeric_limits<double>::quiet_NaN();
         std::vector<double> reject_output(size, 41.0);
         const ConstVectorView invalid_view{invalid_lhs.data(), invalid_lhs.size()};
+        const VectorView reject_result{reject_output.data(), reject_output.size()};
         measure("reject_non_finite_input", size, iterations, [&] {
-            require_status(nvlink::math_fabric::add(invalid_view, right, result),
+            require_status(nvlink::math_fabric::add(invalid_view, right, reject_result),
                            Status::invalid_argument, "reject_non_finite_input");
             benchmark_sink = reject_output[0];
         });
+        if (!std::all_of(reject_output.begin(), reject_output.end(),
+                         [](double value) { return value == 41.0; })) {
+            throw std::runtime_error("non-finite rejection modified the output sentinel");
+        }
 
         std::vector<double> overlapping(size + 1, 3.0);
         const auto overlap_before = overlapping;
