@@ -77,3 +77,13 @@ The workflow builds the fixed historical baseline and the current `origin/main` 
 Compare medians across all ten repetitions, and read the median absolute deviation (MAD) percentage alongside the throughput values. The summary reports total throughput for baseline, dedicated-only, and elastic budgets 1/2/4; percentage deltas for each budget against dedicated-only; per-class p95 queue wait and client-observed response latency at 32 clients/pipeline depth 32; throughput median absolute deviation (MAD) at the same load; and process CPU/RSS medians. A large MAD means the environment is too noisy for a strong conclusion. Inspect p95/p99 latency and class-specific queue wait before considering throughput alone.
 
 The benchmark exercises CPU fallback and a synthetic vector transform. It does not establish GPU/NPU, WASM, geospatial, real application, power, or production workload performance. A one-node result cannot establish physical multi-node NUMA benefits. Keep production scheduler policy unchanged unless the measurements are stable and the improvements are repeatable under representative workload and topology.
+
+## Adversarial rejection-path microbenchmarks
+
+Alongside successful reference operations, the Math Fabric executable measures
+the cost of rejecting NaN input, partial buffer overlap, numeric overflow and
+overflowing matrix spans. Each fixture is set up before timing. These numbers
+are validation-path measurements, not throughput claims. The CTest suite also
+checks null non-empty views and verifies output sentinels/source data remain
+unchanged after rejection. Do not construct benchmarks that rely on invalid
+memory access or undefined behavior.
