@@ -24,6 +24,18 @@ YKRF/1 is a project-specific envelope, not a standardized H.264, H.265, Opus or
 AV1 RTP payload format. Codec-specific packetizers and browser playback
 therefore remain separate implementations.
 
+## Bounded receiver reassembly
+
+`YkrfReassembler` accepts decoded RTP packets and reconstructs one complete
+YKRF frame per instance. It supports out-of-order fragment arrival and treats
+an exact retransmission with the same RTP sequence number as idempotent.
+It rejects conflicting sequence reuse, overlapping byte ranges, inconsistent
+SSRC/timestamp/frame length, incorrect marker placement and frames beyond the
+configured byte ceiling. The default maximum is bounded at construction; the
+fragment count is capped at 512. Applications should use one reassembler per
+active RTP source/frame lane and apply their own session lifecycle and timeout
+policy. It is not a multi-frame jitter buffer or congestion controller.
+
 ## RTCP
 
 `encode_sender_report` emits a compound RTCP Sender Report followed by an SDES
