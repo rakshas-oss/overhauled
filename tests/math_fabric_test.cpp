@@ -128,6 +128,7 @@ int main() {
     assert(select_backend(backends, 2, request, selected) == Status::backend_unavailable);
     request.needs_async = false;
     request.needs_peer_memory = false;
+    request.needs_mixed_memory_domains = false;
     assert(select_backend(backends, 2, request, selected) == Status::ok);
     assert(selected == &cpu);
 
