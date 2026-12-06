@@ -183,12 +183,19 @@ The current CPU reference primitives provide:
 - Input/output overlap rejection and preflight overflow checking so a failed
   operation leaves the output unchanged.
 
-This is the numerical foundation for the CPU Lanczos reference solver. It is
-not yet an eigensolver, GPU adapter, distributed partition protocol, or
-performance claim. Those capabilities must be added and validated in separate
-steps against this reference path. The next R1 increment adds bounded Lanczos
-iteration, deterministic initialization, reorthogonalization, Ritz residuals,
-and known-spectrum tests before any accelerator backend is introduced.
+The bounded CPU Lanczos reference is now included through `sparse_lanczos.h`.
+It computes the largest algebraic eigenpair using deterministic initialization,
+two-pass full reorthogonalization, and a bounded Jacobi diagonalization of the
+projected tridiagonal matrix. Workspace is caller-owned and capacity-checked;
+the solver performs no allocation, thread creation, scheduler calls, or device
+transfers. Results include a Ritz residual estimate and an explicit convergence
+flag, so callers can reject insufficiently converged results rather than
+silently treating them as exact.
+
+The implementation is a CPU numerical reference, not yet a GPU adapter,
+distributed partition protocol, or performance claim. Accelerator and
+multi-node work must be compared against this path without changing the
+existing Chaos Engine tie-breaking or crawler scheduling semantics.
 
 Build and run the sparse reference test:
 
@@ -197,4 +204,14 @@ cmake -S . -B build-cpu -DBUILD_TESTING=ON -DBUILD_BROKER=ON \\
   -DENABLE_CUDA=OFF -DENABLE_TENSORRT=OFF
 cmake --build build-cpu --target sparse_eigen_test --parallel
 ctest --test-dir build-cpu --output-on-failure -R '^sparse_eigen_test$'
+```
+
+
+Build and run both sparse CPU reference tests:
+
+```sh
+cmake -S . -B build-cpu -DBUILD_TESTING=ON -DBUILD_BROKER=ON \\
+  -DENABLE_CUDA=OFF -DENABLE_TENSORRT=OFF
+cmake --build build-cpu --target sparse_eigen_test sparse_lanczos_test --parallel
+ctest --test-dir build-cpu --output-on-failure -R '^sparse_(eigen|lanczos)_test$'
 ```
