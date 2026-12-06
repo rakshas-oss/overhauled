@@ -138,11 +138,18 @@ int main() {
 
     request.require_preferred_kind = true;
     assert(select_backend(backends, 2, request, selected) == Status::ok);
-    request.required_memory_domains = memory_domain_bit(MemoryDomain::host);
+    // Neither registered backend advertises accelerator_device. Even with
+    // fallback enabled, this request must remain unavailable.
+    request.required_memory_domains = memory_domain_bit(MemoryDomain::host)
+        | memory_domain_bit(MemoryDomain::accelerator_device);
     assert(select_backend(backends, 2, request, selected) == Status::backend_unavailable);
     assert(selected == nullptr); // strict device policy never silently falls back
     request.require_preferred_kind = false;
     assert(select_backend(backends, 2, request, selected) == Status::backend_unavailable);
+    // Relax the device requirement and optional execution features; with no
+    // backend preference the ordinary CPU reference path is now eligible.
+    request.required_memory_domains = memory_domain_bit(MemoryDomain::host);
+    request.prefer_kind = false;
     request.needs_async = false;
     request.needs_peer_memory = false;
     request.needs_mixed_memory_domains = false;
