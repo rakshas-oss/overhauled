@@ -71,10 +71,21 @@ and device contexts alive through completion. The fabric does not infer that
 a host address is valid for a device backend. A backend must reject unsupported
 domains or layouts rather than reinterpret a foreign pointer.
 
-The CPU API is synchronous and allocation-free. It is suitable for invocation
-inside an existing Overhauled worker callback, but it does not create another
-scheduler. Use one `MultivariateAccumulator` per worker or NUMA shard and
-merge at an existing synchronization barrier; do not add a shared hot lock.
+The CPU API is synchronous and allocation-free. A `MatmulPlan` validates
+matrix views once and exposes disjoint `MatrixTile` execution. Callers may
+submit those tiles to the existing Overhauled worker pool and keep the plan and
+buffers alive until all callbacks complete. Tiles must not overlap in output;
+the plan adds no worker pool, broker hop, allocation, or hidden synchronization.
+Use one `MultivariateAccumulator` per worker or NUMA shard and merge at an
+existing synchronization barrier; do not add a shared hot lock.
+
+YuKKi-OS may use its optional thread-local Lorenz signal to break ties between
+equally loaded crawler lanes. That signal is not a tile-cost estimate and must
+not override queue pressure, explicit NUMA affinity, device residency, backend
+capability, or deadlines. Math Fabric itself remains deterministic and does not
+depend on the chaos engine. A caller may use the same tie-break signal when
+choosing among equivalent tile workers, but it must remain outside numerical
+kernels and be disabled unless benchmarks show a benefit.
 
 ## YuKKi-OS boundary
 
