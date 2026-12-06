@@ -224,7 +224,7 @@ Status select_backend(Backend* const* backends, std::size_t backend_count,
         const auto caps = backend->descriptor();
         if ((caps.operations & operation_bit(request.operation)) == 0
             || (caps.scalar_types & scalar_type_bit(request.scalar_type)) == 0
-            || (caps.memory_domains & memory_domain_bit(request.memory_domain)) == 0)
+            || (caps.memory_domains & request.required_memory_domains) != request.required_memory_domains)
             return false;
         if (caps.minimum_alignment > request.provided_alignment) return false;
         if (request.needs_strides && !caps.strided_tensors) return false;
