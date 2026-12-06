@@ -1,4 +1,5 @@
-## Unreleased integration work
+## v1.17.0 (tag preparation; tag/release pending)
+Date: 2026-12-06
 
 ### Math Fabric computational subsystem
 
@@ -9,13 +10,22 @@
   multiplication.
 - Re-export the existing pairwise multivariate statistics API while retaining
   the original `Overhauled::multivariate_stats` target for compatibility.
-- Validate shapes, strides, finite inputs, output aliasing and numeric
-  overflow before writing output buffers.
-- Keep the implementation CPU-only and synchronous for this first slice;
-  do not add broker opcodes, wire fields, worker pools, protocol changes or
-  claims of GPU/NPU kernel execution.
+- Validate shapes, strides, finite inputs, pointer ranges, output aliasing and numeric
+  overflow before writing output buffers. Prepared matrix plans validate once and
+  expose bounded tile execution over disjoint output regions.
+- Filter only already-created backends using declared operation/type/domain,
+  alignment, stride, async, peer and mixed-domain capabilities. Strict preferred
+  backend requests fail closed; selection does not predict performance or copy data.
+- Add adversarial tests for non-finite inputs, partial overlap, arithmetic and
+  address-range overflow, invalid tile bounds, null backend arrays, unavailable
+  capabilities, and strict no-fallback behavior.
+- Add an opt-in, CPU-only Math Fabric microbenchmark behind `BUILD_BENCHMARKS=ON`.
+  It is diagnostic, not a GPU/NPU or end-to-end workload performance claim.
+- Keep the CPU implementation synchronous and allocation-free. Do not add broker
+  opcodes, wire fields, worker pools, protocol changes or claims of accelerator
+  kernel execution.
 
-## v1.16.0 (tag preparation; tag/release pending)
+## v1.16.0 (published 2026-12-05)
 Date: 2026-12-05
 
 ### Distributed crawler frontier and prepared-work dispatch
