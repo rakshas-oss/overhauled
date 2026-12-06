@@ -32,9 +32,10 @@ rejected without partial mutation. See [Crawler metric aggregation](CRAWLER_METR
 The in-process `Overhauled::math_fabric` target is the computational subsystem
 for CPU-first numerical operations. It exposes allocation-free vector
 arithmetic, dot product, L2 norm, and strided row-major matrix multiplication.
-It re-exports the established multivariate stream API through
-`math_fabric.h`; the original `Overhauled::multivariate_stats` target remains
-installed for compatibility. Each pair has its own sample count and co-moment; absent values
+It also re-exports the existing bounded online pairwise covariance and Pearson
+correlation API for up to 32 normalized dimensions through `math_fabric.h`;
+the original `Overhauled::multivariate_stats` target remains installed for
+compatibility. Each pair has its own sample count and co-moment; absent values
 are omitted for that pair rather than treated as zero. Snapshots therefore
 carry pair counts so consumers can interpret cells with different sample
 sizes.
