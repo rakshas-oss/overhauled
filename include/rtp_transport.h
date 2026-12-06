@@ -55,6 +55,41 @@ bool decode_ykrf_fragment(const std::vector<std::uint8_t>& bytes,
                           YkrfFragment* out,
                           std::string* error);
 
+constexpr std::size_t kMaxReassemblyFragments = 512;
+constexpr std::size_t kDefaultMaxReassemblyFrameBytes = 256 * 1024 + 1024;
+
+/// Reassembles one bounded YKRF frame at a time. Fragments may arrive out of
+/// order. Exact duplicate packets are ignored; conflicting duplicates,
+/// overlapping ranges, mixed timestamps/SSRCs and excess fragments are rejected.
+class YkrfReassembler {
+public:
+    explicit YkrfReassembler(
+        std::size_t max_frame_bytes = kDefaultMaxReassemblyFrameBytes) noexcept;
+
+    bool valid() const noexcept;
+    void reset() noexcept;
+    bool push_packet(const Packet& packet, std::vector<std::uint8_t>* completed,
+                     bool* frame_complete, std::string* error);
+
+private:
+    struct FragmentRecord {
+        std::uint16_t sequence_number = 0;
+        std::size_t offset = 0;
+        std::size_t length = 0;
+    };
+
+    std::size_t max_frame_bytes_ = 0;
+    bool active_ = false;
+    std::uint32_t ssrc_ = 0;
+    std::uint32_t timestamp_ = 0;
+    std::size_t frame_length_ = 0;
+    std::size_t received_bytes_ = 0;
+    bool marker_seen_ = false;
+    std::vector<std::uint8_t> frame_;
+    std::vector<std::uint8_t> covered_;
+    std::vector<FragmentRecord> fragments_;
+};
+
 struct SenderReport {
     std::uint32_t ssrc = 0;
     std::uint64_t ntp_timestamp = 0;
