@@ -1,4 +1,33 @@
-# Worker-fabric saturation benchmark
+# Benchmarks
+
+## Math Fabric CPU reference microbenchmark
+
+The optional `math_fabric_benchmark` isolates the in-process CPU reference
+kernels. It is disabled in normal builds and adds no runtime dependency or
+broker/worker path:
+
+```sh
+cmake -S . -B build-math-bench -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF -DBUILD_BROKER=OFF -DBUILD_BENCHMARKS=ON \
+  -DENABLE_CUDA=OFF -DENABLE_TENSORRT=OFF
+cmake --build build-math-bench --target math_fabric_benchmark --parallel
+./build-math-bench/math_fabric_benchmark --iterations 50
+```
+
+It reports median and minimum nanoseconds per call across repeated samples for
+vector add/dot/norm at 64, 1,024, 16,384 and 65,536 elements, and direct versus
+prepared matrix multiplication at 16, 32 and 64 square dimensions. Inputs,
+outputs, and matrix plans are created before the timed loops. The measurement
+includes public API validation cost for each direct call. Results are CPU-only
+microbenchmarks; they do not test registered hardware adapters, broker
+scheduling, crawler workloads, energy use or end-to-end application throughput.
+
+Use the same machine, compiler, optimization flags, CPU power profile and
+iteration count for before/after comparisons. Retain raw output and report
+sample dispersion; do not make cross-host or accelerator claims from these
+numbers.
+
+## Worker-fabric saturation benchmark
 
 The mixed-class benchmark compares five configurations:
 
