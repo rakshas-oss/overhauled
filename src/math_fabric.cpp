@@ -211,4 +211,47 @@ Status matmul(ConstMatrixView lhs, ConstMatrixView rhs, MatrixView output) noexc
     return Status::ok;
 }
 
+
+Status select_backend(Backend* const* backends, std::size_t backend_count,
+                      const BackendRequest& request, Backend*& selected) noexcept {
+    selected = nullptr;
+    if (backend_count != 0 && backends == nullptr) return Status::invalid_argument;
+    if (request.require_preferred_kind && !request.prefer_kind)
+        return Status::invalid_argument;
+
+    const auto matches = [&request](Backend* backend) noexcept {
+        if (backend == nullptr) return false;
+        const auto caps = backend->descriptor();
+        if ((caps.operations & operation_bit(request.operation)) == 0
+            || (caps.scalar_types & scalar_type_bit(request.scalar_type)) == 0
+            || (caps.memory_domains & memory_domain_bit(request.memory_domain)) == 0)
+            return false;
+        if (caps.minimum_alignment > request.provided_alignment) return false;
+        if (request.needs_strides && !caps.strided_tensors) return false;
+        if (request.needs_async && !caps.asynchronous_execution) return false;
+        if (request.needs_peer_memory && !caps.peer_memory) return false;
+        return true;
+    };
+
+    if (request.prefer_kind) {
+        for (std::size_t i = 0; i < backend_count; ++i) {
+            if (backends[i] != nullptr
+                && backends[i]->descriptor().kind == request.preferred_kind
+                && matches(backends[i])) {
+                selected = backends[i];
+                return Status::ok;
+            }
+        }
+        if (request.require_preferred_kind) return Status::backend_unavailable;
+    }
+
+    for (std::size_t i = 0; i < backend_count; ++i) {
+        if (matches(backends[i])) {
+            selected = backends[i];
+            return Status::ok;
+        }
+    }
+    return Status::backend_unavailable;
+}
+
 } // namespace nvlink::math_fabric
