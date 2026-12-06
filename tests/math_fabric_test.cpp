@@ -54,7 +54,7 @@ int main() {
 
     std::array<double, 2> huge{{std::numeric_limits<double>::max(),
                                 std::numeric_limits<double>::max()}};
-    std::array<double, 2> ones{{std::numeric_limits<double>::max(), 1.0}}
+    std::array<double, 2> ones{{std::numeric_limits<double>::max(), 1.0}};
     std::array<double, 2> untouched{{17.0, 19.0}};
     assert(nvlink::math_fabric::add({huge.data(), 2}, {ones.data(), 2},
                                     {untouched.data(), 2}) == Status::numeric_overflow);
