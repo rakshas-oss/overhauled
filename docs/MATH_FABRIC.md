@@ -165,3 +165,36 @@ repeated samples. Its setup, allocations and matrix-plan preparation occur
 outside timed loops. Record the compiler, CPU, OS, build flags and raw output
 when comparing hosts. It does not establish accelerator performance, power
 consumption, broker throughput or production application speed.
+
+
+## Sparse eigensolver foundation (R1)
+
+The sparse reference layer starts with a bounded, non-owning canonical CSR
+contract in `sparse_eigen.h`. It is part of `Overhauled::math_fabric` and
+does not add a scheduler, broker hop, device dependency, or crawler ingestion
+work to the hot path.
+
+The current CPU reference primitives provide:
+
+- CSR structure validation with bounded row and nonzero counts.
+- Strictly increasing, in-range column indices per row.
+- Finite coefficient validation and optional symmetric-matrix validation.
+- Allocation-free CSR sparse matrix/vector multiplication (SpMV).
+- Input/output overlap rejection and preflight overflow checking so a failed
+  operation leaves the output unchanged.
+
+This is the numerical foundation for the CPU Lanczos reference solver. It is
+not yet an eigensolver, GPU adapter, distributed partition protocol, or
+performance claim. Those capabilities must be added and validated in separate
+steps against this reference path. The next R1 increment adds bounded Lanczos
+iteration, deterministic initialization, reorthogonalization, Ritz residuals,
+and known-spectrum tests before any accelerator backend is introduced.
+
+Build and run the sparse reference test:
+
+```sh
+cmake -S . -B build-cpu -DBUILD_TESTING=ON -DBUILD_BROKER=ON \\
+  -DENABLE_CUDA=OFF -DENABLE_TENSORRT=OFF
+cmake --build build-cpu --target sparse_eigen_test --parallel
+ctest --test-dir build-cpu --output-on-failure -R '^sparse_eigen_test$'
+```

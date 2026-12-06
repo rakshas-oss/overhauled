@@ -98,7 +98,7 @@ target_include_directories(media_codec_adapter PUBLIC
 
 # Math Fabric is an in-process, CPU-first computational library. It reuses the
 # established stream-statistics component and does not add a broker or scheduler.
-add_library(math_fabric src/math_fabric.cpp)
+add_library(math_fabric src/math_fabric.cpp src/sparse_eigen.cpp)
 add_library(Overhauled::math_fabric ALIAS math_fabric)
 target_include_directories(math_fabric PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -133,6 +133,10 @@ if(BUILD_TESTING)
     add_executable(math_fabric_test tests/math_fabric_test.cpp)
     target_link_libraries(math_fabric_test PRIVATE Overhauled::math_fabric)
     add_test(NAME math_fabric_test COMMAND math_fabric_test)
+
+    add_executable(sparse_eigen_test tests/sparse_eigen_test.cpp)
+    target_link_libraries(sparse_eigen_test PRIVATE Overhauled::math_fabric)
+    add_test(NAME sparse_eigen_test COMMAND sparse_eigen_test)
 
     add_executable(rtp_transport_test tests/rtp_transport_test.cpp)
     target_link_libraries(rtp_transport_test PRIVATE Overhauled::media_transport)
