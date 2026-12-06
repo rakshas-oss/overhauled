@@ -27,20 +27,28 @@ durations and fixed 64-bucket log2 histograms. P50/P95/P99 values are bucket
 upper bounds, not exact quantiles. Integer overflow and self-merge are
 rejected without partial mutation. See [Crawler metric aggregation](CRAWLER_METRICS.md).
 
-## Multivariate stream aggregation library
+## Math Fabric computational subsystem
 
-The standalone Overhauled::multivariate_stats C++17 target maintains bounded
-online pairwise covariance and Pearson correlation for up to 32 normalized
-dimensions. Each pair has its own sample count and co-moment; absent values
+The in-process `Overhauled::math_fabric` target is the computational subsystem
+for CPU-first numerical operations. It exposes allocation-free vector
+arithmetic, dot product, L2 norm, and strided row-major matrix multiplication.
+It re-exports the established multivariate stream API through
+`math_fabric.h`; the original `Overhauled::multivariate_stats` target remains
+installed for compatibility. Each pair has its own sample count and co-moment; absent values
 are omitted for that pair rather than treated as zero. Snapshots therefore
 carry pair counts so consumers can interpret cells with different sample
 sizes.
 
 Use one fixed-memory accumulator per worker or NUMA shard, then merge at a
-controlled barrier. The library does not provide internal synchronization,
-ingest untrusted streams, establish source provenance, add a BRK operation or
-dispatch calculations to GPU/NPU. The YuKKi-OS NDJSON decoder and application
-admission/backpressure remain outside this C++ library. See
+controlled barrier. Kernels accept caller-owned buffers, validate dimensions
+and finite inputs, and reject unsafe overlap or numeric overflow before
+mutating outputs. They do not allocate, create worker threads, ingest
+untrusted streams, establish source provenance, add a BRK operation or
+implicitly dispatch calculations to GPU/NPU. They can be called inside an
+existing Overhauled worker callback without adding another scheduler hop.
+YuKKi-OS continues to own distributed workload semantics, source admission,
+deadlines and advisory locality hints. See
+[Math Fabric](MATH_FABRIC.md) and
 [Multivariate stream aggregation](MULTIVARIATE_STREAMS.md).
 
 ## 1. System boundary
