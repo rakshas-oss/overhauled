@@ -244,3 +244,32 @@ cmake -S . -B build-cuda -DBUILD_TESTING=ON -DENABLE_CUDA=ON
 cmake --build build-cuda --target sparse_eigen_test sparse_lanczos_test sparse_eigen_cuda_test --parallel
 ctest --test-dir build-cuda --output-on-failure -R '^sparse_(eigen|lanczos|eigen_cuda)_test$'
 ```
+
+
+## CUDA-resident Lanczos backend
+
+The optional `cuda_lanczos_largest_eigenpair` API is declared in
+`sparse_lanczos_cuda.h`. It is a separate single-device path; the bounded CPU
+Lanczos implementation remains the portable numerical reference and is not
+modified or implicitly dispatched to CUDA.
+
+For each solve, the backend uploads the validated CSR matrix once and retains
+the Krylov basis and work vectors on the GPU. SpMV, vector updates, and both
+passes of full reorthogonalization operate on device-resident data. The small
+projected Jacobi eigensolve remains on the host. Only scalar reduction results,
+the compact projected coefficients, and the final eigenvector cross the
+device boundary.
+
+The API enforces the existing 32 MiB Krylov-basis cap and a total device
+allocation budget no larger than 512 MiB. It uses deterministic initialization,
+reports the Ritz residual and convergence state, and leaves caller output
+unchanged on failure. CUDA-disabled builds provide an explicit
+`CudaStatus::unavailable` stub.
+
+The initial scalar reductions are deterministic serial device kernels. This
+keeps the numerical path straightforward but may limit throughput; no speedup
+is claimed until end-to-end CPU/GPU crossover benchmarks exist. The dedicated
+CUDA CI workflow compiles the CUDA translation unit and runs the sparse tests.
+A hardware test that skips on a runner without an attached GPU is not evidence
+of physical-device execution. This backend does not modify crawler ingestion,
+broker operations, or scheduler policy.
