@@ -1,0 +1,71 @@
+name: CUDA Resident Lanczos
+
+on:
+  push:
+    branches: [ "feat/cuda-resident-lanczos" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cuda-resident-lanczos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cuda-compile-and-test:
+    name: CUDA toolkit compile and Lanczos tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    container:
+      image: nvidia/cuda:12.6.3-devel-ubuntu22.04
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ ca-certificates
+          rm -rf /var/lib/apt/lists/*
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verify CUDA compiler and toolkit
+        run: |
+          nvcc --version
+          cmake --version
+
+      - name: Configure CUDA-enabled Math Fabric
+        run: |
+          cmake -S . -B build-cuda -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CUDA_ARCHITECTURES=75 \
+            -DENABLE_CUDA=ON \
+            -DENABLE_TENSORRT=OFF \
+            -DENABLE_NVLINK_HARDWARE_TESTS=OFF \
+            -DBUILD_BROKER=OFF \
+            -DBUILD_EXAMPLES=OFF \
+            -DBUILD_TESTING=ON
+
+      - name: Build CPU reference and CUDA sparse targets
+        run: |
+          cmake --build build-cuda --parallel 2 --target \
+            sparse_eigen_test sparse_lanczos_test sparse_eigen_cuda_test \
+            sparse_lanczos_cuda_test
+
+      - name: Run sparse tests
+        run: |
+          ctest --test-dir build-cuda --output-on-failure --timeout 90 \
+            -R '^sparse_(eigen|lanczos)(_cuda)?_test$'
+
+      - name: Report CUDA hardware availability
+        run: |
+          if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi; then
+            echo "A CUDA device is visible to this runner."
+          else
+            echo "No CUDA device is exposed; compile validation still ran and CUDA hardware tests may be skipped."
+          fi
