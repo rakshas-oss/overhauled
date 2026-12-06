@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024 NVLink Placement Contributors
+#include "rtp_transport.h"
+
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+#include <string>
+#include <vector>
+
+int main() {
+    using namespace nvlink::media::rtp;
+
+    // Shared Rust/C++ wire vector for an RTP v2 packet (dynamic PT 96).
+    Packet basic;
+    basic.marker = true;
+    basic.payload_type = 96;
+    basic.sequence_number = 0x1234;
+    basic.timestamp = 0x01020304;
+    basic.ssrc = 0xaabbccdd;
+    basic.payload = {0x11, 0x22, 0x33};
+    const std::vector<std::uint8_t> expected{
+        0x80,0xe0,0x12,0x34,0x01,0x02,0x03,0x04,
+        0xaa,0xbb,0xcc,0xdd,0x11,0x22,0x33
+    };
+    std::vector<std::uint8_t> encoded;
+    std::string error;
+    assert(encode_packet(basic, &encoded, &error));
+    assert(encoded == expected);
+    Packet decoded;
+    assert(decode_packet(expected, &decoded, &error));
+    assert(decoded.marker && decoded.payload_type == 96);
+    assert(decoded.sequence_number == 0x1234);
+    assert(decoded.timestamp == 0x01020304);
+    assert(decoded.ssrc == 0xaabbccdd);
+    assert(decoded.payload == basic.payload);
+
+    {
+        Packet extended;
+        extended.payload_type = 100;
+        extended.sequence_number = 7;
+        extended.timestamp = 9;
+        extended.ssrc = 11;
+        extended.csrc = {1, 2};
+        extended.extension = HeaderExtension{0xbede, {1, 2, 3, 4}};
+        extended.padding_bytes = 4;
+        extended.payload = {5, 6, 7};
+        assert(encode_packet(extended, &encoded, &error));
+        assert(decode_packet(encoded, &decoded, &error));
+        assert(decoded.csrc == extended.csrc);
+        assert(decoded.extension == extended.extension);
+        assert(decoded.padding_bytes == 4);
+        assert(decoded.payload == extended.payload);
+    }
+    {
+        auto malformed = expected;
+        malformed[0] = 0x40; // RTP version 1
+        assert(!decode_packet(malformed, &decoded, &error));
+        malformed = expected;
+        malformed[0] = 0xa0; // padding bit with a zero padding count
+        assert(!decode_packet(malformed, &decoded, &error));
+        assert(!decode_packet(std::vector<std::uint8_t>(expected.begin(), expected.begin() + 11),
+                              &decoded, &error));
+    }
+
+    {
+        YkrfFragment fragment;
+        fragment.frame_offset = 1200;
+        fragment.frame_length = 2400;
+        fragment.payload = {9, 8, 7, 6};
+        std::vector<std::uint8_t> fragment_bytes;
+        assert(encode_ykrf_fragment(fragment, &fragment_bytes, &error));
+        assert(fragment_bytes[0] == 'Y' && fragment_bytes[3] == 'F');
+        YkrfFragment roundtrip;
+        assert(decode_ykrf_fragment(fragment_bytes, &roundtrip, &error));
+        assert(roundtrip.frame_offset == fragment.frame_offset);
+        assert(roundtrip.frame_length == fragment.frame_length);
+        assert(roundtrip.payload == fragment.payload);
+        fragment.frame_offset = fragment.frame_length;
+        assert(!encode_ykrf_fragment(fragment, &fragment_bytes, &error));
+    }
+
+    {
+        SenderReport report;
+        report.ssrc = 0x10203040;
+        report.ntp_timestamp = 0x123456789abcdef0ULL;
+        report.rtp_timestamp = 0x11223344;
+        report.packet_count = 90;
+        report.octet_count = 8192;
+        report.cname = "node-a";
+        std::vector<std::uint8_t> compound;
+        assert(encode_sender_report(report, &compound, &error));
+        assert(compound.size() >= 28 + 12);
+        assert(compound[0] == 0x80 && compound[1] == kRtcpSenderReportType);
+        assert(compound[28] == 0x81 && compound[29] == kRtcpSdesType);
+        assert(!encode_sender_report(SenderReport{}, &compound, &error));
+    }
+
+    {
+        // RR with one report block, including a negative signed 24-bit loss count.
+        std::vector<std::uint8_t> rr{
+            0x81, kRtcpReceiverReportType, 0, 7,
+            0, 0, 0, 7,       // reporter SSRC
+            0, 0, 0, 8,       // source SSRC
+            5, 0xff, 0xff, 0xfe, // fraction lost, cumulative lost = -2
+            0, 0, 1, 0,       // extended highest sequence
+            0, 0, 0, 12,      // jitter
+            0, 0, 0, 13,      // LSR
+            0, 0, 0, 14       // DLSR
+        };
+        ReceiverReport report;
+        assert(decode_receiver_report(rr, &report, &error));
+        assert(report.ssrc == 7 && report.reports.size() == 1);
+        assert(report.reports[0].source_ssrc == 8);
+        assert(report.reports[0].cumulative_lost == -2);
+        assert(report.reports[0].jitter == 12);
+        rr[3] = 6; // declared packet length no longer matches one report block
+        assert(!decode_receiver_report(rr, &report, &error));
+    }
+
+    std::cout << "rtp_transport_test passed\n";
+    return 0;
+}
