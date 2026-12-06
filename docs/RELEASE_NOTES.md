@@ -1,5 +1,7 @@
-## v1.17.0 (tag preparation; tag/release pending)
+## v1.17.0 (published 2026-12-06)
 Date: 2026-12-06
+
+Release: [GitHub v1.17.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0) · [Full changelog](https://github.com/rakshas-oss/overhauled/compare/v1.16.0...v1.17.0)
 
 ### Math Fabric computational subsystem
 
@@ -45,7 +47,7 @@ Date: 2026-12-05
 - The Overhauled coordinator transfers URL metadata and lease lifecycle only. Its `CrawlWorkerDispatchAdapter` is a separate API for prepared bounded application work; it does not automatically send crawler fetches through `ClassWorkerPool`.
 - Coordinator state is in-memory and is lost on restart. Expired leases can be reassigned, so processing is at-least-once; applications must make external side effects idempotent.
 - Existing BRK1/BRK2/WSM1/NXR1/MED1 wire identities and ordinary broker request paths remain unchanged.
-- The v1.16.0 entry prepares a new minor release after published v1.15.0. The immutable v1.15.0 tag is not rewritten. vcpkg registry, Homebrew formula and Conan remote publication remain separate, later validations.
+- The v1.16.0 tag and GitHub Release are published and immutable. vcpkg registry, Homebrew formula and Conan remote publication remain separate actions.
 
 ---
 
