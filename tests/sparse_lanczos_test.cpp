@@ -64,12 +64,18 @@ int main() {
     assert(result_again.eigenvalue == result.eigenvalue);
     assert(eigenvector_again == eigenvector);
 
-    // Workspace bounds are checked before the output vector is modified.
+    // Workspace bounds and aliasing are rejected before output is modified.
     LanczosWorkspace undersized = workspace;
     undersized.basis_capacity = 1;
     eigenvector.fill(17.0);
     assert(lanczos_largest_eigenpair(matrix, options, undersized, eigenvector.data(),
         eigenvector.size(), result) == Status::size_mismatch);
+    assert((eigenvector == std::array<double, 3>{{17.0, 17.0, 17.0}}));
+    LanczosWorkspace aliased = workspace;
+    aliased.work = aliased.basis;
+    aliased.work_capacity = aliased.basis_capacity;
+    assert(lanczos_largest_eigenpair(matrix, LanczosOptions{}, aliased,
+        eigenvector.data(), eigenvector.size(), result) == Status::invalid_argument);
     assert((eigenvector == std::array<double, 3>{{17.0, 17.0, 17.0}}));
 
     options.max_iterations = kMaxLanczosIterations + 1;
