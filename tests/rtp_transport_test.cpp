@@ -49,7 +49,9 @@ int main() {
         assert(encode_packet(extended, &encoded, &error));
         assert(decode_packet(encoded, &decoded, &error));
         assert(decoded.csrc == extended.csrc);
-        assert(decoded.extension == extended.extension);
+        assert(decoded.extension.has_value());
+        assert(decoded.extension->profile == extended.extension->profile);
+        assert(decoded.extension->data == extended.extension->data);
         assert(decoded.padding_bytes == 4);
         assert(decoded.payload == extended.payload);
     }
