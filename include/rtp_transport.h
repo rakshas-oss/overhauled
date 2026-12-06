@@ -59,7 +59,7 @@ constexpr std::size_t kMaxReassemblyFragments = 512;
 constexpr std::size_t kDefaultMaxReassemblyFrameBytes = 256 * 1024 + 1024;
 
 /// Reassembles one bounded YKRF frame at a time. Fragments may arrive out of
-/// order. Exact duplicate packets are ignored; conflicting duplicates,
+/// order. Exact duplicate packets during assembly are ignored; conflicting duplicates,
 /// overlapping ranges, mixed timestamps/SSRCs and excess fragments are rejected.
 class YkrfReassembler {
 public:
