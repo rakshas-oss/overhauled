@@ -74,7 +74,7 @@ int main() {
     LanczosWorkspace aliased = workspace;
     aliased.work = aliased.basis;
     aliased.work_capacity = aliased.basis_capacity;
-    assert(lanczos_largest_eigenpair(matrix, LanczosOptions{}, aliased,
+    assert(lanczos_largest_eigenpair(matrix, options, aliased,
         eigenvector.data(), eigenvector.size(), result) == Status::invalid_argument);
     assert((eigenvector == std::array<double, 3>{{17.0, 17.0, 17.0}}));
 
