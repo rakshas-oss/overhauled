@@ -2,7 +2,7 @@
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
-> Overhauled is a C++17 library and broker service for admitting work, scheduling CPU workers, and selecting eligible CPU, GPU, or NPU execution paths. It is designed to work on CPU-only hosts as well as appropriately configured accelerator systems.
+> Overhauled is a C++17 computational and broker-execution runtime. It combines Math Fabric's CPU-first numerical kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. It remains useful on CPU-only hosts.
 
 > **Latest published release:** [v1.16.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.16.0) · Published 2026-12-05 UTC. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
 >
@@ -48,12 +48,23 @@ The native Windows and macOS workflow passed broker builds, allocator/residency 
 
 ## What Overhauled provides
 
+### Math Fabric computational subsystem
+
+Math Fabric is integrated directly into Overhauled as the `Overhauled::math_fabric`
+CMake target. It provides allocation-free vector arithmetic, dot product, L2
+norm, strided row-major matrix multiplication, and the existing pairwise
+multivariate statistics API through one public umbrella header. The CPU
+reference implementation is synchronous and caller-buffered; it does not
+create threads, add broker operations, or change BRK1/BRK2/WSM1/NXR1/MED1.
+GPU/NPU dispatch for these kernels is not claimed by this initial integration.
+See [Math Fabric](docs/MATH_FABRIC.md).
+
 - **Broker and protocol:** BRK1 compatibility and BRK2 framing, bounded request handling, validation, admission limits, and response telemetry.
 - **Allocator-verified BRK2 payload placement:** apply field 14 intent to generic compute payloads through bounded page-aligned arenas on Linux and Windows/MSVC. `honored` requires verification of every page in the exact lease (`move_pages` on Linux; `QueryWorkingSetEx` on Windows). macOS uses `mmap` plus `mincore` residency telemetry only and never claims NUMA locality; unsupported scope or failed verification produces explicit fallback/rejection.
 
 - **CPU worker fabric:** isolated workload classes, queueing, Linux CPU/NUMA discovery and affinity where supported, plus bounded worker elasticity.
 - **Backend selection:** CPU-first policy with optional CUDA/TensorRT, Windows ARM64 Qualcomm QNN (Adreno GPU and Hexagon HTP/NPU), and Linux Ethos-U85 support. A device preference is a request, not a guarantee; the broker response identifies the backend actually selected.
-- **Reusable C++ components:** standalone fixed-memory crawler metrics and pairwise multivariate statistics libraries.
+- **Math Fabric:** an in-process CPU-first computational library for vector operations, reductions, matrix multiplication, and pairwise multivariate stream statistics. It uses caller-owned buffers and can run inside existing worker callbacks without another broker or scheduler.
 - **Distributed crawler coordinator (opt-in):** bounded `crawl-fabric/1` URL leasing over TLS 1.3 mTLS, plus a distinct adapter for prepared application work on existing broker worker classes.
 - **Authenticated handoff ingress:** an optional TLS 1.3 mTLS HTTP listener accepts the dedicated prepare/chunks/activate endpoints and keeps certificate-to-tenant binding separate from signed sender and publisher verification.
 - **WASM handoff execution lane:** a dedicated 1–64 worker executor isolates deployment-control tasks from broker and crawler queues. Submission is non-blocking, queue count and caller-accounted retained bytes are bounded, saturation is rejected, callback exceptions are contained, and accepted work drains at shutdown. This is a scheduling boundary—not by itself an OS sandbox or a durable deployment store.
@@ -206,7 +217,7 @@ The mTLS proxy protects the broker connection in transit, but its verified certi
 
 ## YuKKi-OS crawler metric integration
 
-Overhauled provides two standalone CPU-side aggregation libraries: crawler_metrics for bounded page-report summaries and multivariate_stats for fixed-memory pairwise covariance/correlation over numeric observations. They are caller-driven libraries, not broker operations or automatic YuKKi-OS routes. See docs/CRAWLER_METRICS.md and docs/MULTIVARIATE_STREAMS.md.
+Overhauled provides reusable caller-driven computational components. Math Fabric unifies CPU-first numerical kernels and pairwise multivariate statistics; crawler_metrics remains a separate fixed-memory page-report aggregation library. These are in-process APIs, not automatic broker operations or implicit YuKKi-OS routes. See docs/MATH_FABRIC.md, docs/CRAWLER_METRICS.md and docs/MULTIVARIATE_STREAMS.md.
 
 ## Package managers
 
