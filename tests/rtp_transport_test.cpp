@@ -118,6 +118,17 @@ int main() {
             0x81, 202, 0, 4, 0, 0, 0, 7, 1, 6,
             'n', 'o', 'd', 'e', '-', 'a', 0, 0, 0
         };
+        if (compound != expected_compound) {
+            std::cerr << "RTCP actual (" << compound.size() << "):";
+            for (const auto byte : compound) {
+                std::cerr << " " << std::hex << static_cast<unsigned>(byte);
+            }
+            std::cerr << std::dec << "\\nRTCP expected (" << expected_compound.size() << "):";
+            for (const auto byte : expected_compound) {
+                std::cerr << " " << std::hex << static_cast<unsigned>(byte);
+            }
+            std::cerr << std::dec << '\\n';
+        }
         assert(compound == expected_compound);
         assert(!encode_sender_report(SenderReport{}, &compound, &error));
     }
