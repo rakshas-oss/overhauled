@@ -16,11 +16,13 @@ Date: 2026-12-06
 - Filter only already-created backends using declared operation/type/domain,
   alignment, stride, async, peer and mixed-domain capabilities. Strict preferred
   backend requests fail closed; selection does not predict performance or copy data.
-- Add adversarial tests for non-finite inputs, partial overlap, arithmetic and
-  address-range overflow, invalid tile bounds, null backend arrays, unavailable
-  capabilities, and strict no-fallback behavior.
+- Add adversarial tests for null non-empty views, non-finite inputs, partial
+  overlap, arithmetic and address-range overflow, invalid tile bounds, null
+  backend arrays, unavailable capabilities, and strict no-fallback behavior.
 - Add an opt-in, CPU-only Math Fabric microbenchmark behind `BUILD_BENCHMARKS=ON`.
-  It is diagnostic, not a GPU/NPU or end-to-end workload performance claim.
+  It measures successful kernel calls and bounded rejection paths (NaN, overlap,
+  overflow) without invalid memory accesses or timing thresholds. It is diagnostic,
+  not a GPU/NPU or end-to-end workload performance claim.
 - Keep the CPU implementation synchronous and allocation-free. Do not add broker
   opcodes, wire fields, worker pools, protocol changes or claims of accelerator
   kernel execution.
