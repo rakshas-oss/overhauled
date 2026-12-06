@@ -512,3 +512,25 @@ Overhauled can host the mTLS-protected, bounded URL lease coordinator for multip
 ## YuKKi-OS service discovery
 
 YuKKi-OS can advertise reachable Overhauled broker endpoints through its authenticated peer mesh using bounded lease-based gossip. This does not make the broker a direct DHT participant; BRK1/BRK2 transport remains independently secured. See [YUKKI_BROKER_DISCOVERY.md](docs/YUKKI_BROKER_DISCOVERY.md).
+
+
+## Optional CUDA-resident sparse Lanczos
+
+Math Fabric now exposes an opt-in single-GPU Lanczos entry point in
+`sparse_lanczos_cuda.h`. It keeps the CSR matrix, Krylov basis, sparse
+matrix/vector products, vector updates, and two-pass reorthogonalization on
+the device for the duration of a solve. The compact projected eigenproblem is
+solved on the host, and the final eigenvector is copied back once.
+
+The API is separate from the CPU reference and is never selected implicitly.
+Device allocations are bounded by a caller-selected budget capped at 512 MiB;
+the Krylov basis retains the existing 32 MiB limit. CPU-only builds return
+`CudaStatus::unavailable` through a stub. CUDA hardware tests skip when no
+device is available.
+
+This first implementation prioritizes deterministic execution and bounded
+resource use. Scalar reductions currently use deterministic serial device
+kernels and synchronize scalar results with the host; this is a correctness
+foundation, not a performance claim. Benchmark the complete solve against
+the CPU reference before considering optimized reductions or dispatch. No
+crawler, broker, worker scheduler, or default runtime path is changed.
