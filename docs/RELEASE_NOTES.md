@@ -1,3 +1,12 @@
+## v1.17.0 post-release media transport integration
+Date: 2026-12-06
+
+- Add standalone `Overhauled::media_transport` RTP v2 packet encoding/decoding with bounded CSRC lists, RFC 3550 header extensions and padding.
+- Add the shared YKRF/1 dynamic RTP payload envelope used to fragment complete YKMC/MED1 v1 frames across bounded UDP datagrams.
+- Add RTCP compound Sender Report + SDES CNAME generation and strict Receiver Report parsing for loss, sequence and jitter statistics.
+- Keep the codec CPU-only and opt-in at the API boundary. No broker opcode, scheduler hop, codec transcoder, hardware backend, SRTP, RTSP, or HLS/DASH/CMAF muxer is introduced.
+
+---
 ## v1.17.0 (published 2026-12-06)
 Date: 2026-12-06
 
