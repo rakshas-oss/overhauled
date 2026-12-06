@@ -230,6 +230,7 @@ Status select_backend(Backend* const* backends, std::size_t backend_count,
         if (request.needs_strides && !caps.strided_tensors) return false;
         if (request.needs_async && !caps.asynchronous_execution) return false;
         if (request.needs_peer_memory && !caps.peer_memory) return false;
+        if (request.needs_mixed_memory_domains && !caps.mixed_memory_domains) return false;
         return true;
     };
 
