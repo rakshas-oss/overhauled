@@ -8,8 +8,8 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <new>
-#include <vector>
 
 namespace nvlink::math_fabric::sparse {
 namespace {
@@ -219,7 +219,8 @@ CudaStatus cuda_lanczos_largest_eigenpair(
 
     if (!cuda_spmv_available()) return CudaStatus::unavailable;
 
-    std::vector<double> initial(matrix.rows);
+    std::unique_ptr<double[]> initial(new (std::nothrow) double[matrix.rows]);
+    if (!initial) return CudaStatus::resource_limit;
     std::uint64_t random_state = lanczos.seed;
     double initial_norm = 0.0;
     for (std::size_t i = 0; i < matrix.rows; ++i) {
@@ -248,7 +249,7 @@ CudaStatus cuda_lanczos_largest_eigenpair(
                    columns_bytes, cudaMemcpyHostToDevice) != cudaSuccess)
         || (values_bytes != 0 && cudaMemcpy(d_values.pointer, matrix.values,
                    values_bytes, cudaMemcpyHostToDevice) != cudaSuccess)
-        || cudaMemcpy(d_basis.pointer, initial.data(), vector_bytes,
+        || cudaMemcpy(d_basis.pointer, initial.get(), vector_bytes,
                    cudaMemcpyHostToDevice) != cudaSuccess)
         return CudaStatus::runtime_error;
 
@@ -359,16 +360,17 @@ CudaStatus cuda_lanczos_largest_eigenpair(
         static_cast<const double*>(d_output.pointer), 1.0 / result_norm, matrix.rows);
     if (!launch_ok()) return CudaStatus::runtime_error;
 
-    std::vector<double> staged(matrix.rows);
-    if (cudaMemcpy(staged.data(), d_output.pointer, vector_bytes,
+    std::unique_ptr<double[]> staged(new (std::nothrow) double[matrix.rows]);
+    if (!staged) return CudaStatus::resource_limit;
+    if (cudaMemcpy(staged.get(), d_output.pointer, vector_bytes,
                    cudaMemcpyDeviceToHost) != cudaSuccess)
         return CudaStatus::runtime_error;
-    for (const double value : staged)
-        if (!std::isfinite(value)) return CudaStatus::numeric_overflow;
+    for (std::size_t i = 0; i < matrix.rows; ++i)
+        if (!std::isfinite(staged[i])) return CudaStatus::numeric_overflow;
 
     const double residual = tail_beta * std::fabs(coefficients[used - 1]);
     if (!std::isfinite(residual)) return CudaStatus::numeric_overflow;
-    std::copy(staged.begin(), staged.end(), eigenvector);
+    std::copy(staged.get(), staged.get() + matrix.rows, eigenvector);
     result.eigenvalue = eigenvalue;
     result.residual_norm = residual;
     result.iterations = used;
