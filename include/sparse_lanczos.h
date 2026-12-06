@@ -7,6 +7,7 @@
 namespace nvlink::math_fabric::sparse {
 
 constexpr std::size_t kMaxLanczosIterations = 128;
+constexpr std::size_t kMaxLanczosBasisElements = 1U << 22; // 32 MiB of doubles.
 
 struct LanczosOptions {
     std::size_t max_iterations{32};
