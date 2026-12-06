@@ -186,7 +186,7 @@ The current CPU reference primitives provide:
 The bounded CPU Lanczos reference is now included through `sparse_lanczos.h`.
 It computes the largest algebraic eigenpair using deterministic initialization,
 two-pass full reorthogonalization, and a bounded Jacobi diagonalization of the
-projected tridiagonal matrix. Workspace is caller-owned and capacity-checked;
+projected tridiagonal matrix. Workspace is caller-owned, capacity-checked, disjoint, and capped at 32 MiB for the Krylov basis;
 the solver performs no allocation, thread creation, scheduler calls, or device
 transfers. Results include a Ritz residual estimate and an explicit convergence
 flag, so callers can reject insufficiently converged results rather than
