@@ -222,6 +222,98 @@ bool decode_ykrf_fragment(const std::vector<std::uint8_t>& bytes,
     return true;
 }
 
+YkrfReassembler::YkrfReassembler(std::size_t max_frame_bytes) noexcept
+    : max_frame_bytes_(max_frame_bytes) {}
+
+bool YkrfReassembler::valid() const noexcept {
+    return max_frame_bytes_ != 0 && max_frame_bytes_ <= kDefaultMaxReassemblyFrameBytes;
+}
+
+void YkrfReassembler::reset() noexcept {
+    active_ = false;
+    ssrc_ = 0;
+    timestamp_ = 0;
+    frame_length_ = 0;
+    received_bytes_ = 0;
+    marker_seen_ = false;
+    frame_.clear();
+    covered_.clear();
+    fragments_.clear();
+}
+
+bool YkrfReassembler::push_packet(const Packet& packet,
+                                  std::vector<std::uint8_t>* completed,
+                                  bool* frame_complete,
+                                  std::string* error) {
+    if (completed == nullptr || frame_complete == nullptr) {
+        return fail(error, "YKRF reassembly output pointer is null");
+    }
+    *frame_complete = false;
+    if (!valid()) return fail(error, "YKRF reassembly limit is invalid");
+
+    YkrfFragment fragment;
+    if (!decode_ykrf_fragment(packet.payload, &fragment, error)) return false;
+    const std::size_t frame_length = fragment.frame_length;
+    const std::size_t offset = fragment.frame_offset;
+    if (frame_length > max_frame_bytes_) return fail(error, "YKRF frame exceeds reassembly limit");
+    if (offset > frame_length || fragment.payload.size() > frame_length - offset) {
+        return fail(error, "YKRF fragment range exceeds frame");
+    }
+    const std::size_t end = offset + fragment.payload.size();
+    if (packet.marker != (end == frame_length)) {
+        return fail(error, "RTP marker does not match final YKRF fragment");
+    }
+
+    if (!active_) {
+        active_ = true;
+        ssrc_ = packet.ssrc;
+        timestamp_ = packet.timestamp;
+        frame_length_ = frame_length;
+        received_bytes_ = 0;
+        marker_seen_ = false;
+        frame_.assign(frame_length_, 0);
+        covered_.assign(frame_length_, 0);
+        fragments_.clear();
+        fragments_.reserve(kMaxReassemblyFragments);
+    }
+    if (ssrc_ != packet.ssrc || timestamp_ != packet.timestamp || frame_length_ != frame_length) {
+        return fail(error, "RTP fragments do not belong to the same frame");
+    }
+
+    for (const auto& previous : fragments_) {
+        if (previous.sequence_number == packet.sequence_number) {
+            const bool same_range = previous.offset == offset
+                && previous.length == fragment.payload.size();
+            const bool same_bytes = same_range
+                && std::equal(fragment.payload.begin(), fragment.payload.end(),
+                              frame_.begin() + static_cast<std::ptrdiff_t>(offset));
+            if (same_bytes) return true;
+            return fail(error, "RTP sequence number was reused for different fragment data");
+        }
+    }
+    if (fragments_.size() >= kMaxReassemblyFragments) {
+        return fail(error, "YKRF frame contains too many fragments");
+    }
+    for (std::size_t i = offset; i < end; ++i) {
+        if (covered_[i] != 0) return fail(error, "YKRF fragments overlap");
+    }
+
+    std::copy(fragment.payload.begin(), fragment.payload.end(),
+              frame_.begin() + static_cast<std::ptrdiff_t>(offset));
+    std::fill(covered_.begin() + static_cast<std::ptrdiff_t>(offset),
+              covered_.begin() + static_cast<std::ptrdiff_t>(end), 1);
+    received_bytes_ += fragment.payload.size();
+    fragments_.push_back({packet.sequence_number, offset, fragment.payload.size()});
+    marker_seen_ = marker_seen_ || packet.marker;
+
+    if (received_bytes_ == frame_length_ && marker_seen_) {
+        *completed = std::move(frame_);
+        *frame_complete = true;
+        reset();
+    }
+    return true;
+}
+
 bool encode_sender_report(const SenderReport& report,
                           std::vector<std::uint8_t>* out,
                           std::string* error,
