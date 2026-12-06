@@ -231,7 +231,7 @@ CudaStatus cuda_lanczos_largest_eigenpair(
     }
     if (!(initial_norm > 0.0) || !std::isfinite(initial_norm))
         return CudaStatus::numeric_overflow;
-    for (auto& value : initial) value /= initial_norm;
+    for (std::size_t i = 0; i < matrix.rows; ++i) initial[i] /= initial_norm;
 
     DeviceBuffer d_offsets, d_columns, d_values, d_basis, d_work;
     DeviceBuffer d_alpha, d_beta, d_scalar, d_coefficients, d_output;
