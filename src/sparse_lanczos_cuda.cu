@@ -34,6 +34,18 @@ bool add_bounded(std::size_t part, std::size_t limit, std::size_t& total) noexce
     return true;
 }
 
+bool overlaps(const void* left, std::size_t left_bytes,
+              const void* right, std::size_t right_bytes) noexcept {
+    if (left_bytes == 0 || right_bytes == 0) return false;
+    const auto l = reinterpret_cast<std::uintptr_t>(left);
+    const auto r = reinterpret_cast<std::uintptr_t>(right);
+    if (left == nullptr || right == nullptr
+        || left_bytes > std::numeric_limits<std::uintptr_t>::max() - l
+        || right_bytes > std::numeric_limits<std::uintptr_t>::max() - r)
+        return true;
+    return l < r + right_bytes && r < l + left_bytes;
+}
+
 std::uint64_t next_random(std::uint64_t& state) noexcept {
     state ^= state >> 12U;
     state ^= state << 25U;
@@ -209,6 +221,11 @@ CudaStatus cuda_lanczos_largest_eigenpair(
         || !checked_product(lanczos.max_iterations, sizeof(double), scalar_bytes)
         || !checked_product(lanczos.max_iterations, sizeof(double), coefficient_bytes))
         return CudaStatus::resource_limit;
+
+    if (overlaps(eigenvector, vector_bytes, matrix.row_offsets, offsets_bytes)
+        || overlaps(eigenvector, vector_bytes, matrix.column_indices, columns_bytes)
+        || overlaps(eigenvector, vector_bytes, matrix.values, values_bytes))
+        return CudaStatus::invalid_argument;
 
     const std::size_t parts[] = {basis_bytes, offsets_bytes, columns_bytes,
         values_bytes, vector_bytes, scalar_bytes, scalar_bytes,
