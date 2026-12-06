@@ -6,8 +6,11 @@ broker scheduling and the media worker path.
 
 ## Current scope
 
-- Describes H.264, H.265, AV1 and Opus encoder identities.
+- Describes H.264, H.265, AV1 and Opus codec identities. The current frame API
+  accepts video surfaces; Opus audio-frame submission is not implemented yet.
 - Describes host, CUDA-device, D3D11 and VAAPI surface domains.
+- Validates encoder dimensions, frame-rate and bitrate inputs, pixel-format layout,
+  row pitch, host-buffer extent and opaque device handles before backend choice.
 - Selects only a backend matching codec, memory domain and pixel format.
 - Prefers hardware backends and prefers zero-copy hardware when otherwise
   equivalent.
@@ -28,9 +31,9 @@ clock rate and packetization mode. The generic YKRF/1 envelope remains a
 project-specific complete-frame transport and must not be mislabeled as a
 standard codec payload.
 
-The current RTP codec target does not yet include concrete NVENC, VAAPI,
-VideoToolbox, Media Foundation or software codec implementations. This PR
-establishes the capability and selection boundary only. Concrete backends,
+The current target does not yet include concrete NVENC, VAAPI, VideoToolbox,
+Media Foundation or software codec implementations. This PR establishes the
+capability, input-validation and selection boundary only. Concrete backends,
 codec-specific packetizers, decode support, asynchronous fences and RTCP
 feedback-driven bitrate adaptation remain subsequent work.
 
