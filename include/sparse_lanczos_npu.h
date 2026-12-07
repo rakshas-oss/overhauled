@@ -22,8 +22,9 @@ enum class NpuSpmvStatus : std::uint8_t {
 };
 
 // Vendor adapters must preserve the caller's output on failure, bound all
-// device/workspace allocations, and report the worst-case relative numerical
-// error guaranteed by the compiled graph for the supplied input range.
+// device/workspace allocations, and report a validated numerical error bound
+// for an explicit input envelope. Calibration-only measurements are empirical,
+// not universal guarantees; callers must not extrapolate beyond that envelope.
 // The matrix is immutable for the duration of the call. Adapters may compile
 // or cache a matrix-specific graph, but must cap cache entries and bytes.
 class NpuSpmvExecutor {
