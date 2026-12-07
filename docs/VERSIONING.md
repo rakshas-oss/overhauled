@@ -10,6 +10,20 @@
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
 
+## Main-branch integration after v1.17.0
+
+The main branch also contains an optional CPU-only RTP/RTCP media transport
+integration recorded at the top of [release notes](RELEASE_NOTES.md). It was
+merged after the immutable v1.17.0 tag was published and is therefore not part
+of the v1.17.0 source archive. Treat it as a subsequent main-branch
+integration until a later release tag includes it.
+
+The integration provides RTP v2 packet framing, bounded YKRF/1 fragmentation
+and reassembly for complete YKMC/MED1 frames, and RTCP sender/receiver report
+support. It is not codec-specific H.264/H.265/Opus/AV1 packetization and does
+not include SRTP, RTSP, feedback congestion control, transcoding or
+HLS/DASH/CMAF muxing. It adds no broker opcode or scheduler hop.
+
 ## v1.17.0 published release assessment
 
 The published v1.17.0 release integrates Math Fabric as an in-process computational subsystem. The public target is `Overhauled::math_fabric`; the umbrella header exposes allocation-free CPU reference kernels, the existing multivariate statistics API, capability-described backend selection and prepared matrix-tile execution.
