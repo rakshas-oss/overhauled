@@ -15,7 +15,7 @@ class EthosU85SparseSpmvExecutor final
 public:
     EthosU85SparseSpmvExecutor(const std::string& bundle_path,
                                const std::string& manifest_path,
-                               const std::string& device_path = {});
+                               const std::string& device_path = {},\n                               std::size_t max_bundle_bytes =\n                                   32U * 1024U * 1024U);
     ~EthosU85SparseSpmvExecutor() override;
 
     EthosU85SparseSpmvExecutor(const EthosU85SparseSpmvExecutor&) = delete;
