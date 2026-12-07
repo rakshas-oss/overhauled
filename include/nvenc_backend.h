@@ -22,6 +22,7 @@ struct NvencOptions {
     std::uint32_t frame_rate_den = 1;
     std::uint32_t bitrate_bits_per_second = 4'000'000;
     std::uint32_t max_in_flight = 1;
+    std::uint32_t max_output_bytes = 64U * 1024U * 1024U;
 };
 
 // Available only when Overhauled is built with ENABLE_NVENC=ON and the
