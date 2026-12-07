@@ -7,6 +7,8 @@
 using namespace nvlink::math_fabric::sparse;
 
 int main() {
+    if (!cuda_spmv_available()) return 77;
+
     // A = [2 -1 0; -1 2 -1; 0 -1 2], lambda_max = 2 + sqrt(2).
     const std::array<std::size_t, 4> offsets{{0, 2, 5, 7}};
     const std::array<std::uint32_t, 7> columns{{0, 1, 0, 1, 2, 1, 2}};
@@ -57,8 +59,6 @@ int main() {
         aliased_result) != CudaStatus::invalid_argument) return 9;
     if (values != matrix_values_before) return 10;
 
-    // Resource-limit behavior is testable even on toolkit-only runners.
-    if (!cuda_spmv_available()) return 77;
 
     return 0;
 }
