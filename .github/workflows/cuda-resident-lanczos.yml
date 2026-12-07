@@ -2,7 +2,7 @@ name: CUDA Resident Lanczos
 
 on:
   push:
-    branches: [ "feat/cuda-resident-lanczos" ]
+    branches: [ "feat/cuda-resident-lanczos", "feat/multi-gpu-topology-probe" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -56,25 +56,13 @@ jobs:
         run: |
           cmake --build build-cuda --parallel 2 --target \
             sparse_eigen_test sparse_lanczos_test sparse_eigen_cuda_test \
-            sparse_lanczos_cuda_test sparse_lanczos_multi_cuda_test sparse_lanczos_multi_stub_test sparse_lanczos_benchmark
+            sparse_lanczos_cuda_test sparse_lanczos_multi_cuda_test \
+            sparse_lanczos_multi_stub_test sparse_lanczos_benchmark
 
       - name: Run sparse tests
         run: |
           ctest --test-dir build-cuda --output-on-failure --timeout 90 \
-            -R '^sparse_(eigen|lanczos)(_cuda|_multi_cuda)?_test
-
-      - name: Smoke-test benchmark and CPU-only fallback
-        run: |
-          ./build-cuda/sparse_lanczos_benchmark --rows 128 --iterations 16 --samples 1
-
-      - name: Report CUDA hardware availability
-        run: |
-          if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi; then
-            echo "A CUDA device is visible to this runner."
-          else
-            echo "No CUDA device is exposed; compile validation still ran and CUDA hardware tests may be skipped."
-          fi
-
+            -R '^sparse_(eigen|lanczos)(_(cuda|multi_cuda|multi_stub))?_test$'
 
       - name: Smoke-test benchmark and CPU-only fallback
         run: |
