@@ -124,9 +124,9 @@ NpuSpmvStatus npu_lanczos_largest_eigenpair(
         || lanczos.max_iterations == 0 || lanczos.max_iterations > kMaxLanczosIterations
         || !std::isfinite(lanczos.tolerance) || lanczos.tolerance <= 0.0
         || lanczos.tolerance >= 1.0 || lanczos.seed == 0
-        || !std::isfinite(options.spmp.max_relative_error))
+        || !std::isfinite(options.spmv.max_relative_error))
         return NpuSpmvStatus::invalid_argument;
-    if (options.spmp.max_workspace_bytes == 0)
+    if (options.spmv.max_workspace_bytes == 0)
         return NpuSpmvStatus::invalid_argument;
 
     std::size_t basis_required = 0, square_required = 0;
@@ -193,7 +193,7 @@ NpuSpmvStatus npu_lanczos_largest_eigenpair(
         const auto applied = csr_spmv_npu(
             matrix, q, matrix.rows, w.work, matrix.rows,
             workspace.spmv_staging, workspace.spmv_staging_capacity,
-            executor, options.spmp, cancellation);
+            executor, options.spmv, cancellation);
         if (applied != NpuSpmvStatus::ok) return applied;
 
         const double alpha = stable_dot(q, w.work, matrix.rows);
