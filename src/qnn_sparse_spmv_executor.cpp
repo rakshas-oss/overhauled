@@ -62,7 +62,7 @@ struct Manifest {
     std::size_t nonzeros = 0;
     std::size_t padded_elements = 0;
     std::uint64_t fingerprint = 0;
-    double validated_error = 0.0;
+    double calibration_error = 0.0;
     double max_abs_input = 0.0;
 };
 
@@ -108,7 +108,7 @@ Manifest load_manifest(const std::string& path) {
     m.nonzeros = parse_size(fields, "nonzeros");
     m.padded_elements = parse_size(fields, "padded_elements");
     const auto fp = fields.find("fingerprint");
-    const auto err = fields.find("validated_max_relative_error");
+    const auto err = fields.find("calibration_max_relative_error");
     const auto input_bound = fields.find("max_abs_input");
     if (fp == fields.end() || err == fields.end() || input_bound == fields.end())
         throw std::runtime_error("incomplete QNN sparse SpMV manifest");
@@ -116,10 +116,10 @@ Manifest load_manifest(const std::string& path) {
     m.fingerprint = std::stoull(fp->second, &used, 16);
     if (used != fp->second.size()) throw std::runtime_error("invalid QNN matrix fingerprint");
     used = 0;
-    m.validated_error = std::stod(err->second, &used);
-    if (used != err->second.size() || !std::isfinite(m.validated_error)
-        || m.validated_error < 0.0 || m.validated_error >= 1.0)
-        throw std::runtime_error("invalid QNN validated error bound");
+    m.calibration_error = std::stod(err->second, &used);
+    if (used != err->second.size() || !std::isfinite(m.calibration_error)
+        || m.calibration_error < 0.0 || m.calibration_error >= 1.0)
+        throw std::runtime_error("invalid QNN calibration error measurement");
     used = 0;
     m.max_abs_input = std::stod(input_bound->second, &used);
     if (used != input_bound->second.size() || !std::isfinite(m.max_abs_input)
@@ -224,7 +224,7 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
             return NpuSpmvStatus::invalid_structure;
         // The graph is QDQ-calibrated offline for a declared input envelope.
         // Never accept a caller tolerance tighter than the recorded validation.
-        if (m.validated_error > max_relative_error)
+        if (m.calibration_error > max_relative_error)
             return NpuSpmvStatus::numeric_error;
         if (matrix.columns > std::numeric_limits<std::size_t>::max() / sizeof(float)
             || matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(float)
