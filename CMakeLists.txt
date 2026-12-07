@@ -141,6 +141,10 @@ if(BUILD_TESTING)
     add_executable(sparse_lanczos_test tests/sparse_lanczos_test.cpp)
     target_link_libraries(sparse_lanczos_test PRIVATE Overhauled::math_fabric)
     add_test(NAME sparse_lanczos_test COMMAND sparse_lanczos_test)
+ 
+    add_executable(sparse_lanczos_multi_stub_test tests/sparse_lanczos_multi_stub_test.cpp)
+    target_link_libraries(sparse_lanczos_multi_stub_test PRIVATE Overhauled::math_fabric)
+    add_test(NAME sparse_lanczos_multi_stub_test COMMAND sparse_lanczos_multi_stub_test)
 
     add_executable(rtp_transport_test tests/rtp_transport_test.cpp)
     target_link_libraries(rtp_transport_test PRIVATE Overhauled::media_transport)
