@@ -2,17 +2,17 @@
 
 ## Release state
 
-- **Latest published GitHub release:** [v1.18.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.18.0) (published 2026-12-07). The source release has no manually attached binary assets.
-- **CMake project version:** 1.19.0 (main-branch release candidate; not tagged).
-- **Conan recipe version:** 1.19.0 (release candidate); no remote upload is claimed.
-- **Root vcpkg manifest:** 1.19.0 (release candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
-- **Immutable-tag caveat:** v1.18.0 is published and immutable. Registry, formula and package-server publication are separate actions.
+- **Latest published GitHub release:** [v1.19.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.19.0) (published 2026-12-07). The source release has no manually attached binary assets.
+- **CMake project version:** 1.19.1 (patch candidate; not tagged).
+- **Conan recipe version:** 1.19.1 (patch candidate); no remote upload is claimed.
+- **Root vcpkg manifest:** 1.19.1 (patch candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
+- **Immutable-tag caveat:** v1.19.0 is published and immutable. Registry, formula and package-server publication are separate actions.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
 
-## v1.19.0 candidate scope
+## v1.19.1 patch candidate scope
 
-The candidate consolidates the merged heterogeneous sparse-eigensolver work:
+The patch candidate adds a deterministic CPU benchmark runner that consumes the canonical CSR artifact emitted by YuKKi-OS and exercises the production CPU Lanczos solver:
 complete opt-in NPU-backed sparse Lanczos orchestration with bounded execution,
 cancellation and exact CPU residual verification; CUDA-resident and multi-device
 sparse execution paths; and bounded NPU SpMV adapters for supported Qualcomm QNN
@@ -24,14 +24,14 @@ compiled bundle, not arbitrary Vela graphs. QNN remains gated to supported
 Windows ARM64 builds. Existing CPU reference paths, broker defaults and
 BRK1/BRK2 wire identities remain unchanged.
 
-The v1.19.0 candidate is not tagged or published. Hardware qualification and
+The v1.19.1 candidate is not tagged or published. This benchmark does not imply physical CUDA/NPU execution or live crawler transport. The separately maintained vcpkg/Homebrew 1.6.0 baseline remains unchanged. Hardware qualification and
 external package publication remain separate actions. The independently
 maintained vcpkg/Homebrew 1.6.0 baseline is not advanced by changing the root
 manifest.
 
-## v1.18.0 published release assessment
+## v1.19.0 published release assessment
 
-The published v1.18.0 release includes the standalone CPU-only RTP/RTCP media
+The published v1.19.0 release includes the standalone CPU-only RTP/RTCP media
 transport codec, bounded YKRF/1 fragmentation/reassembly for complete YKMC/MED1
 frames, the media codec adapter contract and the optional NVENC H.264/H.265
 backend. NVENC accepts caller-owned CUDA-device NV12/P010 surfaces and uses
