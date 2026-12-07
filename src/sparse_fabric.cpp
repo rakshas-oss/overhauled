@@ -41,7 +41,6 @@ FabricStatus plan_sparse_lanczos_fabric(
     const FabricPlanOptions& options,
     FabricPartition* partitions, std::size_t partition_capacity,
     FabricPlan& plan) noexcept {
-    plan = {};
     if (devices == nullptr || partitions == nullptr || device_count == 0
         || device_count > kMaxFabricDevices || device_count > matrix.rows
         || partition_capacity < device_count || options.krylov_vectors == 0
@@ -64,7 +63,12 @@ FabricStatus plan_sparse_lanczos_fabric(
     if (range_overlaps(partitions, partitions_bytes, devices, devices_bytes)
         || range_overlaps(partitions, partitions_bytes, matrix.row_offsets, offsets_bytes)
         || range_overlaps(partitions, partitions_bytes, matrix.column_indices, columns_bytes)
-        || range_overlaps(partitions, partitions_bytes, matrix.values, values_bytes))
+        || range_overlaps(partitions, partitions_bytes, matrix.values, values_bytes)
+        || range_overlaps(&plan, sizeof(plan), partitions, partitions_bytes)
+        || range_overlaps(&plan, sizeof(plan), devices, devices_bytes)
+        || range_overlaps(&plan, sizeof(plan), matrix.row_offsets, offsets_bytes)
+        || range_overlaps(&plan, sizeof(plan), matrix.column_indices, columns_bytes)
+        || range_overlaps(&plan, sizeof(plan), matrix.values, values_bytes))
         return FabricStatus::invalid_argument;
 
     long double throughput_sum = 0.0L;
