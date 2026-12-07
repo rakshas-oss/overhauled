@@ -23,6 +23,9 @@ public:
     bool available() const override;
     std::vector<double> run(const std::vector<double>& input) override;
     const std::string& device_path() const noexcept;
+    std::size_t input_elements() const noexcept;
+    std::size_t output_elements() const noexcept;
+    std::size_t bundle_memory_bytes() const noexcept;
 
 private:
     struct Impl;
