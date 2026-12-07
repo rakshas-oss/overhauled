@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 
+#if defined(OVERHAULED_HAS_QNN_SPARSE_SPMV)
 namespace nvlink::math_fabric::sparse {
 
 // Executes a matrix-specialized, fixed-shape ONNX CSR-SpMV graph through
@@ -34,3 +35,4 @@ private:
 };
 
 } // namespace nvlink::math_fabric::sparse
+#endif // OVERHAULED_HAS_QNN_SPARSE_SPMV
