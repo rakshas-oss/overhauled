@@ -12,36 +12,19 @@
 
 ## v1.19.1 patch candidate scope
 
-The patch candidate adds a deterministic CPU benchmark runner that consumes the canonical CSR artifact emitted by YuKKi-OS and exercises the production CPU Lanczos solver:
-complete opt-in NPU-backed sparse Lanczos orchestration with bounded execution,
-cancellation and exact CPU residual verification; CUDA-resident and multi-device
-sparse execution paths; and bounded NPU SpMV adapters for supported Qualcomm QNN
-HTP and Linux Ethos-U85 configurations.
+The patch candidate adds an opt-in CMake benchmark runner that consumes the canonical YCSR1 CSR artifact emitted by YuKKi-OS and exercises the production CPU Lanczos solver. It validates CSR structure and symmetry, checks convergence and normalized eigenvector/residual quality, and emits a machine-readable report. CI compiles the target and pairs it with the YuKKi-OS fixture pipeline.
 
-The candidate does not imply that hardware is available in generic CI or that
-every adapter is enabled on every platform. Ethos-U85 runs a matrix-specialized
-compiled bundle, not arbitrary Vela graphs. QNN remains gated to supported
-Windows ARM64 builds. Existing CPU reference paths, broker defaults and
-BRK1/BRK2 wire identities remain unchanged.
-
-The v1.19.1 candidate is not tagged or published. This benchmark does not imply physical CUDA/NPU execution or live crawler transport. The separately maintained vcpkg/Homebrew 1.6.0 baseline remains unchanged. Hardware qualification and
-external package publication remain separate actions. The independently
-maintained vcpkg/Homebrew 1.6.0 baseline is not advanced by changing the root
-manifest.
+This is CPU benchmark and validation tooling; it does not imply physical CUDA/NPU execution or live crawler transport. CMake, Conan and the root vcpkg manifest are aligned at 1.19.1. The independently maintained vcpkg/Homebrew 1.6.0 baseline is unchanged. The candidate is not tagged or published.
 
 ## v1.19.0 published release assessment
 
-The published v1.19.0 release includes the standalone CPU-only RTP/RTCP media
-transport codec, bounded YKRF/1 fragmentation/reassembly for complete YKMC/MED1
-frames, the media codec adapter contract and the optional NVENC H.264/H.265
-backend. NVENC accepts caller-owned CUDA-device NV12/P010 surfaces and uses
-bounded synchronous single-frame submission. It requires CUDA and the NVIDIA
-Video Codec SDK. This release does not claim codec-specific RTP packetization,
-AV1, D3D11-native input, asynchronous multi-frame submission, SRTP, RTSP or
-feedback-driven bitrate adaptation.
+The published v1.19.0 release consolidates heterogeneous sparse-eigensolver execution: CUDA-resident and multi-device sparse Lanczos paths, opt-in NPU-backed sparse Lanczos orchestration, and bounded NPU SpMV adapters for supported Qualcomm QNN HTP (Windows ARM64) and Linux Ethos-U85 configurations. CPU reference behavior, bounded execution, cancellation, exact CPU residual verification, broker defaults and BRK1/BRK2 identities remain in force. Generic CI compilation does not imply physical accelerator hardware execution.
 
-The v1.18.0 tag and GitHub Release are published and immutable. Conan remote,
-vcpkg registry, Homebrew and package-server publication remain separate.
+## v1.18.0 published release assessment
+
+The published v1.18.0 release includes the standalone CPU-only RTP/RTCP media transport codec, bounded YKRF/1 fragmentation/reassembly for complete YKMC/MED1 frames, the media codec adapter contract and the optional NVENC H.264/H.265 backend. NVENC accepts caller-owned CUDA-device NV12/P010 surfaces and uses bounded synchronous single-frame submission. It requires CUDA and the NVIDIA Video Codec SDK. The release does not claim codec-specific RTP packetization, AV1, D3D11-native input, asynchronous multi-frame submission, SRTP, RTSP or feedback-driven bitrate adaptation.
+
+The v1.19.0 tag and GitHub Release are published and immutable. Conan remote, vcpkg registry, Homebrew and package-server publication remain separate.
 
 ---
 
