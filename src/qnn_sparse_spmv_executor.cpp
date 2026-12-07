@@ -3,6 +3,7 @@
 
 #include <onnxruntime_cxx_api.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -244,6 +245,8 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
             return NpuSpmvStatus::resource_limit;
         const std::size_t graph_bytes = padded_graph_bytes
             + static_cast<std::size_t>(impl_->model_bytes);
+        if (input_bytes > max_workspace_bytes)
+            return NpuSpmvStatus::resource_limit;
         std::size_t workspace_bytes = input_bytes;
         if (output_bytes > max_workspace_bytes - workspace_bytes)
             return NpuSpmvStatus::resource_limit;
