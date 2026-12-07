@@ -10,12 +10,12 @@
 #include <fstream>
 #include <limits>
 #include <mutex>
+#include <stdexcept>
 #include <vector>
 
 namespace nvlink::broker {
 namespace {
 using namespace nvlink::math_fabric::sparse;
-constexpr std::size_t kManifestBytes = 8 + 4 + 4 + 4 + 8 + 8 + 8;
 constexpr char kManifestMagic[8] = {'Y','8','5','C','S','R','1','\0'};
 
 std::uint32_t read_u32(std::istream& in) {
@@ -91,7 +91,11 @@ struct EthosU85SparseSpmvExecutor::Impl {
     std::vector<double> output_scratch;
     Impl(const std::string& bundle, const std::string& sidecar, const std::string& path)
         : manifest(load_manifest(sidecar)), device(bundle, path),
-          input_scratch(manifest.columns), output_scratch(manifest.rows) {}
+          input_scratch(manifest.columns), output_scratch(manifest.rows) {
+        if (device.input_elements() != manifest.columns ||
+            device.output_elements() != manifest.rows)
+            throw std::runtime_error("Ethos-U bundle tensor shape does not match CSR manifest");
+    }
 };
 
 EthosU85SparseSpmvExecutor::EthosU85SparseSpmvExecutor(
@@ -126,9 +130,17 @@ NpuSpmvStatus EthosU85SparseSpmvExecutor::execute(
     if (matrix.columns > std::numeric_limits<std::size_t>::max() / sizeof(double) ||
         matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(double))
         return NpuSpmvStatus::resource_limit;
-    const std::size_t host_bytes =
-        (matrix.columns + matrix.rows) * sizeof(double);
-    if (host_bytes > max_workspace_bytes)
+    if (matrix.columns > std::numeric_limits<std::size_t>::max() -
+                             (2U * matrix.rows))
+        return NpuSpmvStatus::resource_limit;
+    const std::size_t host_elements = matrix.columns + 2U * matrix.rows;
+    if (host_elements > std::numeric_limits<std::size_t>::max() / sizeof(double))
+        return NpuSpmvStatus::resource_limit;
+    const std::size_t host_bytes = host_elements * sizeof(double);
+    const std::size_t bundle_bytes = impl_->device.bundle_memory_bytes();
+    if (bundle_bytes == std::numeric_limits<std::size_t>::max() ||
+        bundle_bytes > (std::numeric_limits<std::size_t>::max() - host_bytes) / 2U ||
+        host_bytes + 2U * bundle_bytes > max_workspace_bytes)
         return NpuSpmvStatus::resource_limit;
     if (!available()) return NpuSpmvStatus::unavailable;
     for (std::size_t i = 0; i < input_size; ++i) {
