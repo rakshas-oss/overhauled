@@ -31,11 +31,20 @@ clock rate and packetization mode. The generic YKRF/1 envelope remains a
 project-specific complete-frame transport and must not be mislabeled as a
 standard codec payload.
 
-The current target does not yet include concrete NVENC, VAAPI, VideoToolbox,
-Media Foundation or software codec implementations. This PR establishes the
-capability, input-validation and selection boundary only. Concrete backends,
-codec-specific packetizers, decode support, asynchronous fences and RTCP
-feedback-driven bitrate adaptation remain subsequent work.
+The target includes an optional NVENC backend when configured with
+`ENABLE_NVENC=ON` and the CUDA toolkit/driver plus NVIDIA Video Codec SDK.
+That backend currently supports H.264/H.265 from caller-owned CUDA-device
+NV12/P010 pitch-linear surfaces. It uses synchronous low-latency submission
+with exactly one in-flight frame, does not stage input frames through host
+memory, and copies the encoded access unit into host-owned output storage.
+Registration/mapping and teardown occur within each encode call; caller-owned
+surface handles are not retained after return.
+
+No VAAPI, VideoToolbox, Media Foundation or software encoder implementation
+is included. AV1, D3D11-native input, CUDA-array input, asynchronous multi-frame
+submission, decode support, codec-specific RTP packetizers and RTCP
+feedback-driven bitrate adaptation remain future work. A successful build
+does not establish that an NVENC-capable GPU/driver is available at runtime.
 
 ## Performance and safety rules
 
