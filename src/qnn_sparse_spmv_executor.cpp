@@ -231,10 +231,12 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
             return NpuSpmvStatus::numeric_error;
         if (matrix.columns > std::numeric_limits<std::size_t>::max() / sizeof(float)
             || matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(float)
+            || matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(double)
             || m.padded_elements > std::numeric_limits<std::size_t>::max() / 8U)
             return NpuSpmvStatus::resource_limit;
         const std::size_t input_bytes = matrix.columns * sizeof(float);
         const std::size_t output_bytes = matrix.rows * sizeof(float);
+        const std::size_t staged_output_bytes = matrix.rows * sizeof(double);
         const std::size_t padded_graph_bytes = m.padded_elements * 8U;
         if (impl_->model_bytes > std::numeric_limits<std::size_t>::max()
             || padded_graph_bytes > std::numeric_limits<std::size_t>::max()
@@ -242,9 +244,14 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
             return NpuSpmvStatus::resource_limit;
         const std::size_t graph_bytes = padded_graph_bytes
             + static_cast<std::size_t>(impl_->model_bytes);
-        if (input_bytes > max_workspace_bytes
-            || output_bytes > max_workspace_bytes - input_bytes
-            || graph_bytes > max_workspace_bytes - input_bytes - output_bytes)
+        std::size_t workspace_bytes = input_bytes;
+        if (output_bytes > max_workspace_bytes - workspace_bytes)
+            return NpuSpmvStatus::resource_limit;
+        workspace_bytes += output_bytes;
+        if (staged_output_bytes > max_workspace_bytes - workspace_bytes)
+            return NpuSpmvStatus::resource_limit;
+        workspace_bytes += staged_output_bytes;
+        if (graph_bytes > max_workspace_bytes - workspace_bytes)
             return NpuSpmvStatus::resource_limit;
         if (cancellation && cancellation->load(std::memory_order_relaxed))
             return NpuSpmvStatus::cancelled;
@@ -278,10 +285,12 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
             || info.GetElementCount() != output_size)
             return NpuSpmvStatus::execution_error;
         const float* data = results.front().GetTensorData<float>();
+        std::vector<double> staged_output(output_size);
         for (std::size_t i = 0; i < output_size; ++i) {
             if (!std::isfinite(data[i])) return NpuSpmvStatus::numeric_error;
-            output[i] = static_cast<double>(data[i]);
+            staged_output[i] = static_cast<double>(data[i]);
         }
+        std::copy(staged_output.begin(), staged_output.end(), output);
         return NpuSpmvStatus::ok;
     } catch (const std::bad_alloc&) {
         return NpuSpmvStatus::resource_limit;
