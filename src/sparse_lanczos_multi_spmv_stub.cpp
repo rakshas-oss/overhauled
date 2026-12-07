@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "sparse_lanczos_multi_spmv.h"
+#include "sparse_lanczos_multi_session.h"
 
 #if !defined(NVLINK_SPARSE_HAS_CUDA)
 namespace nvlink::math_fabric::sparse {
