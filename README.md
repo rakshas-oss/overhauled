@@ -34,11 +34,7 @@ capability-described backend seam:
   An opt-in standalone CPU microbenchmark is built only with
   `BUILD_BENCHMARKS=ON`.
 
-The CPU kernels are a synchronous host reference path. This release does not
-claim CUDA, TensorRT, QNN, Ethos-U85 or WASM Math Fabric adapters, and does not
-add a broker opcode, protocol field, hidden scheduler, worker pool or
-copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md) and
-[versioning](docs/VERSIONING.md).
+The CPU kernels are a synchronous host reference path. The v1.17.0 release established the CPU API and capability-described adapter seam; subsequent merged work adds opt-in CUDA sparse Lanczos and a bounded NPU SpMV execution contract with a Qualcomm QNN HTP adapter. These additions do not add a broker opcode, protocol field, hidden scheduler, worker pool or copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md), [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md) and [versioning](docs/VERSIONING.md).
 ## v1.18.0 media transport and codec adapter (published 2026-12-07 UTC)
 
 The published v1.18.0 release includes the standalone CPU-only
@@ -157,19 +153,9 @@ CUDA, QNN, TensorRT, Ethos-U85, or WASM Math Fabric adapters.
 
 ### Chaos-based computation and distributed eigensolvers
 
-This direction connects deterministic Chaos Engine scheduling and workload
-decomposition with sparse numerical workloads, including distributed
-eigensolver experiments and Lanczos-based methods. Overhauled supplies
-bounded worker execution, backend-dispatch boundaries, and the Math Fabric
-CPU reference operations that can serve as local computational building
-blocks. The surrounding scheduler is responsible for preserving established
-tie-breaking and workload semantics when work is partitioned or dispatched.
+This direction connects deterministic Chaos Engine scheduling and workload decomposition with sparse numerical workloads, including distributed eigensolver experiments and Lanczos-based methods. Overhauled supplies the bounded CPU CSR/Lanczos reference, optional CUDA single- and multi-GPU sparse Lanczos paths, and a reusable NPU SpMV contract. The Qualcomm QNN HTP adapter implements that SpMV contract for matrix-specialized, quantized ONNX graphs. Lanczos basis management, FP64 reductions, reorthogonalization, projected eigensolve and convergence decisions remain host-side for the NPU path; a complete NPU Lanczos solver is not claimed.
 
-Acceleration is workload-sensitive: sparse structure, synchronization,
-communication, memory movement, and available accelerators all affect whether
-distribution or offload is beneficial. The presence of a heterogeneous backend
-contract does not imply that every eigensolver kernel is already implemented
-on every accelerator.
+Acceleration is workload-sensitive: sparse structure, synchronization, communication, memory movement, quantization error and available accelerators all affect whether distribution or offload is beneficial. CPU remains the correctness reference. The QNN adapter is opt-in, requires an explicit error budget and calibrated input envelope, and has not been physically validated on Snapdragon HTP hardware. Ethos-U85 sparse SpMV integration remains future work; the existing Ethos-U85 inference executor is not a generic CSR engine.
 
 ### WebAssembly execution, authenticated networking, and supervision
 
@@ -644,13 +630,13 @@ limit before publishing any partition. Multi-device data exchange requires
 peer transfer on every device or an explicitly permitted, bounded host-staging
 path. No hidden copies or runtime device discovery occur in this planning API.
 
-This is a capability-gated planning layer, not a claim that a CUDA/NPU
-multi-device execution adapter is already shipped. A typical NPU that lacks
-FP64 sparse arithmetic will be rejected for Lanczos; it can still serve
-supported inference or lower-precision operations through the generic Math
-Fabric backend contract when a real provider is installed. Simulated NPU
-execution is not hardware acceleration. Actual multi-device kernels,
-cross-device collectives, QNN/Ethos-U85 provider integration, and measured
-GPU/NPU crossover remain separate implementation and hardware-validation
-milestones. The CPU reference, crawler hot path, broker protocol, and
-scheduler policy are unchanged.
+This planner remains a capability-gated description of multi-device FP64 Lanczos eligibility; it is distinct from the QNN HTP SpMV adapter. The QNN adapter executes a matrix-specialized quantized SpMV graph and does not satisfy the planner's FP64 sparse arithmetic and deterministic cross-device reduction requirements. An NPU that lacks FP64 sparse arithmetic will therefore still be rejected for FP64 multi-device Lanczos. Simulated NPU execution is not hardware acceleration. QNN hardware execution, Ethos-U85 sparse integration, cross-device collectives and measured GPU/NPU crossover remain separate validation milestones. The CPU reference, crawler hot path, broker protocol and scheduler policy are unchanged.
+
+
+## Bounded NPU sparse SpMV (merged implementation)
+
+Math Fabric now exposes the NpuSpmvExecutor contract and csr_spmv_npu dispatch wrapper for one bounded CSR sparse matrix/vector product. The wrapper validates canonical CSR, dimensions, finite values, cancellation and workspace limits, and commits staged output only after successful execution. Callers can provide reusable disjoint staging memory for iterative workloads.
+
+The optional Qualcomm QNN HTP adapter is enabled only with ENABLE_QNN=ON on Windows ARM64 and the supported ONNX Runtime QNN package. Its offline generator creates a matrix-specific padded CSR graph and a quantized QDQ model with a manifest binding it to the exact matrix and calibration envelope. CPU EP fallback is disabled. The adapter stages and validates results before modifying caller output.
+
+This is an SpMV adapter, not a full NPU Lanczos solver. Calibration error is empirical, provider-internal allocations are not fully controllable, and cancellation cannot interrupt an in-flight ONNX Runtime call. Snapdragon HTP hardware validation and Ethos-U85 sparse integration remain outstanding. See [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md).
