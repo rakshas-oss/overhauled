@@ -24,8 +24,9 @@ def load_matrix_market(path):
         while line.startswith("%"):
             line = stream.readline()
         rows, columns, count = map(int, line.split())
-        if rows <= 0 or columns <= 0 or count <= 0:
-            raise ValueError("matrix dimensions and nonzero count must be positive")
+        if (rows <= 0 or columns <= 0 or count <= 0 or rows > (1 << 20) or
+                columns > (1 << 20) or count > (1 << 26)):
+            raise ValueError("matrix dimensions/nonzeros are outside supported sparse limits")
         entries = [[] for _ in range(rows)]
         observed = 0
         for line in stream:
