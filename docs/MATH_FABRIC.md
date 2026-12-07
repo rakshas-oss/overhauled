@@ -380,12 +380,45 @@ failure leaves caller output unchanged. CPU-only builds return
 `CudaStatus::unavailable`.
 
 The primitive is opt-in and is not wired into Lanczos iteration, crawler
-workers, broker scheduling, or Chaos Engine dispatch. A subsequent increment
-must demonstrate concurrent overlap, cleanup under device loss, and measured
-end-to-end crossover before changing this execution strategy.
+workers, broker scheduling, or Chaos Engine dispatch. It remains a correctness
+baseline; no automatic dispatch or speedup claim is made.
 
 On a host with at least two CUDA devices, build and run
 `sparse_lanczos_multi_spmv_cuda_test`. It compares the partitioned result
-against the CPU reference and checks pre-cancelled output preservation. On
+against the CPU reference and checks cancellation and output preservation. On
 single-device or CPU-only hosts, the hardware test is skipped; CUDA toolkit CI
 proves compilation but cannot prove multi-device runtime correctness.
+
+
+## Concurrent multi-GPU SpMV submission
+
+The opt-in `csr_spmv_multi_cuda_concurrent` variant submits each planned row
+partition to a separate non-blocking CUDA stream on its owning device. The
+host prepares each device's bounded CSR/input buffers in stable topology order,
+then queues the row kernel and an asynchronous device-to-host copy into pinned
+staging memory. Work on earlier devices can execute while later devices are
+prepared and submitted. The host synchronizes every stream before checking the
+complete result and committing output in fixed row order.
+
+The caller supplies both a per-device allocation ceiling and a total device
+allocation ceiling. The planner's per-device estimates are summed with checked
+arithmetic before any CUDA allocation; pinned host result staging is separately
+capped at 512 MiB. Duplicate device ordinals are rejected. No peer access,
+NVLink assumption, persistent allocation, worker thread, broker hop, or
+scheduler integration is introduced. Cancellation and any submission,
+execution, copy, cleanup, or device-restore failure leave caller output
+unchanged; teardown synchronizes and releases every device's temporary stream
+and buffers before returning.
+
+The implementation overlaps device kernels, but H2D staging is currently
+synchronous and this is not a measured speedup claim. The serialized API
+remains available as the reference path. The concurrent entry point is not
+connected to Lanczos iterations, crawler workers, broker scheduling, or Chaos
+Engine tie-breaking. A separate physical multi-GPU benchmark and fault-injection
+validation are still required before changing the default execution strategy
+or introducing automatic dispatch.
+
+The CUDA test compares both multi-GPU variants with the CPU reference, checks
+total-budget rejection and cancellation output preservation, and requires two
+visible devices. Hosted CUDA toolkit CI validates compilation; only a runner
+with at least two physical CUDA devices can establish runtime correctness.
