@@ -37,6 +37,54 @@ shape/capacity rejection, cancellation and teardown tests, and physical U85
 board validation. The current contract/test does not claim that a hardware
 SpMV adapter or full NPU Lanczos solver is already implemented.
 
-Qualcomm QNN remains a follow-on adapter target; it should use the same
-contract while retaining its own supported tensor types, graph capabilities
-and device-specific validation.
+
+## Qualcomm QNN HTP adapter
+
+The optional Windows ARM64 adapter is implemented in
+`qnn_sparse_spmv_executor.h/.cpp`. It uses ONNX Runtime's QNN Execution
+Provider with the HTP/NPU device selected explicitly and CPU EP fallback
+disabled. It is compiled only with `ENABLE_QNN=ON`; the default build remains
+vendor-free.
+
+A matrix-specialized ONNX graph is generated offline by
+`tools/generate_qnn_sparse_spmv.py`. The graph stores each CSR row in a
+padded `[rows, max_row_nnz]` representation and evaluates Gather, Multiply,
+and ReduceSum. This avoids dense `rows × columns` storage, but padding cost is
+`rows × max_row_nnz`; generation rejects graphs above the configured
+`--max-padded-elements` cap (default 8 million). It is therefore intended for
+sparse matrices with bounded row-length skew, not arbitrary pathological CSR.
+
+QNN HTP requires a quantized QDQ model. The generator preprocesses and
+quantizes the graph using representative calibration samples, then measures
+the quantized graph's relative L2 SpMV error on those same samples. Its
+`YQNNCSR1` manifest binds the model to the exact CSR matrix using a stable
+fingerprint, records the measured calibration error and maximum absolute
+calibration input, and records the padded graph size. Runtime rejects a
+different matrix, inputs outside that magnitude envelope, a tighter caller
+error tolerance, or a workspace budget too small for the bounded padded graph and host tensors.
+The QNN execution provider still owns its internal device allocator; the
+adapter can bound the submitted graph footprint and host tensors, but cannot
+impose a hard cap on opaque provider-internal allocations. Use representative
+calibration data; a calibration measurement is not a mathematical worst-case
+guarantee for unseen input distributions.
+
+Install the x64 tooling first (`python -m pip install numpy onnx onnxruntime`);
+then run quantization on x64 and deploy the resulting ONNX model and manifest
+to Windows ARM64 with the ONNX Runtime QNN package:
+
+```powershell
+python tools/generate_qnn_sparse_spmv.py `
+  --csr matrix.npz `
+  --calibration calibration_inputs.npz `
+  --output matrix.qdq.onnx `
+  --manifest matrix.qnnspmv
+```
+
+Build with `-DENABLE_QNN=ON -DONNXRUNTIME_QNN_ROOT=<package-root>`.
+Construct `QnnHtpSparseSpmvExecutor(model, manifest)` and call it through
+`csr_spmv_npu` with an explicit `NpuSpmvOptions.max_relative_error`.
+The runtime serializes access to its ONNX Runtime session. Cancellation is
+checked before and after `Run`; the current ONNX Runtime provider call is not
+preemptible mid-inference. The adapter does not claim physical Snapdragon
+validation or a full NPU Lanczos solve. Final eigensolver convergence still
+needs an independent CPU FP64 residual check before it can be accepted.
