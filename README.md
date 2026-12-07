@@ -128,6 +128,89 @@ does not fetch URLs or accept raw HTML. The optional mTLS handoff HTTPS service
 is a separate artifact-deployment API, not a crawler proxy and not TLS for the
 ordinary BRK1/BRK2 listener.
 
+## Cross-domain research architecture
+
+Overhauled contributes the broker-side execution, placement, and computational
+building blocks for several connected research directions. These are
+interoperable engineering areas, not a claim that every proposed accelerator
+or mathematical backend is already implemented.
+
+### NUMA-aware scheduling and heterogeneous GPU/NPU execution
+
+Overhauled combines bounded worker admission and CPU/NUMA-aware scheduling
+with explicit backend selection for eligible CPU, GPU, and NPU workloads.
+Placement requests are treated as intent: the broker reports the backend and
+placement outcome it can establish rather than assuming that a preference was
+honored. Linux and Windows payload-placement paths verify the pages in their
+supported allocation scope; macOS reports residency observations, not NUMA
+locality. The current placement implementation does not establish locality for
+WASM linear memory, arbitrary caller-owned datasets, accelerator staging, or
+GPU/NPU device memory.
+
+The design is deliberately conditional. CPU remains the correctness baseline,
+and accelerator execution is selected only when the workload, available
+backend, data location, and transfer costs make it appropriate. The Math Fabric
+backend contract describes heterogeneous capabilities without silently
+copying or migrating caller buffers. Its current direct kernels are CPU
+reference implementations; the contract must not be mistaken for completed
+CUDA, QNN, TensorRT, Ethos-U85, or WASM Math Fabric adapters.
+
+### Chaos-based computation and distributed eigensolvers
+
+This direction connects deterministic Chaos Engine scheduling and workload
+decomposition with sparse numerical workloads, including distributed
+eigensolver experiments and Lanczos-based methods. Overhauled supplies
+bounded worker execution, backend-dispatch boundaries, and the Math Fabric
+CPU reference operations that can serve as local computational building
+blocks. The surrounding scheduler is responsible for preserving established
+tie-breaking and workload semantics when work is partitioned or dispatched.
+
+Acceleration is workload-sensitive: sparse structure, synchronization,
+communication, memory movement, and available accelerators all affect whether
+distribution or offload is beneficial. The presence of a heterogeneous backend
+contract does not imply that every eigensolver kernel is already implemented
+on every accelerator.
+
+### WebAssembly execution, authenticated networking, and supervision
+
+Overhauled integrates with YuKKi-OS's Wasmtime-based composition and supervised
+worker model while providing broker-side execution and deployment boundaries.
+The paired handoff path uses TLS 1.3 mutual authentication, certificate-to-
+tenant binding, signed sender and publisher verification, bounded artifact
+transfer, and explicit prepare/activate lifecycle handling. A bounded
+deployment executor isolates handoff work from ordinary broker and crawler
+queues.
+
+These boundaries have distinct responsibilities: the authenticated handoff
+service is an artifact-deployment API, not transport security for the ordinary
+BRK1/BRK2 listener, and the deployment executor is not by itself an operating-
+system sandbox. Guest containment, permissions, cancellation, and resource
+limits remain explicit runtime responsibilities.
+
+### Distributed crawling, multivariate computation, and accelerator use
+
+Overhauled's optional crawler coordinator provides bounded URL admission,
+deduplication, hostname-paced leases, and worker coordination over the
+crawl-fabric/1 mTLS service. YuKKi-OS remains the URL-fetch authority and
+retains page bodies and extraction/processor data locally; the coordinator
+handles URL metadata and lease lifecycle rather than proxying page content.
+
+After ingestion, YuKKi-OS can produce bounded, normalized numeric observations.
+Overhauled's crawler_metrics and Math Fabric facilities can aggregate or
+process those numeric inputs, and eligible numeric workloads can be submitted
+through the broker's explicit CPU/GPU/NPU backend-selection path. This does not
+mean crawler fetching, HTML extraction, or every multivariate operation is
+automatically offloaded. Acceleration remains opt-in and subject to measured
+benefit, backend capability, and resource limits.
+
+### Integration principle
+
+Across these areas, Overhauled is the bounded local execution and placement
+tier. YuKKi-OS retains peer/control-plane authority, workload semantics,
+crawler fetching, and host-side WebAssembly composition. The integration uses
+explicit protocol and API contracts; it does not collapse the projects into a
+single runtime or add an implicit scheduler hop to existing fast paths.
+
 ## Choose a starting point
 
 - **Build and run without accelerator dependencies:** [CPU-only broker quick start](#quick-start-cpu-only-broker).
