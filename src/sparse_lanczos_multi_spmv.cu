@@ -219,6 +219,8 @@ CudaStatus csr_spmv_multi_cuda_concurrent(
         || !product(matrix.nonzeros, sizeof(std::uint32_t), columns_bytes)
         || !product(matrix.nonzeros, sizeof(double), values_bytes))
         return CudaStatus::resource_limit;
+    if (output_bytes > kMaxCudaSpmvTransferBytes)
+        return CudaStatus::resource_limit;
     if (overlaps(input, input_bytes, output, output_bytes)
         || overlaps(output, output_bytes, matrix.row_offsets, offsets_bytes)
         || overlaps(output, output_bytes, matrix.column_indices, columns_bytes)
