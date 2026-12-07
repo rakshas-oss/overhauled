@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "sparse_lanczos_multi_spmv.h"
+#include "sparse_lanczos_multi_session.h"
 
 using namespace nvlink::math_fabric::sparse;
 
@@ -25,6 +25,16 @@ int main() {
             matrix, input, 2, output, 2, topology, 1024, 2048)
         != CudaStatus::unavailable) return 6;
     if (output[0] != 9.0 || output[1] != 9.0) return 7;
+    MultiGpuSpmvSession* session = nullptr;
+    if (cuda_lanczos_multi_spmv_session_create(
+            matrix, topology, 1024, 2048, &session)
+        != CudaStatus::unavailable) return 8;
+    if (session != nullptr) return 9;
+    if (cuda_lanczos_multi_spmv_session_apply(
+            session, input, 2, output, 2) != CudaStatus::invalid_argument)
+        return 10;
+    if (cuda_lanczos_multi_spmv_session_destroy(&session) != CudaStatus::ok)
+        return 11;
 #endif
     return 0;
 }
