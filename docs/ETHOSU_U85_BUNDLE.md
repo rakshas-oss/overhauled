@@ -66,6 +66,21 @@ A sidecar file binds the bundle to one canonical CSR matrix:
 | Maximum absolute input | f64 | Calibration input envelope |
 | Calibration relative error | f64 | Measured relative L2 error versus CPU FP64 |
 
+First package the Vela command stream and its memory-region images. Supply the
+region files in the order expected by the command stream and use the tensor
+metadata emitted by the Vela build:
+
+```sh
+python3 tools/package_ethosu_u85_bundle.py \\
+  --command-stream u85_spmv.cmd \\
+  --region input_region.bin --region output_region.bin \\
+  --output matrix.yu85bnd --sram-size 262144 \\
+  --input-region 0 --output-region 1 \\
+  --input-elements 4096 --output-elements 4096 \\
+  --input-scale 0.0078125 --input-zero-point 0 \\
+  --output-scale 0.015625 --output-zero-point 0
+```
+
 Generate the sidecar only after a matching Vela bundle has been built and
 measured on the target board:
 
@@ -79,8 +94,9 @@ python3 tools/generate_ethosu_sparse_spmv_manifest.py \
 ```
 
 The error and input-envelope arguments are measurements supplied by the
-operator; the script does not perform hardware calibration or compile a
-TFLite/Vela graph. The sidecar is bound to the exact bundle bytes and exact
+operator; the packer does not compile a TFLite/Vela graph and the sidecar tool
+does not perform hardware calibration. The FNV-1a fingerprints detect ordinary
+matrix/bundle mismatches; they are not cryptographic authenticity checks. The sidecar is bound to the exact bundle bytes and exact
 canonical CSR values. Runtime rejects a different matrix or bundle, a caller
 tolerance tighter than the recorded calibration result, inputs outside the
 calibration envelope, int8 input saturation, and insufficient host/device
