@@ -2,7 +2,7 @@ name: CUDA Resident Lanczos
 
 on:
   push:
-    branches: [ "feat/cuda-resident-lanczos", "feat/heterogeneous-multidevice-fabric" ]
+    branches: [ "feat/cuda-resident-lanczos", "feat/multi-gpu-topology-probe", "feat/multi-gpu-row-partition-plan", "feat/multi-gpu-partitioned-spmv", "feat/multi-gpu-concurrent-spmv", "bench/multi-gpu-spmv-crossover", "feat/persistent-multi-gpu-spmv-session" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -49,18 +49,27 @@ jobs:
             -DENABLE_NVLINK_HARDWARE_TESTS=OFF \
             -DBUILD_BROKER=OFF \
             -DBUILD_EXAMPLES=OFF \
-            -DBUILD_TESTING=ON
+            -DBUILD_TESTING=ON \
+            -DBUILD_BENCHMARKS=ON
 
       - name: Build CPU reference, fabric planner, and CUDA sparse targets
         run: |
           cmake --build build-cuda --parallel 2 --target \
-            sparse_eigen_test sparse_lanczos_test sparse_fabric_test \
-            sparse_eigen_cuda_test sparse_lanczos_cuda_test
+            sparse_eigen_test sparse_lanczos_test sparse_eigen_cuda_test \
+            sparse_lanczos_cuda_test sparse_lanczos_multi_cuda_test \
+            sparse_lanczos_multi_stub_test sparse_lanczos_partition_test \
+            sparse_lanczos_multi_spmv_cuda_test sparse_lanczos_benchmark \
+            sparse_multi_gpu_spmv_benchmark
 
       - name: Run sparse tests
         run: |
           ctest --test-dir build-cuda --output-on-failure --timeout 90 \
-            -R '^sparse_(eigen|lanczos|fabric)(_cuda)?_test$'
+            -R "sparse_.*_test"
+
+      - name: Smoke-test benchmark and CPU-only fallback
+        run: |
+          ./build-cuda/sparse_lanczos_benchmark --rows 128 --iterations 16 --samples 1
+          ./build-cuda/sparse_multi_gpu_spmv_benchmark --rows 128 --samples 1
 
       - name: Report CUDA hardware availability
         run: |

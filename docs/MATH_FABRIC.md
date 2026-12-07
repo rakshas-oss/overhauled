@@ -275,38 +275,213 @@ of physical-device execution. This backend does not modify crawler ingestion,
 broker operations, or scheduler policy.
 
 
-## Multi-GPU and NPU sparse-fabric planning
+## Sparse Lanczos crossover benchmark
 
-The optional `sparse_fabric.h` API adds deterministic, bounded row partition
-planning for symmetric CSR Lanczos workloads across up to 16 initialized
-accelerator devices. It can describe CUDA GPUs and NPU devices in the same
-device group, but a device is admitted only when its registered runtime
-explicitly reports FP64 CSR SpMV, deterministic reductions, and the required
-cross-device reduction capability.
+The opt-in `sparse_lanczos_benchmark` compares the caller-workspace CPU
+reference with the optional one-shot CUDA-resident solver on the same generated
+symmetric five-diagonal CSR matrix. It reports median solve latency, convergence,
+residuals and eigenvalue agreement. CUDA timings include the current CUDA API's
+allocation, matrix upload, scalar synchronization, result transfer and teardown;
+CPU workspace allocation is outside its timed loop. This is an end-to-end API
+comparison, not a kernel-only comparison.
 
-Partitions are contiguous CSR row ranges and are weighted by caller-supplied,
-measured relative throughput. The planner validates device identities,
-capability declarations, memory budgets, and the existing 32 MiB Krylov-basis
-limit before publishing any partition. Multi-device data exchange requires
-peer transfer on every device or an explicitly permitted, bounded host-staging
-path. No hidden copies or runtime device discovery occur in this planning API.
+Build it on a CPU host:
 
-This is a capability-gated planning layer, not a claim that a CUDA/NPU
-multi-device execution adapter is already shipped. A typical NPU that lacks
-FP64 sparse arithmetic will be rejected for Lanczos; it can still serve
-supported inference or lower-precision operations through the generic Math
-Fabric backend contract when a real provider is installed. Simulated NPU
-execution is not hardware acceleration. Actual multi-device kernels,
-cross-device collectives, QNN/Ethos-U85 provider integration, and measured
-GPU/NPU crossover remain separate implementation and hardware-validation
-milestones. The CPU reference, crawler hot path, broker protocol, and
-scheduler policy are unchanged.
+```sh
+cmake -S . -B build-lanczos-bench -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF -DBUILD_BROKER=OFF -DBUILD_BENCHMARKS=ON \
+  -DENABLE_CUDA=OFF -DENABLE_TENSORRT=OFF
+cmake --build build-lanczos-bench --target sparse_lanczos_benchmark --parallel
+./build-lanczos-bench/sparse_lanczos_benchmark --rows 2048 --iterations 24 --samples 5
+```
+
+On a CUDA host, configure with `-DENABLE_CUDA=ON` and run the same command.
+The benchmark reports CUDA as unavailable when no device is visible; that is a
+valid CPU-only smoke run, not a GPU measurement. Vary row count and iteration
+count, preserve the raw output, and record GPU model, driver/toolkit, CPU,
+compiler and build flags. Do not infer a dispatch threshold from one matrix or
+one host. Automatic CPU/GPU dispatch remains disabled, and no benchmark is
+inserted into crawler or broker execution paths.
 
 
-Build and run the heterogeneous partition planner tests:
+## Multi-GPU sparse execution: topology discovery foundation
+
+The first multi-GPU increment adds a bounded, read-only CUDA topology snapshot
+through `sparse_lanczos_multi_cuda.h`. It reports each visible device's
+ordinal, compute capability, multiprocessor count, global-memory capacity, and
+the directed peer-access capability matrix.
+
+This API is deliberately discovery-only. It does not change the active CUDA
+device, enable peer access, allocate device memory, create streams, partition a
+matrix, or start work. The snapshot is capped at 16 devices; a larger visible
+set is rejected rather than truncated. The caller's output remains unchanged
+when discovery fails. Peer capability is advisory: it does not guarantee that
+a peer transfer or allocation will succeed at execution time.
+
+This is the admission layer for later row-partitioned CSR SpMV and coordinated
+multi-device Lanczos. Those operations must separately budget each device,
+define deterministic partial-result aggregation, and fail closed on device
+loss or resource exhaustion. Until multi-GPU numerical and performance tests
+run on physical hardware, the existing single-GPU and CPU paths remain the
+only solver execution paths. No crawler, broker, scheduler, or automatic
+dispatch integration is introduced.
+
+
+## Bounded multi-GPU row partition planning
+
+The multi-GPU topology snapshot is now paired with a CPU-testable partition
+planner in `sparse_lanczos_partition.h`. It divides canonical symmetric CSR
+matrices into contiguous row ranges in stable device-ordinal order, weighting
+the ranges by reported multiprocessor counts. Each planned device slice
+includes its local CSR offsets/indices/values, a full input vector, and its
+local output vector in a checked memory estimate. The caller supplies a
+per-device ceiling; the planner also respects each device's reported global
+memory capacity.
+
+Planning is allocation-free and does not enable peer access, create streams,
+change the active CUDA device, launch kernels, or enqueue work. Results and
+the output count are committed only after every partition passes validation
+and budget checks. If a device cannot fit its assigned slice, the entire plan
+fails closed rather than silently dropping a device or falling back.
+
+This is deliberately not multi-GPU execution yet. The next step is a
+separate opt-in partitioned SpMV implementation with explicit device
+allocation, per-device failure cleanup, cancellation checks, and fixed-order
+host aggregation. The single-GPU and CPU Lanczos solvers remain unchanged;
+no automatic dispatch or crawler/scheduler integration is introduced.
+
+Build and run the CPU-only planner test:
 
 ```sh
 cmake -S . -B build-cpu -DBUILD_TESTING=ON -DENABLE_CUDA=OFF
-cmake --build build-cpu --target sparse_fabric_test --parallel
-ctest --test-dir build-cpu --output-on-failure -R '^sparse_fabric_test$'
+cmake --build build-cpu --target sparse_lanczos_partition_test --parallel
+ctest --test-dir build-cpu --output-on-failure -R '^sparse_lanczos_partition_test$'
 ```
+
+
+## Opt-in partitioned multi-GPU SpMV
+
+The next execution increment exposes `csr_spmv_multi_cuda` through
+`sparse_lanczos_multi_spmv.h`. It consumes an explicit topology snapshot and
+the bounded row plan, assigns disjoint contiguous CSR rows to the listed
+devices, and computes one output segment per device. Each device receives only
+its local CSR slice plus a copy of the input vector; partial row outputs are
+copied into a private host staging buffer in topology order. The caller's
+output is committed only after every device succeeds and the original CUDA
+device selection has been restored.
+
+The first implementation deliberately serializes device submissions rather
+than creating concurrent streams. This is a correctness/resource-control
+baseline, not a claim of multi-GPU speedup. It avoids peer-access assumptions,
+keeps peak temporary device allocation bounded to one device at a time, and
+makes row ownership and output assembly deterministic. Cancellation is
+cooperative between device stages and returns `CudaStatus::cancelled`; any
+failure leaves caller output unchanged. CPU-only builds return
+`CudaStatus::unavailable`.
+
+The primitive is opt-in and is not wired into Lanczos iteration, crawler
+workers, broker scheduling, or Chaos Engine dispatch. It remains a correctness
+baseline; no automatic dispatch or speedup claim is made.
+
+On a host with at least two CUDA devices, build and run
+`sparse_lanczos_multi_spmv_cuda_test`. It compares the partitioned result
+against the CPU reference and checks cancellation and output preservation. On
+single-device or CPU-only hosts, the hardware test is skipped; CUDA toolkit CI
+proves compilation but cannot prove multi-device runtime correctness.
+
+
+## Concurrent multi-GPU SpMV submission
+
+The opt-in `csr_spmv_multi_cuda_concurrent` variant submits each planned row
+partition to a separate non-blocking CUDA stream on its owning device. The
+host prepares each device's bounded CSR/input buffers in stable topology order,
+then queues the row kernel and an asynchronous device-to-host copy into pinned
+staging memory. Work on earlier devices can execute while later devices are
+prepared and submitted. The host synchronizes every stream before checking the
+complete result and committing output in fixed row order.
+
+The caller supplies both a per-device allocation ceiling and a total device
+allocation ceiling. The planner's per-device estimates are summed with checked
+arithmetic before any CUDA allocation; pinned host result staging is separately
+capped at 512 MiB. Duplicate device ordinals are rejected. No peer access,
+NVLink assumption, persistent allocation, worker thread, broker hop, or
+scheduler integration is introduced. Cancellation and any submission,
+execution, copy, cleanup, or device-restore failure leave caller output
+unchanged; teardown synchronizes and releases every device's temporary stream
+and buffers before returning.
+
+The implementation overlaps device kernels, but H2D staging is currently
+synchronous and this is not a measured speedup claim. The serialized API
+remains available as the reference path. The concurrent entry point is not
+connected to Lanczos iterations, crawler workers, broker scheduling, or Chaos
+Engine tie-breaking. A separate physical multi-GPU benchmark and fault-injection
+validation are still required before changing the default execution strategy
+or introducing automatic dispatch.
+
+The CUDA test compares both multi-GPU variants with the CPU reference, checks
+total-budget rejection and cancellation output preservation, and requires two
+visible devices. Hosted CUDA toolkit CI validates compilation; only a runner
+with at least two physical CUDA devices can establish runtime correctness.
+
+
+## Multi-GPU SpMV crossover benchmark
+
+The opt-in `sparse_multi_gpu_spmv_benchmark` compares the CPU CSR reference,
+the serialized partitioned multi-GPU path, and the concurrent multi-GPU path
+on the same deterministic symmetric five-diagonal matrix. It validates both
+multi-GPU outputs against the CPU result before reporting medians and ratios.
+The reported GPU timings include temporary allocations, host/device transfers,
+synchronization, and teardown; they are end-to-end API timings rather than
+kernel-only measurements.
+
+Build with `-DBUILD_BENCHMARKS=ON` and run:
+
+```sh
+./build-cuda/sparse_multi_gpu_spmv_benchmark --rows 262144 --samples 7
+```
+
+At least two visible CUDA devices are required for multi-GPU timings. CPU-only
+and single-device runs still exercise the CPU benchmark and exit successfully
+with an explicit multi-GPU-unavailable message. The benchmark uses a 1 GiB
+per-device and 4 GiB aggregate device-memory ceiling. Record all GPU models,
+driver/toolkit, CPU, compiler and build flags alongside raw output. Sweep
+multiple matrix sizes and repeat on the target hardware; a single result is not
+a general dispatch threshold. Automatic dispatch remains disabled, and this
+diagnostic is not part of crawler, broker, or Chaos Engine hot paths.
+
+## Persistent multi-GPU SpMV session
+
+The opt-in `MultiGpuSpmvSession` API in `sparse_lanczos_multi_session.h`
+provides the reusable execution resources needed by an iterative multi-GPU
+solver. Session creation validates and partitions the symmetric CSR matrix,
+uploads each device's local CSR slice once, and creates one stream plus
+reusable input/output buffers per device. The source CSR storage is no longer
+needed after successful creation.
+
+Each `cuda_lanczos_multi_spmv_session_apply` copies the current Krylov input
+vector into bounded pinned host staging, submits asynchronous vector transfers,
+partition kernels, and result copies on the existing per-device streams, then
+drains all submitted streams. Results are assembled by their fixed row ranges
+and committed only after finite-value checks and restoration of the caller's
+active CUDA device. Repeated applies reuse the resident matrix, streams, and
+device allocations; they do not re-upload CSR or allocate device buffers per
+iteration.
+
+The session enforces the partition planner's per-device memory ceiling, a
+caller-supplied aggregate device-memory ceiling, and a combined 512 MiB cap for
+pinned host input/output staging. It does not enable peer access or assume
+NVLink. A session supports one active apply at a time; callers must serialize
+access to an individual session. Cancellation drains already submitted work
+before returning and never commits a partial output. Runtime or stream failures
+poison the session; destroy must release all resources and may be retried if
+CUDA reports a cleanup failure.
+
+This is the persistent multi-GPU SpMV execution foundation, **not yet a
+multi-GPU Lanczos solver**. Krylov basis management, deterministic scalar
+reductions, two-pass reorthogonalization, and projected eigensolve integration
+remain in the next solver-layer increment. The CPU reference and existing
+single-GPU solver are unchanged. No automatic dispatch, crawler/broker
+integration, scheduler calls, or Chaos Engine tie-breaking changes are made.
+Hosted CUDA toolkit CI validates compilation and CPU-only fallback; physical
+two-GPU runtime correctness and end-to-end crossover measurements remain
+required before enabling this path by default.

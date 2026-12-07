@@ -11,6 +11,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ENABLE_CUDA "Enable CUDA acceleration when a CUDA compiler/toolkit is available" ON)
+option(ENABLE_NVENC "Enable the optional NVIDIA NVENC media encoder backend" OFF)
+set(NV_CODEC_SDK_ROOT "" CACHE PATH "NVIDIA Video Codec SDK root (contains Interface/nvEncodeAPI.h)")
 option(ENABLE_NVLINK_HARDWARE_TESTS "Build opt-in tests that require real CUDA GPUs connected by NVLink" OFF)
 option(ENABLE_NUMA_HARDWARE_TESTS "Build strict tests that require Linux NUMA policy and page-residency verification" OFF)
 option(ENABLE_TENSORRT "Enable TensorRT runtime server" OFF)
@@ -96,9 +98,16 @@ target_include_directories(media_codec_adapter PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
+if(ENABLE_NVENC)
+    if(NOT ENABLE_CUDA)
+        message(FATAL_ERROR "ENABLE_NVENC=ON requires ENABLE_CUDA=ON.")
+    endif()
+    # Resolve the SDK only after CUDA discovery; the default build stays vendor-free.
+endif()
+
 # Math Fabric is an in-process, CPU-first computational library. It reuses the
 # established stream-statistics component and does not add a broker or scheduler.
-add_library(math_fabric src/math_fabric.cpp src/sparse_eigen.cpp src/sparse_lanczos.cpp src/sparse_fabric.cpp src/sparse_eigen_cuda_stub.cpp src/sparse_lanczos_cuda_stub.cpp)
+add_library(math_fabric src/math_fabric.cpp src/sparse_eigen.cpp src/sparse_lanczos.cpp src/sparse_eigen_cuda_stub.cpp src/sparse_lanczos_cuda_stub.cpp src/sparse_lanczos_multi_cuda_stub.cpp src/sparse_lanczos_multi_spmv_stub.cpp src/sparse_lanczos_partition.cpp)
 add_library(Overhauled::math_fabric ALIAS math_fabric)
 target_include_directories(math_fabric PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -141,6 +150,14 @@ if(BUILD_TESTING)
     add_executable(sparse_lanczos_test tests/sparse_lanczos_test.cpp)
     target_link_libraries(sparse_lanczos_test PRIVATE Overhauled::math_fabric)
     add_test(NAME sparse_lanczos_test COMMAND sparse_lanczos_test)
+ 
+    add_executable(sparse_lanczos_multi_stub_test tests/sparse_lanczos_multi_stub_test.cpp)
+    target_link_libraries(sparse_lanczos_multi_stub_test PRIVATE Overhauled::math_fabric)
+    add_test(NAME sparse_lanczos_multi_stub_test COMMAND sparse_lanczos_multi_stub_test)
+
+    add_executable(sparse_lanczos_partition_test tests/sparse_lanczos_partition_test.cpp)
+    target_link_libraries(sparse_lanczos_partition_test PRIVATE Overhauled::math_fabric)
+    add_test(NAME sparse_lanczos_partition_test COMMAND sparse_lanczos_partition_test)
 
     add_executable(sparse_fabric_test tests/sparse_fabric_test.cpp)
     target_link_libraries(sparse_fabric_test PRIVATE Overhauled::math_fabric)
@@ -159,6 +176,17 @@ endif()
 if(BUILD_BENCHMARKS)
     add_executable(math_fabric_benchmark benchmarks/math_fabric_benchmark.cpp)
     target_link_libraries(math_fabric_benchmark PRIVATE Overhauled::math_fabric)
+
+    # Diagnostic only: compares the CPU reference with the optional CUDA
+    # backend, including allocation and transfer costs. Never linked at runtime.
+    add_executable(sparse_lanczos_benchmark benchmarks/sparse_lanczos_benchmark.cpp)
+    target_link_libraries(sparse_lanczos_benchmark PRIVATE Overhauled::math_fabric)
+
+    # End-to-end CPU/serialized/concurrent multi-GPU CSR SpMV comparison.
+    add_executable(sparse_multi_gpu_spmv_benchmark
+        benchmarks/sparse_multi_gpu_spmv_benchmark.cpp)
+    target_link_libraries(sparse_multi_gpu_spmv_benchmark PRIVATE
+        Overhauled::math_fabric)
 endif()
 
 set(HAS_CUDA OFF)
@@ -187,7 +215,7 @@ else()
 endif()
 
 if(HAS_CUDA)
-    target_sources(math_fabric PRIVATE src/sparse_eigen_cuda.cu src/sparse_lanczos_cuda.cu)
+    target_sources(math_fabric PRIVATE src/sparse_eigen_cuda.cu src/sparse_lanczos_cuda.cu src/sparse_lanczos_multi_cuda.cu src/sparse_lanczos_multi_spmv.cu)
     target_compile_definitions(math_fabric PUBLIC NVLINK_SPARSE_HAS_CUDA=1)
     target_link_libraries(math_fabric PUBLIC CUDA::cudart)
     set_target_properties(math_fabric PROPERTIES CUDA_SEPARABLE_COMPILATION ON)
@@ -204,7 +232,35 @@ if(HAS_CUDA)
         set_tests_properties(sparse_lanczos_cuda_test PROPERTIES
             SKIP_RETURN_CODE 77
             LABELS "cuda;sparse")
+        add_executable(sparse_lanczos_multi_cuda_test tests/sparse_lanczos_multi_cuda_test.cpp)
+        target_link_libraries(sparse_lanczos_multi_cuda_test PRIVATE Overhauled::math_fabric)
+        add_test(NAME sparse_lanczos_multi_cuda_test COMMAND sparse_lanczos_multi_cuda_test)
+        set_tests_properties(sparse_lanczos_multi_cuda_test PROPERTIES
+            SKIP_RETURN_CODE 77
+            LABELS "cuda;sparse;multi-gpu")
+        add_executable(sparse_lanczos_multi_spmv_cuda_test tests/sparse_lanczos_multi_spmv_cuda_test.cpp)
+        target_link_libraries(sparse_lanczos_multi_spmv_cuda_test PRIVATE Overhauled::math_fabric)
+        add_test(NAME sparse_lanczos_multi_spmv_cuda_test COMMAND sparse_lanczos_multi_spmv_cuda_test)
+        set_tests_properties(sparse_lanczos_multi_spmv_cuda_test PROPERTIES
+            SKIP_RETURN_CODE 77
+            LABELS "cuda;sparse;multi-gpu")
     endif()
+endif()
+
+if(ENABLE_NVENC)
+    if(NOT HAS_CUDA)
+        message(FATAL_ERROR "ENABLE_NVENC=ON requires a discovered CUDA compiler and toolkit.")
+    endif()
+    find_path(NVENC_INCLUDE_DIR nvEncodeAPI.h
+        HINTS "${NV_CODEC_SDK_ROOT}/Interface" "${NV_CODEC_SDK_ROOT}/include"
+        ENV NV_CODEC_SDK_ROOT PATH_SUFFIXES Interface include REQUIRED)
+    find_library(NVENC_LIBRARY NAMES nvidia-encode nvencodeapi nvencodeapi64
+        HINTS "${NV_CODEC_SDK_ROOT}/Lib/linux/stubs/x86_64" "${NV_CODEC_SDK_ROOT}/Lib/linux/x86_64" "${NV_CODEC_SDK_ROOT}/Lib/Windows/x64"
+        REQUIRED)
+    target_sources(media_codec_adapter PRIVATE src/nvenc_backend.cpp)
+    target_include_directories(media_codec_adapter PRIVATE "${NVENC_INCLUDE_DIR}")
+    target_compile_definitions(media_codec_adapter PUBLIC OVERHAULED_HAS_NVENC=1)
+    target_link_libraries(media_codec_adapter PRIVATE CUDA::cuda_driver "${NVENC_LIBRARY}")
 endif()
 
 set(HAS_TENSORRT OFF)
@@ -540,4 +596,4 @@ if(UNIX AND NOT APPLE)
 endif()
 include(CPack)
 
-message(STATUS "Build summary: HAS_CUDA=${HAS_CUDA}, HAS_CUBLAS=${HAS_CUBLAS}, HAS_TENSORRT=${HAS_TENSORRT}, BUILD_BROKER=${BUILD_BROKER}, ENABLE_CRAWL_FRONTIER_HTTP=${ENABLE_CRAWL_FRONTIER_HTTP}")
+message(STATUS "Build summary: HAS_CUDA=${HAS_CUDA}, HAS_CUBLAS=${HAS_CUBLAS}, HAS_TENSORRT=${HAS_TENSORRT}, ENABLE_NVENC=${ENABLE_NVENC}, BUILD_BROKER=${BUILD_BROKER}, ENABLE_CRAWL_FRONTIER_HTTP=${ENABLE_CRAWL_FRONTIER_HTTP}")
