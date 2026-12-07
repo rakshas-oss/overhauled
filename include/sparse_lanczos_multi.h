@@ -8,7 +8,7 @@
 namespace nvlink::math_fabric::sparse {
 
 constexpr std::size_t kMaxMultiGpuLanczosDeviceBytes =
-    kMaxCudaLanczosDeviceBytes;
+    kMaxCudaSpmvTransferBytes;
 
 // The first multi-GPU solver keeps the Krylov basis and deterministic scalar
 // reductions in bounded host workspace while the persistent multi-GPU session
