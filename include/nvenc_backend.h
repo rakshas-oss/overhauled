@@ -15,6 +15,7 @@ struct NvencOptions {
     // the backend is destroyed. A zero context is rejected.
     std::uintptr_t cuda_context = 0;
     Codec codec = Codec::H264;
+    PixelFormat pixel_format = PixelFormat::Nv12;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     std::uint32_t frame_rate_num = 30;
