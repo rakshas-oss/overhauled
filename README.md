@@ -1,4 +1,4 @@
-# Overhauled v1.17.0
+# Overhauled v1.18.0 (next release candidate)
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
@@ -9,7 +9,7 @@
 > **Paired YuKKi-OS release:** [v6.28.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.28.0) · Published 2026-12-06 UTC. The paired release includes replayable caller-owned Chaos Scheduler contexts; the distributed crawler contract remains compatible.
 
 
-> **v1.17.0 release:** integrates the in-process Math Fabric API, prepared matrix-tile execution, adversarial validation and an opt-in CPU microbenchmark. CMake, Conan and the root vcpkg manifest identify version 1.17.0; external package registry and formula publication remain separate.
+> **Latest published release:** v1.17.0 remains the latest immutable GitHub release. The main branch is being prepared as v1.18.0; its version metadata is not a published tag or package upload.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
@@ -41,19 +41,22 @@ claim CUDA, TensorRT, QNN, Ethos-U85 or WASM Math Fabric adapters, and does not
 add a broker opcode, protocol field, hidden scheduler, worker pool or
 copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md) and
 [versioning](docs/VERSIONING.md).
-## Post-release main-branch integration: optional RTP/RTCP media transport
+## v1.18.0 candidate: media transport and codec adapter
 
-After the v1.17.0 tag was published, the main branch gained the standalone
-CPU-only `Overhauled::media_transport` codec for RTP v2 packets, YKRF/1
-media-frame fragments and compound RTCP sender reports. It is wire-compatible
-with the matching YuKKi-OS RTP envelope. This post-release integration is on
-`main`; it is not part of the immutable v1.17.0 source tag.
+The v1.18.0 candidate incorporates the main-branch standalone CPU-only
+`Overhauled::media_transport` codec for RTP v2 packets, YKRF/1 media-frame
+fragments and compound RTCP sender reports. It is wire-compatible with the
+matching YuKKi-OS RTP envelope. These additions are proposed for v1.18.0 and
+are not part of the immutable v1.17.0 source tag.
 
 YKRF/1 is a project-specific dynamic-payload envelope for complete YKMC/MED1
 frames. It does not claim codec-specific H.264, H.265, Opus or AV1 RTP
 packetization. SRTP, RTSP, feedback-driven congestion control and HLS/DASH/CMAF
-muxing are not included. The codec is opt-in and does not add a broker opcode,
-scheduler hop, transcoder or hardware backend. See
+muxing are not included. The codec is opt-in and does not add a broker opcode or scheduler hop. The
+separate `Overhauled::media_codec_adapter` target defines validated video
+surface and encoder-backend contracts with deterministic capability matching;
+it does not itself ship a concrete NVENC, VAAPI, D3D11 or CPU encoder. No
+implicit device-to-host copy is performed. See
 [media transport documentation](docs/MEDIA_TRANSPORT.md).
 ## v1.16.0 distributed crawler coordination release
 
