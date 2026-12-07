@@ -10,8 +10,16 @@ Status: proposed next source release; not tagged or published.
 - Keep hardware surfaces opaque and prohibit implicit device-to-host staging.
   CPU fallback is eligible only when the caller explicitly allows it and a
   compatible backend is supplied.
-- Do not claim a concrete NVENC, VAAPI, D3D11 or CPU encoder implementation:
-  the adapter is an integration contract, not a shipped encoder backend.
+- Include the optional NVENC implementation behind `ENABLE_NVENC=ON`.
+  It supports H.264/H.265 from caller-owned CUDA-device NV12/P010 surfaces,
+  uses synchronous low-latency single-frame submission, and copies encoded
+  access units to host output storage without staging input frames through
+  host memory. It requires CUDA and the NVIDIA Video Codec SDK.
+- Keep AV1, D3D11-native input, asynchronous multi-frame submission,
+  codec-specific RTP packetizers, decode support and RTCP-driven bitrate
+  adaptation out of scope. Hardware execution still requires validation on a
+  compatible NVIDIA GPU; a generic CPU-only CI pass does not prove hardware
+  availability or runtime correctness.
 - Preserve the separate broker execution path, BRK1/BRK2 framing, scheduler
   behavior and existing runtime defaults. No codec transcoding, SRTP, RTSP,
   feedback congestion controller or HLS/DASH/CMAF muxer is included.
