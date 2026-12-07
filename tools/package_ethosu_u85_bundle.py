@@ -33,13 +33,19 @@ def main():
 
     if a.max_bundle_bytes <= 0:
         raise ValueError("--max-bundle-bytes must be positive")
+    if not 1 <= len(a.region) <= MAX_REGIONS:
+        raise ValueError("bundle requires 1..8 memory regions")
     command_path = Path(a.command_stream)
-    if command_path.stat().st_size > MAX_COMMAND_BYTES:
-        raise ValueError("command stream exceeds 64 MiB")
+    command_size = command_path.stat().st_size
+    if command_size == 0 or command_size > MAX_COMMAND_BYTES:
+        raise ValueError("command stream must be nonempty and at most 64 MiB")
     region_paths = [Path(path) for path in a.region]
-    if any(path.stat().st_size == 0 or path.stat().st_size > MAX_REGION_BYTES
-           for path in region_paths):
+    region_sizes = [path.stat().st_size for path in region_paths]
+    if any(size == 0 or size > MAX_REGION_BYTES for size in region_sizes):
         raise ValueError("region files must be nonempty and at most 256 MiB")
+    estimated_size = 64 + command_size + sum(4 + size for size in region_sizes)
+    if estimated_size > a.max_bundle_bytes:
+        raise ValueError(f"bundle is {estimated_size} bytes; configured cap is {a.max_bundle_bytes}")
     command = command_path.read_bytes()
     regions = [path.read_bytes() for path in region_paths]
     if not command or len(command) > MAX_COMMAND_BYTES:
