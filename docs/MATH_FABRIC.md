@@ -325,3 +325,35 @@ loss or resource exhaustion. Until multi-GPU numerical and performance tests
 run on physical hardware, the existing single-GPU and CPU paths remain the
 only solver execution paths. No crawler, broker, scheduler, or automatic
 dispatch integration is introduced.
+
+
+## Bounded multi-GPU row partition planning
+
+The multi-GPU topology snapshot is now paired with a CPU-testable partition
+planner in `sparse_lanczos_partition.h`. It divides canonical symmetric CSR
+matrices into contiguous row ranges in stable device-ordinal order, weighting
+the ranges by reported multiprocessor counts. Each planned device slice
+includes its local CSR offsets/indices/values, a full input vector, and its
+local output vector in a checked memory estimate. The caller supplies a
+per-device ceiling; the planner also respects each device's reported global
+memory capacity.
+
+Planning is allocation-free and does not enable peer access, create streams,
+change the active CUDA device, launch kernels, or enqueue work. Results and
+the output count are committed only after every partition passes validation
+and budget checks. If a device cannot fit its assigned slice, the entire plan
+fails closed rather than silently dropping a device or falling back.
+
+This is deliberately not multi-GPU execution yet. The next step is a
+separate opt-in partitioned SpMV implementation with explicit device
+allocation, per-device failure cleanup, cancellation checks, and fixed-order
+host aggregation. The single-GPU and CPU Lanczos solvers remain unchanged;
+no automatic dispatch or crawler/scheduler integration is introduced.
+
+Build and run the CPU-only planner test:
+
+```sh
+cmake -S . -B build-cpu -DBUILD_TESTING=ON -DENABLE_CUDA=OFF
+cmake --build build-cpu --target sparse_lanczos_partition_test --parallel
+ctest --test-dir build-cpu --output-on-failure -R '^sparse_lanczos_partition_test$'
+```

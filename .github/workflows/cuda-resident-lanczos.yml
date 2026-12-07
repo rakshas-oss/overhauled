@@ -2,7 +2,7 @@ name: CUDA Resident Lanczos
 
 on:
   push:
-    branches: [ "feat/cuda-resident-lanczos", "feat/multi-gpu-topology-probe" ]
+    branches: [ "feat/cuda-resident-lanczos", "feat/multi-gpu-topology-probe", "feat/multi-gpu-row-partition-plan" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -57,7 +57,8 @@ jobs:
           cmake --build build-cuda --parallel 2 --target \
             sparse_eigen_test sparse_lanczos_test sparse_eigen_cuda_test \
             sparse_lanczos_cuda_test sparse_lanczos_multi_cuda_test \
-            sparse_lanczos_multi_stub_test sparse_lanczos_benchmark
+            sparse_lanczos_multi_stub_test sparse_lanczos_partition_test \
+            sparse_lanczos_benchmark
 
       - name: Run sparse tests
         run: |
