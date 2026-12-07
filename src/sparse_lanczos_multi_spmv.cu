@@ -62,11 +62,18 @@ CudaStatus csr_spmv_multi_cuda(
         return CudaStatus::invalid_argument;
     if (validate_csr(matrix, true) != Status::ok)
         return CudaStatus::invalid_structure;
-    std::size_t input_bytes = 0, output_bytes = 0;
+    std::size_t input_bytes = 0, output_bytes = 0, offsets_bytes = 0;
+    std::size_t columns_bytes = 0, values_bytes = 0;
     if (!product(matrix.columns, sizeof(double), input_bytes)
-        || !product(matrix.rows, sizeof(double), output_bytes))
+        || !product(matrix.rows, sizeof(double), output_bytes)
+        || !product(matrix.rows + 1, sizeof(std::size_t), offsets_bytes)
+        || !product(matrix.nonzeros, sizeof(std::uint32_t), columns_bytes)
+        || !product(matrix.nonzeros, sizeof(double), values_bytes))
         return CudaStatus::resource_limit;
-    if (overlaps(input, input_bytes, output, output_bytes))
+    if (overlaps(input, input_bytes, output, output_bytes)
+        || overlaps(output, output_bytes, matrix.row_offsets, offsets_bytes)
+        || overlaps(output, output_bytes, matrix.column_indices, columns_bytes)
+        || overlaps(output, output_bytes, matrix.values, values_bytes))
         return CudaStatus::invalid_argument;
     for (std::size_t i = 0; i < matrix.columns; ++i)
         if (!std::isfinite(input[i])) return CudaStatus::numeric_overflow;
