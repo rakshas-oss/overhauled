@@ -273,3 +273,40 @@ CUDA CI workflow compiles the CUDA translation unit and runs the sparse tests.
 A hardware test that skips on a runner without an attached GPU is not evidence
 of physical-device execution. This backend does not modify crawler ingestion,
 broker operations, or scheduler policy.
+
+
+## Multi-GPU and NPU sparse-fabric planning
+
+The optional `sparse_fabric.h` API adds deterministic, bounded row partition
+planning for symmetric CSR Lanczos workloads across up to 16 initialized
+accelerator devices. It can describe CUDA GPUs and NPU devices in the same
+device group, but a device is admitted only when its registered runtime
+explicitly reports FP64 CSR SpMV, deterministic reductions, and the required
+cross-device reduction capability.
+
+Partitions are contiguous CSR row ranges and are weighted by caller-supplied,
+measured relative throughput. The planner validates device identities,
+capability declarations, memory budgets, and the existing 32 MiB Krylov-basis
+limit before publishing any partition. Multi-device data exchange requires
+peer transfer on every device or an explicitly permitted, bounded host-staging
+path. No hidden copies or runtime device discovery occur in this planning API.
+
+This is a capability-gated planning layer, not a claim that a CUDA/NPU
+multi-device execution adapter is already shipped. A typical NPU that lacks
+FP64 sparse arithmetic will be rejected for Lanczos; it can still serve
+supported inference or lower-precision operations through the generic Math
+Fabric backend contract when a real provider is installed. Simulated NPU
+execution is not hardware acceleration. Actual multi-device kernels,
+cross-device collectives, QNN/Ethos-U85 provider integration, and measured
+GPU/NPU crossover remain separate implementation and hardware-validation
+milestones. The CPU reference, crawler hot path, broker protocol, and
+scheduler policy are unchanged.
+
+
+Build and run the heterogeneous partition planner tests:
+
+```sh
+cmake -S . -B build-cpu -DBUILD_TESTING=ON -DENABLE_CUDA=OFF
+cmake --build build-cpu --target sparse_fabric_test --parallel
+ctest --test-dir build-cpu --output-on-failure -R '^sparse_fabric_test$'
+```
