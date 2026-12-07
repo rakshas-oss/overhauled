@@ -160,6 +160,8 @@ def main() -> None:
     session = ort.InferenceSession(str(args.output), providers=["CPUExecutionProvider"])
     max_error = 0.0
     max_abs_input = float(np.max(np.abs(samples)))
+    if not math.isfinite(max_abs_input) or max_abs_input <= 0.0:
+        raise ValueError("calibration inputs must include a nonzero finite magnitude")
     for sample in samples:
         actual = session.run(["y"], {"x": sample})[0].astype(np.float64)
         reference = np.zeros(rows, dtype=np.float64)
