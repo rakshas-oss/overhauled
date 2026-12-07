@@ -131,12 +131,22 @@ FabricStatus plan_sparse_lanczos_fabric(
                 / throughput_sum;
             const std::size_t latest_end = matrix.rows - (device_count - i - 1);
             std::size_t candidate = row_begin + 1;
-            while (candidate < latest_end && prefix_work
-                   + static_cast<long double>(candidate - row_begin)
-                   + static_cast<long double>(matrix.row_offsets[candidate]
-                                             - matrix.row_offsets[row_begin]) < target)
-                ++candidate;
             row_end = candidate;
+            long double best_distance = std::numeric_limits<long double>::max();
+            while (candidate <= latest_end) {
+                const long double candidate_work = prefix_work
+                    + static_cast<long double>(candidate - row_begin)
+                    + static_cast<long double>(matrix.row_offsets[candidate]
+                                              - matrix.row_offsets[row_begin]);
+                const long double distance = std::fabs(candidate_work - target);
+                if (distance < best_distance) {
+                    best_distance = distance;
+                    row_end = candidate;
+                } else if (candidate_work > target) {
+                    break;
+                }
+                ++candidate;
+            }
         }
 
         const std::size_t local_rows = row_end - row_begin;
