@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
-#include <iterator>
 #include <limits>
 #include <mutex>
 #include <stdexcept>
@@ -17,7 +16,7 @@
 namespace nvlink::broker {
 namespace {
 using namespace nvlink::math_fabric::sparse;
-constexpr char kManifestMagic[8] = {'Y','8','5','C','S','R','1','\0'};
+constexpr char kManifestMagic[8] = {'Y','8','5','C','S','R','1','\\0'};
 
 std::uint32_t read_u32(std::istream& in) {
     unsigned char b[4]{};
@@ -34,7 +33,7 @@ std::uint64_t read_u64(std::istream& in) {
 }
 struct Manifest {
     std::uint32_t rows = 0, columns = 0, nonzeros = 0;
-    std::uint64_t fingerprint = 0, bundle_fingerprint = 0;
+    std::uint64_t matrix_fingerprint = 0, bundle_fingerprint = 0;
     double max_abs_input = 0.0;
     double calibration_error = 0.0;
 };
@@ -42,11 +41,12 @@ Manifest load_manifest(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     char magic[8]{};
     if (!in || !in.read(magic, 8) || std::memcmp(magic, kManifestMagic, 8) != 0)
-        throw 1;
-    if (read_u32(in) != 1) throw 1;
+        throw std::runtime_error("invalid Ethos-U CSR manifest magic");
+    if (read_u32(in) != 1) throw std::runtime_error("unsupported Ethos-U CSR manifest version");
     Manifest m;
     m.rows = read_u32(in); m.columns = read_u32(in); m.nonzeros = read_u32(in);
-    m.fingerprint = read_u64(in);
+    m.matrix_fingerprint = read_u64(in);
+    m.bundle_fingerprint = read_u64(in);
     std::uint64_t bits = read_u64(in);
     std::memcpy(&m.max_abs_input, &bits, sizeof(bits));
     bits = read_u64(in);
@@ -54,13 +54,29 @@ Manifest load_manifest(const std::string& path) {
     char extra;
     if (in.read(&extra, 1) || !m.rows || !m.columns ||
         m.rows > kMaxSparseRows || m.columns > kMaxSparseRows ||
-        m.nonzeros > kMaxSparseNonzeros ||
+        m.nonzeros == 0 || m.nonzeros > kMaxSparseNonzeros ||
         !std::isfinite(m.max_abs_input) || m.max_abs_input <= 0.0 ||
-        !std::isfinite(m.calibration_error) || m.calibration_error < 0.0)
-        throw 1;
+        !std::isfinite(m.calibration_error) || m.calibration_error < 0.0 ||
+        m.calibration_error >= 1.0)
+        throw std::runtime_error("invalid Ethos-U CSR manifest bounds");
     return m;
 }
-std::uint64_t file_fingerprint(const std::string& path) {\n    std::ifstream in(path, std::ios::binary);\n    if (!in) throw std::runtime_error("cannot read Ethos-U bundle for manifest binding");\n    std::uint64_t h = 14695981039346656037ULL;\n    char buffer[8192];\n    while (in) {\n        in.read(buffer, sizeof(buffer));\n        const auto count = in.gcount();\n        for (std::streamsize i = 0; i < count; ++i) {\n            h ^= static_cast<std::uint8_t>(buffer[i]);\n            h *= 1099511628211ULL;\n        }\n    }\n    return h;\n}\nvoid hash_byte(std::uint64_t& h, std::uint8_t b) noexcept {
+std::uint64_t file_fingerprint(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("cannot read Ethos-U bundle for manifest binding");
+    std::uint64_t h = 14695981039346656037ULL;
+    char buffer[8192];
+    while (in) {
+        in.read(buffer, sizeof(buffer));
+        const auto count = in.gcount();
+        for (std::streamsize i = 0; i < count; ++i) {
+            h ^= static_cast<std::uint8_t>(buffer[i]);
+            h *= 1099511628211ULL;
+        }
+    }
+    return h;
+}
+void hash_byte(std::uint64_t& h, std::uint8_t b) noexcept {
     h ^= b; h *= 1099511628211ULL;
 }
 template<class T> void hash_le(std::uint64_t& h, T value) noexcept {
@@ -68,7 +84,7 @@ template<class T> void hash_le(std::uint64_t& h, T value) noexcept {
         hash_byte(h, static_cast<std::uint8_t>(
             (static_cast<std::uint64_t>(value) >> (8U * i)) & 0xffU));
 }
-std::uint64_t fingerprint(CsrMatrixView m) noexcept {
+std::uint64_t matrix_fingerprint(CsrMatrixView m) noexcept {
     std::uint64_t h = 14695981039346656037ULL;
     hash_le(h, static_cast<std::uint64_t>(m.rows));
     hash_le(h, static_cast<std::uint64_t>(m.columns));
@@ -95,6 +111,8 @@ struct EthosU85SparseSpmvExecutor::Impl {
     Impl(const std::string& bundle, const std::string& sidecar, const std::string& path)
         : manifest(load_manifest(sidecar)), device(bundle, path),
           input_scratch(manifest.columns), output_scratch(manifest.rows) {
+        if (file_fingerprint(bundle) != manifest.bundle_fingerprint)
+            throw std::runtime_error("Ethos-U bundle does not match CSR sidecar");
         if (device.input_elements() != manifest.columns ||
             device.output_elements() != manifest.rows)
             throw std::runtime_error("Ethos-U bundle tensor shape does not match CSR manifest");
@@ -124,15 +142,10 @@ NpuSpmvStatus EthosU85SparseSpmvExecutor::execute(
     const auto& m = impl_->manifest;
     if (matrix.rows != m.rows || matrix.columns != m.columns ||
         matrix.nonzeros != m.nonzeros || input_size != matrix.columns ||
-        output_size != matrix.rows || fingerprint(matrix) != m.fingerprint)
+        output_size != matrix.rows || matrix_fingerprint(matrix) != m.matrix_fingerprint)
         return NpuSpmvStatus::invalid_structure;
-    // Calibration is empirical and only applies inside its recorded magnitude
-    // envelope. Never extrapolate or silently accept a tighter tolerance.
     if (max_relative_error < m.calibration_error)
         return NpuSpmvStatus::numeric_error;
-    if (matrix.columns > std::numeric_limits<std::size_t>::max() / sizeof(double) ||
-        matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(double))
-        return NpuSpmvStatus::resource_limit;
     if (matrix.rows > std::numeric_limits<std::size_t>::max() / 2U ||
         matrix.columns > std::numeric_limits<std::size_t>::max() -
                              (2U * matrix.rows))
@@ -147,24 +160,29 @@ NpuSpmvStatus EthosU85SparseSpmvExecutor::execute(
         host_bytes + 2U * bundle_bytes > max_workspace_bytes)
         return NpuSpmvStatus::resource_limit;
     if (!available()) return NpuSpmvStatus::unavailable;
+
+    const double scale = impl_->device.input_scale();
+    const int zero = impl_->device.input_zero_point();
     for (std::size_t i = 0; i < input_size; ++i) {
-        if (!std::isfinite(input[i])) return NpuSpmvStatus::numeric_error;
-        if (std::abs(input[i]) > m.max_abs_input)
+        if (!std::isfinite(input[i]) || std::abs(input[i]) > m.max_abs_input)
+            return NpuSpmvStatus::numeric_error;
+        const double quantized = std::nearbyint(input[i] / scale) + zero;
+        if (!std::isfinite(quantized) || quantized < -128.0 || quantized > 127.0)
             return NpuSpmvStatus::numeric_error;
     }
     if (cancellation && cancellation->load(std::memory_order_relaxed))
         return NpuSpmvStatus::cancelled;
+
     std::lock_guard<std::mutex> lock(impl_->mutex);
     try {
         std::copy(input, input + input_size, impl_->input_scratch.begin());
-        impl_->output_scratch = impl_->device.run(impl_->input_scratch);
-        if (impl_->output_scratch.size() != output_size)
-            return NpuSpmvStatus::execution_error;
-        for (double value : impl_->output_scratch)
+        auto result = impl_->device.run(impl_->input_scratch);
+        if (result.size() != output_size) return NpuSpmvStatus::execution_error;
+        for (double value : result)
             if (!std::isfinite(value)) return NpuSpmvStatus::numeric_error;
         if (cancellation && cancellation->load(std::memory_order_relaxed))
             return NpuSpmvStatus::cancelled;
-        std::copy(impl_->output_scratch.begin(), impl_->output_scratch.end(), output);
+        std::copy(result.begin(), result.end(), output);
         return NpuSpmvStatus::ok;
     } catch (...) {
         return NpuSpmvStatus::execution_error;
