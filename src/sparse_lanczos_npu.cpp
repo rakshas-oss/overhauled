@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MIT
+#include "sparse_lanczos_npu.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <memory>
+#include <new>
+#include <vector>
+
+namespace nvlink::math_fabric::sparse {
+namespace {
+
+bool ranges_overlap(const void* a, std::size_t a_bytes,
+                    const void* b, std::size_t b_bytes) noexcept {
+    if (a_bytes == 0 || b_bytes == 0) return false;
+    if (!a || !b) return true;
+    const auto ap = reinterpret_cast<std::uintptr_t>(a);
+    const auto bp = reinterpret_cast<std::uintptr_t>(b);
+    if (a_bytes > std::numeric_limits<std::uintptr_t>::max() - ap
+        || b_bytes > std::numeric_limits<std::uintptr_t>::max() - bp)
+        return true;
+    return ap < bp + b_bytes && bp < ap + a_bytes;
+}
+
+} // namespace
+
+NpuSpmvStatus csr_spmv_npu(
+    CsrMatrixView matrix, const double* input, std::size_t input_size,
+    double* output, std::size_t output_size,
+    NpuSpmvExecutor& executor, const NpuSpmvOptions& options,
+    const std::atomic_bool* cancellation) noexcept {
+    if (!input || !output || input_size != matrix.columns
+        || output_size != matrix.rows
+        || !std::isfinite(options.max_relative_error)
+        || options.max_relative_error < 0.0
+        || options.max_relative_error >= 1.0
+        || options.max_workspace_bytes == 0)
+        return NpuSpmvStatus::invalid_argument;
+    if (validate_csr(matrix, false) != Status::ok)
+        return NpuSpmvStatus::invalid_structure;
+    if (matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(double))
+        return NpuSpmvStatus::resource_limit;
+    const std::size_t output_bytes = matrix.rows * sizeof(double);
+    if (output_bytes > options.max_workspace_bytes
+        || ranges_overlap(input, input_size * sizeof(double), output, output_bytes))
+        return NpuSpmvStatus::resource_limit;
+    for (std::size_t i = 0; i < input_size; ++i)
+        if (!std::isfinite(input[i])) return NpuSpmvStatus::numeric_error;
+    if (cancellation && cancellation->load(std::memory_order_relaxed))
+        return NpuSpmvStatus::cancelled;
+    if (!executor.available()) return NpuSpmvStatus::unavailable;
+
+    std::unique_ptr<double[]> staged(new (std::nothrow) double[matrix.rows]);
+    if (!staged) return NpuSpmvStatus::resource_limit;
+    const auto status = executor.execute(
+        matrix, input, input_size, staged.get(), matrix.rows,
+        options.max_relative_error, options.max_workspace_bytes, cancellation);
+    if (status != NpuSpmvStatus::ok) return status;
+    for (std::size_t i = 0; i < matrix.rows; ++i)
+        if (!std::isfinite(staged[i])) return NpuSpmvStatus::numeric_error;
+    if (cancellation && cancellation->load(std::memory_order_relaxed))
+        return NpuSpmvStatus::cancelled;
+    std::copy(staged.get(), staged.get() + matrix.rows, output);
+    return NpuSpmvStatus::ok;
+}
+
+} // namespace nvlink::math_fabric::sparse
