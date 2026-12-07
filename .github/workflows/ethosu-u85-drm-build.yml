@@ -10,6 +10,7 @@ on:
       - "include/ethosu_u85_sparse_spmv_executor.h"
       - "src/ethosu_u85_sparse_spmv_executor.cpp"
       - "tools/generate_ethosu_sparse_spmv_manifest.py"
+      - "tools/package_ethosu_u85_bundle.py"
       - "docs/NPU_SPARSE_LANCZOS.md"
       - "docs/ETHOSU_U85_BUNDLE.md"
       - "src/broker_server_main.cpp"
@@ -58,6 +59,8 @@ jobs:
           -DBUILD_TESTING=ON
       - name: Build DRM-enabled broker and test targets
         run: cmake --build build-drm --parallel 2
+      - name: Validate Vela bundle and CSR sidecar tooling
+        run: python3 tests/test_ethosu_bundle_tools.py
       - name: Run CPU-side conformance and broker tests
         run: ctest --test-dir build-drm --output-on-failure --timeout 180
 
