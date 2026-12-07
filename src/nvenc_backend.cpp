@@ -48,7 +48,8 @@ public:
             || (options_.width & 1U) != 0 || (options_.height & 1U) != 0
             || options_.frame_rate_num == 0 || options_.frame_rate_den == 0
             || options_.bitrate_bits_per_second == 0
-            || options_.max_in_flight != 1
+            || options_.max_in_flight != 1 || options_.max_output_bytes == 0
+            || options_.max_output_bytes > 256U * 1024U * 1024U
             || (options_.pixel_format != PixelFormat::Nv12
                 && options_.pixel_format != PixelFormat::P010)) {
             if (error) *error = "NVENC requires a CUDA context, even bounded 4:2:0 dimensions, valid rate/bitrate and max_in_flight=1";
@@ -216,12 +217,19 @@ public:
                 output->key_frame = lock.pictureType == NV_ENC_PIC_TYPE_IDR
                     || lock.pictureType == NV_ENC_PIC_TYPE_I;
                 const auto* begin = static_cast<const std::uint8_t*>(lock.bitstreamBufferPtr);
-                output->bytes.assign(begin, begin + lock.bitstreamSizeInBytes);
-                first_frame_ = false;
+                if (lock.bitstreamSizeInBytes > options_.max_output_bytes) {
+                    if (error) *error = "NVENC access unit exceeds the configured output bound";
+                } else {
+                    output->bytes.assign(begin, begin + lock.bitstreamSizeInBytes);
+                    first_frame_ = false;
+                    ok = true;
+                }
                 const NVENCSTATUS unlock_status =
                     functions_.nvEncUnlockBitstream(encoder_, bitstream_);
-                ok = unlock_status == NV_ENC_SUCCESS;
-                if (!ok && error) *error = nvenc_error("nvEncUnlockBitstream", unlock_status);
+                if (unlock_status != NV_ENC_SUCCESS) {
+                    ok = false;
+                    if (error) *error = nvenc_error("nvEncUnlockBitstream", unlock_status);
+                }
             } else if (error) {
                 *error = nvenc_error("nvEncLockBitstream", status);
             }
