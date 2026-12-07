@@ -13,7 +13,8 @@ continues to define correctness and deterministic behavior.
 - `csr_spmv_npu` validates canonical CSR, dimensions, finite inputs,
   cancellation and workspace limits. It stages output and commits it only
   after successful execution, so failures do not partially overwrite caller
-  memory.
+  memory. Iterative callers can supply a disjoint staging buffer to reuse
+  scratch across Lanczos iterations without a per-SpMV host allocation.
 - Quantized devices must be given an explicit maximum relative error. The
   default is zero, which rejects lossy execution unless the caller deliberately
   supplies a tolerance.
