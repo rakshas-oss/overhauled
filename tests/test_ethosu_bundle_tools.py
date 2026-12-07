@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """Integration test for the Vela bundle packer and CSR calibration sidecar."""
-import hashlib
 import struct
 import subprocess
 import sys
