@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <iostream>
 #include <string>
 
@@ -63,12 +64,12 @@ bool write_fixture(const std::string& bundle, const std::string& manifest,
         if (!out) return false;
     }
     {
-        std::ofstream out(manifest, std::ios::binary);
+        std::ifstream bundle_in(bundle, std::ios::binary);\n        std::uint64_t bundle_hash = 14695981039346656037ULL;\n        char byte = 0;\n        while (bundle_in.get(byte)) {\n            bundle_hash ^= static_cast<std::uint8_t>(byte);\n            bundle_hash *= 1099511628211ULL;\n        }\n        std::ofstream out(manifest, std::ios::binary);
         out.write("Y85CSR1\0", 8);
         u32(out, 1); u32(out, static_cast<std::uint32_t>(matrix.rows));
         u32(out, static_cast<std::uint32_t>(matrix.columns));
         u32(out, static_cast<std::uint32_t>(matrix.nonzeros));
-        u64(out, fingerprint(matrix)); f64(out, 8.0); f64(out, 0.01);
+        u64(out, fingerprint(matrix)); u64(out, bundle_hash);\n        f64(out, 8.0); f64(out, 0.01);
         if (!out) return false;
     }
     return true;
@@ -98,7 +99,7 @@ int main() {
         if (executor.available()) result = 3;
         if (executor.execute(matrix, input, 2, output, 2, 0.005, 1024, nullptr)
                 != NpuSpmvStatus::numeric_error) result = 4;
-        if (executor.execute(matrix, input, 2, output, 2, 0.02, 57, nullptr)
+        if (executor.execute(matrix, input, 2, output, 2, 0.02, 41, nullptr)
                 != NpuSpmvStatus::resource_limit) result = 5;
         if (executor.execute(matrix, input, 2, output, 2, 0.02, 1024, nullptr)
                 != NpuSpmvStatus::unavailable) result = 6;
