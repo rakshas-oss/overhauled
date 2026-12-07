@@ -97,10 +97,7 @@ pairwise multivariate statistics API through one public umbrella header. The dir
 backend contract describes operation, data-type and memory-domain capabilities,
 non-owning device buffers, alignment, striding, async execution and mixed-domain
 support. Selection does not copy or migrate buffers and can enforce strict
-no-fallback device requirements. This PR establishes the adapter contract; it
-does not claim that CUDA, QNN, TensorRT, Ethos-U85 or WASM Math Fabric adapters
-are already implemented. No broker operation or protocol change is introduced.
-See [Math Fabric](docs/MATH_FABRIC.md).
+no-fallback device requirements. This section describes the original CPU/API integration. Subsequent merged work adds the opt-in CUDA sparse Lanczos paths and the bounded NPU SpMV/QNN HTP adapter described below; it does not add a broker operation or protocol change. See [Math Fabric](docs/MATH_FABRIC.md) and [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md).
 
 - **Broker and protocol:** BRK1 compatibility and BRK2 framing, bounded request handling, validation, admission limits, and response telemetry.
 - **Allocator-verified BRK2 payload placement:** apply field 14 intent to generic compute payloads through bounded page-aligned arenas on Linux and Windows/MSVC. `honored` requires verification of every page in the exact lease (`move_pages` on Linux; `QueryWorkingSetEx` on Windows). macOS uses `mmap` plus `mincore` residency telemetry only and never claims NUMA locality; unsupported scope or failed verification produces explicit fallback/rejection.
@@ -570,7 +567,7 @@ Placement validates non-empty GPU topology, model registry access is synchronize
 
 - [Broker protocol](docs/BROKER_PROTOCOL.md) · [BRK2 conformance](docs/BRK2_CONFORMANCE_V1.md) · [BRK2 locality placement v1](docs/BRK2_LOCALITY_PLACEMENT_V1.md) · [Executable BRK corpus](docs/BRK_CONFORMANCE_V1.md)
 - [YuKKi-OS interoperability](docs/YUKKI_INTEROP.md) · [WASM interoperability](docs/WASM_INTEROP.md)
-- [Ethos-U85 bundle and hardware boundary](docs/ETHOSU_U85_BUNDLE.md) · [YuKKi-aware worker fabric](docs/YUKKI_WORKER_FABRIC.md)
+- [Ethos-U85 bundle and hardware boundary](docs/ETHOSU_U85_BUNDLE.md) · [NPU sparse Lanczos and QNN HTP SpMV](docs/NPU_SPARSE_LANCZOS.md) · [Math Fabric](docs/MATH_FABRIC.md) · [YuKKi-aware worker fabric](docs/YUKKI_WORKER_FABRIC.md)
 - [Qualcomm Windows ARM64 QNN GPU/NPU inference](docs/QNN_WINDOWS_ARM64.md)
 - [Architecture and runtime decision model](docs/ARCHITECTURE.md) · [Library guide](docs/LIBRARY.md) · [Versioning](docs/VERSIONING.md)
 - [Heuristic and backend-selection verification](docs/SYSADMIN_HOWTO.md)
