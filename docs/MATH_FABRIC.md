@@ -539,3 +539,26 @@ ctest --test-dir build-cuda --output-on-failure -R '^sparse_lanczos_multi_cuda_t
 The NPU sparse execution extension is documented separately in [NPU sparse Lanczos](NPU_SPARSE_LANCZOS.md). The shared NpuSpmvExecutor contract wraps one CSR SpMV with canonical-structure, finite-value, cancellation and workspace validation. Its staged-output contract ensures a failed adapter call does not partially overwrite caller output; an overload accepts caller-owned scratch for repeated Lanczos iterations.
 
 The optional Qualcomm QNN HTP implementation is a matrix-specific, quantized SpMV adapter, not a generic FP64 sparse engine. It selects the QNN HTP/NPU device explicitly, disables CPU execution-provider fallback, and binds each generated model to a CSR fingerprint and empirical calibration envelope. The host-side Lanczos recurrence, FP64 reductions, reorthogonalization and residual validation remain outside the NPU graph. No complete NPU Lanczos solver, Snapdragon hardware qualification or Ethos-U85 sparse SpMV adapter is claimed.
+
+
+## YuKKi-OS Chaos Crawler benchmark integration
+
+The opt-in CMake target
+`yukki_chaos_crawler_solver_benchmark` consumes the versioned YCSR1 CSR
+artifact emitted by YuKKi-OS's deterministic Chaos Crawler benchmark binary.
+It validates the interchange envelope and symmetric CSR, applies the existing
+bounded CPU Lanczos reference with caller-owned workspace, and writes a
+machine-readable result containing matrix dimensions, nonzeros, iteration
+count, eigenvalue, residual, convergence and median solver latency.
+
+The cross-repository CI workflow builds this target with CUDA disabled and
+runs it against the exact CSR bytes produced by
+`crawler_sparse::build_gram_csr`. This validates the data-to-CPU-eigenpair
+boundary without copying or regenerating the matrix in the solver stage.
+The benchmark is opt-in and is not linked into runtime targets.
+
+This first integration does not claim live HTTP crawling, HTML/WASM
+extraction, remote frontier execution, broker job submission, or accelerator
+execution. CUDA and multi-GPU solver benchmarks remain separate until a
+hardware-enabled workflow can verify physical devices and report actual
+backend telemetry. No automatic dispatch policy is introduced.
