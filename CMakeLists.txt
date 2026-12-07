@@ -201,6 +201,12 @@ if(BUILD_BENCHMARKS)
     add_executable(sparse_lanczos_benchmark benchmarks/sparse_lanczos_benchmark.cpp)
     target_link_libraries(sparse_lanczos_benchmark PRIVATE Overhauled::math_fabric)
 
+    # Cross-repository CPU solver stage for YuKKi-OS Chaos Crawler CI.
+    add_executable(yukki_chaos_crawler_solver_benchmark
+        benchmarks/yukki_chaos_crawler_solver_benchmark.cpp)
+    target_link_libraries(yukki_chaos_crawler_solver_benchmark PRIVATE
+        Overhauled::math_fabric)
+
     # End-to-end CPU/serialized/concurrent multi-GPU CSR SpMV comparison.
     add_executable(sparse_multi_gpu_spmv_benchmark
         benchmarks/sparse_multi_gpu_spmv_benchmark.cpp)
