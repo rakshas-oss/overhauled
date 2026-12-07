@@ -90,6 +90,8 @@ int main() {
         { std::cerr << "approximate residual case failed: lambda=" << result.eigenvalue << " residual=" << result.residual_norm << " converged=" << result.converged << '\n'; return 6; }
     executor.bias = 0.0;
     options.spmv.max_relative_error = 0.0;
+    vector[0] = vector[1] = -9.0;
+    result = {};
 
     std::atomic_bool cancelled{true};
     if (npu_lanczos_largest_eigenpair(matrix, options, storage.workspace(),
