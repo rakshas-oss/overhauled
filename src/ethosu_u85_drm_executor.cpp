@@ -146,9 +146,15 @@ std::uint32_t read_u32(std::istream& in) {
 std::int32_t as_i32(std::uint32_t v) { std::int32_t out; std::memcpy(&out, &v, 4); return out; }
 float as_f32(std::uint32_t v) { float out; std::memcpy(&out, &v, 4); return out; }
 
-Bundle load_bundle(const std::string& path) {
+Bundle load_bundle(const std::string& path, std::size_t max_bundle_bytes) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("cannot open Ethos-U bundle: " + path);
+    in.seekg(0, std::ios::end);
+    const auto file_size = in.tellg();
+    if (file_size < 0 ||
+        static_cast<std::uintmax_t>(file_size) > max_bundle_bytes)
+        throw std::runtime_error("Ethos-U bundle exceeds configured byte limit");
+    in.seekg(0, std::ios::beg);
     char magic[8]{};
     if (!in.read(magic, sizeof(magic)) || std::memcmp(magic, "YU85BND1", 8) != 0)
         throw std::runtime_error("invalid Ethos-U bundle magic (expected YU85BND1)");
@@ -233,8 +239,9 @@ struct EthosU85DrmExecutor::Impl {
 #if defined(__linux__)
     int fd = -1;
 #endif
-    Impl(const std::string& bundle_path, const std::string& device)
-        : bundle(load_bundle(bundle_path)), path(find_device(device)) {
+    Impl(const std::string& bundle_path, const std::string& device,
+         std::size_t max_bundle_bytes)
+        : bundle(load_bundle(bundle_path, max_bundle_bytes)), path(find_device(device)) {
 #if defined(__linux__)
         fd = open_ethosu(path);
 #else
@@ -248,9 +255,10 @@ struct EthosU85DrmExecutor::Impl {
     }
 };
 
-EthosU85DrmExecutor::EthosU85DrmExecutor(const std::string& bundle_path,
-                                         const std::string& device_path)
-    : impl_(std::make_unique<Impl>(bundle_path, device_path)) {}
+EthosU85DrmExecutor::EthosU85DrmExecutor(
+    const std::string& bundle_path, const std::string& device_path,
+    std::size_t max_bundle_bytes)
+    : impl_(std::make_unique<Impl>(bundle_path, device_path, max_bundle_bytes)) {}
 EthosU85DrmExecutor::~EthosU85DrmExecutor() = default;
 const std::string& EthosU85DrmExecutor::device_path() const noexcept { return impl_->path; }
 std::size_t EthosU85DrmExecutor::input_elements() const noexcept {
