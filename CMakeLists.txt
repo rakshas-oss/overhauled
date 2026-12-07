@@ -168,6 +168,12 @@ if(BUILD_BENCHMARKS)
     # backend, including allocation and transfer costs. Never linked at runtime.
     add_executable(sparse_lanczos_benchmark benchmarks/sparse_lanczos_benchmark.cpp)
     target_link_libraries(sparse_lanczos_benchmark PRIVATE Overhauled::math_fabric)
+
+    # End-to-end CPU/serialized/concurrent multi-GPU CSR SpMV comparison.
+    add_executable(sparse_multi_gpu_spmv_benchmark
+        benchmarks/sparse_multi_gpu_spmv_benchmark.cpp)
+    target_link_libraries(sparse_multi_gpu_spmv_benchmark PRIVATE
+        Overhauled::math_fabric)
 endif()
 
 set(HAS_CUDA OFF)
