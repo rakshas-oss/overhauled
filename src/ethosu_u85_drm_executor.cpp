@@ -253,6 +253,22 @@ EthosU85DrmExecutor::EthosU85DrmExecutor(const std::string& bundle_path,
     : impl_(std::make_unique<Impl>(bundle_path, device_path)) {}
 EthosU85DrmExecutor::~EthosU85DrmExecutor() = default;
 const std::string& EthosU85DrmExecutor::device_path() const noexcept { return impl_->path; }
+std::size_t EthosU85DrmExecutor::input_elements() const noexcept {
+    return impl_ ? impl_->bundle.input_elements : 0;
+}
+std::size_t EthosU85DrmExecutor::output_elements() const noexcept {
+    return impl_ ? impl_->bundle.output_elements : 0;
+}
+std::size_t EthosU85DrmExecutor::bundle_memory_bytes() const noexcept {
+    if (!impl_) return 0;
+    std::size_t total = impl_->bundle.command_stream.size();
+    for (const auto& region : impl_->bundle.regions) {
+        if (region.size() > std::numeric_limits<std::size_t>::max() - total)
+            return std::numeric_limits<std::size_t>::max();
+        total += region.size();
+    }
+    return total;
+}
 
 bool EthosU85DrmExecutor::available() const {
 #if defined(__linux__)
