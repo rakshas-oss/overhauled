@@ -63,7 +63,7 @@ bool load_matrix(const std::string& path, MatrixStorage& matrix) {
     std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
     if (!input.read(reinterpret_cast<char*>(bytes.data()), length)) return false;
     static constexpr std::uint8_t magic[8] = {'Y','C','S','R','1',0,0,0};
-    if (!std::equal(std::begin(magic), std::end(magic), bytes.begin())) return false;
+    if (std::memcmp(bytes.data(), magic, sizeof(magic)) != 0) return false;
     std::size_t cursor = 8;
     std::uint64_t rows64 = 0, nnz64 = 0;
     if (!read_u64(bytes, cursor, rows64) || !read_u64(bytes, cursor, nnz64)
