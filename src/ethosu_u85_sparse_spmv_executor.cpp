@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: MIT
+#include "ethosu_u85_sparse_spmv_executor.h"
+
+#include "ethosu_u85_drm_executor.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <limits>
+#include <mutex>
+#include <vector>
+
+namespace nvlink::broker {
+namespace {
+using namespace nvlink::math_fabric::sparse;
+constexpr std::size_t kManifestBytes = 8 + 4 + 4 + 4 + 8 + 8 + 8;
+constexpr char kManifestMagic[8] = {'Y','8','5','C','S','R','1','\0'};
+
+std::uint32_t read_u32(std::istream& in) {
+    unsigned char b[4]{};
+    if (!in.read(reinterpret_cast<char*>(b), 4)) throw 1;
+    return std::uint32_t(b[0]) | (std::uint32_t(b[1]) << 8) |
+           (std::uint32_t(b[2]) << 16) | (std::uint32_t(b[3]) << 24);
+}
+std::uint64_t read_u64(std::istream& in) {
+    unsigned char b[8]{};
+    if (!in.read(reinterpret_cast<char*>(b), 8)) throw 1;
+    std::uint64_t v = 0;
+    for (unsigned i = 0; i < 8; ++i) v |= std::uint64_t(b[i]) << (8U * i);
+    return v;
+}
+struct Manifest {
+    std::uint32_t rows = 0, columns = 0, nonzeros = 0;
+    std::uint64_t fingerprint = 0;
+    double max_abs_input = 0.0;
+    double calibration_error = 0.0;
+};
+Manifest load_manifest(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    char magic[8]{};
+    if (!in || !in.read(magic, 8) || std::memcmp(magic, kManifestMagic, 8) != 0)
+        throw 1;
+    if (read_u32(in) != 1) throw 1;
+    Manifest m;
+    m.rows = read_u32(in); m.columns = read_u32(in); m.nonzeros = read_u32(in);
+    m.fingerprint = read_u64(in);
+    std::uint64_t bits = read_u64(in);
+    std::memcpy(&m.max_abs_input, &bits, sizeof(bits));
+    bits = read_u64(in);
+    std::memcpy(&m.calibration_error, &bits, sizeof(bits));
+    char extra;
+    if (in.read(&extra, 1) || !m.rows || !m.columns ||
+        !std::isfinite(m.max_abs_input) || m.max_abs_input <= 0.0 ||
+        !std::isfinite(m.calibration_error) || m.calibration_error < 0.0)
+        throw 1;
+    return m;
+}
+void hash_byte(std::uint64_t& h, std::uint8_t b) noexcept {
+    h ^= b; h *= 1099511628211ULL;
+}
+template<class T> void hash_le(std::uint64_t& h, T value) noexcept {
+    for (std::size_t i = 0; i < sizeof(T); ++i)
+        hash_byte(h, static_cast<std::uint8_t>(
+            (static_cast<std::uint64_t>(value) >> (8U * i)) & 0xffU));
+}
+std::uint64_t fingerprint(CsrMatrixView m) noexcept {
+    std::uint64_t h = 14695981039346656037ULL;
+    hash_le(h, static_cast<std::uint64_t>(m.rows));
+    hash_le(h, static_cast<std::uint64_t>(m.columns));
+    hash_le(h, static_cast<std::uint64_t>(m.nonzeros));
+    for (std::size_t i = 0; i <= m.rows; ++i)
+        hash_le(h, static_cast<std::uint64_t>(m.row_offsets[i]));
+    for (std::size_t i = 0; i < m.nonzeros; ++i)
+        hash_le(h, m.column_indices[i]);
+    for (std::size_t i = 0; i < m.nonzeros; ++i) {
+        std::uint64_t bits = 0;
+        std::memcpy(&bits, &m.values[i], sizeof(bits));
+        hash_le(h, bits);
+    }
+    return h;
+}
+} // namespace
+
+struct EthosU85SparseSpmvExecutor::Impl {
+    Manifest manifest;
+    EthosU85DrmExecutor device;
+    std::mutex mutex;
+    std::vector<double> input_scratch;
+    std::vector<double> output_scratch;
+    Impl(const std::string& bundle, const std::string& sidecar, const std::string& path)
+        : manifest(load_manifest(sidecar)), device(bundle, path),
+          input_scratch(manifest.columns), output_scratch(manifest.rows) {}
+};
+
+EthosU85SparseSpmvExecutor::EthosU85SparseSpmvExecutor(
+    const std::string& bundle_path, const std::string& manifest_path,
+    const std::string& device_path)
+    : impl_(std::make_unique<Impl>(bundle_path, manifest_path, device_path)) {}
+EthosU85SparseSpmvExecutor::~EthosU85SparseSpmvExecutor() = default;
+
+bool EthosU85SparseSpmvExecutor::available() const noexcept {
+    return impl_ && impl_->device.available();
+}
+
+NpuSpmvStatus EthosU85SparseSpmvExecutor::execute(
+    CsrMatrixView matrix, const double* input, std::size_t input_size,
+    double* output, std::size_t output_size, double max_relative_error,
+    std::size_t max_workspace_bytes,
+    const std::atomic_bool* cancellation) noexcept {
+    if (!impl_ || !input || !output || !std::isfinite(max_relative_error) ||
+        max_relative_error < 0.0 || max_relative_error >= 1.0)
+        return NpuSpmvStatus::invalid_argument;
+    if (validate_csr(matrix, false) != Status::ok)
+        return NpuSpmvStatus::invalid_structure;
+    const auto& m = impl_->manifest;
+    if (matrix.rows != m.rows || matrix.columns != m.columns ||
+        matrix.nonzeros != m.nonzeros || input_size != matrix.columns ||
+        output_size != matrix.rows || fingerprint(matrix) != m.fingerprint)
+        return NpuSpmvStatus::invalid_structure;
+    // Calibration is empirical and only applies inside its recorded magnitude
+    // envelope. Never extrapolate or silently accept a tighter tolerance.
+    if (max_relative_error < m.calibration_error)
+        return NpuSpmvStatus::numeric_error;
+    if (matrix.columns > std::numeric_limits<std::size_t>::max() / sizeof(double) ||
+        matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(double))
+        return NpuSpmvStatus::resource_limit;
+    const std::size_t host_bytes =
+        (matrix.columns + matrix.rows) * sizeof(double);
+    if (host_bytes > max_workspace_bytes)
+        return NpuSpmvStatus::resource_limit;
+    if (!available()) return NpuSpmvStatus::unavailable;
+    for (std::size_t i = 0; i < input_size; ++i) {
+        if (!std::isfinite(input[i])) return NpuSpmvStatus::numeric_error;
+        if (std::abs(input[i]) > m.max_abs_input)
+            return NpuSpmvStatus::numeric_error;
+    }
+    if (cancellation && cancellation->load(std::memory_order_relaxed))
+        return NpuSpmvStatus::cancelled;
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    try {
+        std::copy(input, input + input_size, impl_->input_scratch.begin());
+        impl_->output_scratch = impl_->device.run(impl_->input_scratch);
+        if (impl_->output_scratch.size() != output_size)
+            return NpuSpmvStatus::execution_error;
+        for (double value : impl_->output_scratch)
+            if (!std::isfinite(value)) return NpuSpmvStatus::numeric_error;
+        if (cancellation && cancellation->load(std::memory_order_relaxed))
+            return NpuSpmvStatus::cancelled;
+        std::copy(impl_->output_scratch.begin(), impl_->output_scratch.end(), output);
+        return NpuSpmvStatus::ok;
+    } catch (...) {
+        return NpuSpmvStatus::execution_error;
+    }
+}
+
+} // namespace nvlink::broker
