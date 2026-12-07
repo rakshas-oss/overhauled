@@ -47,9 +47,18 @@ NpuSpmvStatus csr_spmv_npu(
     const std::size_t input_bytes = input_size * sizeof(double);
     if (output_bytes > options.max_workspace_bytes)
         return NpuSpmvStatus::resource_limit;
+    const std::size_t row_offset_bytes = (matrix.rows + 1) * sizeof(std::size_t);
+    const std::size_t column_index_bytes = matrix.nonzeros * sizeof(std::uint32_t);
+    const std::size_t value_bytes = matrix.nonzeros * sizeof(double);
     if (ranges_overlap(input, input_bytes, output, output_bytes)
         || ranges_overlap(input, input_bytes, staging, output_bytes)
-        || ranges_overlap(output, output_bytes, staging, output_bytes))
+        || ranges_overlap(output, output_bytes, staging, output_bytes)
+        || ranges_overlap(output, output_bytes, matrix.row_offsets, row_offset_bytes)
+        || ranges_overlap(output, output_bytes, matrix.column_indices, column_index_bytes)
+        || ranges_overlap(output, output_bytes, matrix.values, value_bytes)
+        || ranges_overlap(staging, output_bytes, matrix.row_offsets, row_offset_bytes)
+        || ranges_overlap(staging, output_bytes, matrix.column_indices, column_index_bytes)
+        || ranges_overlap(staging, output_bytes, matrix.values, value_bytes))
         return NpuSpmvStatus::invalid_argument;
     for (std::size_t i = 0; i < input_size; ++i)
         if (!std::isfinite(input[i])) return NpuSpmvStatus::numeric_error;
