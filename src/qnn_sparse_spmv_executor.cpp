@@ -81,7 +81,7 @@ std::size_t parse_size(const std::unordered_map<std::string, std::string>& field
 Manifest load_manifest(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("cannot open QNN sparse SpMV manifest");
-    std::string content(kMaxManifestBytes + 1U, '\\0');
+    std::string content(kMaxManifestBytes + 1U, '\0');
     in.read(content.data(), static_cast<std::streamsize>(content.size()));
     const auto read_bytes = static_cast<std::size_t>(in.gcount());
     if (read_bytes > kMaxManifestBytes)
