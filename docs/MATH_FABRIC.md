@@ -273,3 +273,32 @@ CUDA CI workflow compiles the CUDA translation unit and runs the sparse tests.
 A hardware test that skips on a runner without an attached GPU is not evidence
 of physical-device execution. This backend does not modify crawler ingestion,
 broker operations, or scheduler policy.
+
+
+## Sparse Lanczos crossover benchmark
+
+The opt-in `sparse_lanczos_benchmark` compares the caller-workspace CPU
+reference with the optional one-shot CUDA-resident solver on the same generated
+symmetric five-diagonal CSR matrix. It reports median solve latency, convergence,
+residuals and eigenvalue agreement. CUDA timings include the current CUDA API's
+allocation, matrix upload, scalar synchronization, result transfer and teardown;
+CPU workspace allocation is outside its timed loop. This is an end-to-end API
+comparison, not a kernel-only comparison.
+
+Build it on a CPU host:
+
+```sh
+cmake -S . -B build-lanczos-bench -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF -DBUILD_BROKER=OFF -DBUILD_BENCHMARKS=ON \
+  -DENABLE_CUDA=OFF -DENABLE_TENSORRT=OFF
+cmake --build build-lanczos-bench --target sparse_lanczos_benchmark --parallel
+./build-lanczos-bench/sparse_lanczos_benchmark --rows 2048 --iterations 24 --samples 5
+```
+
+On a CUDA host, configure with `-DENABLE_CUDA=ON` and run the same command.
+The benchmark reports CUDA as unavailable when no device is visible; that is a
+valid CPU-only smoke run, not a GPU measurement. Vary row count and iteration
+count, preserve the raw output, and record GPU model, driver/toolkit, CPU,
+compiler and build flags. Do not infer a dispatch threshold from one matrix or
+one host. Automatic CPU/GPU dispatch remains disabled, and no benchmark is
+inserted into crawler or broker execution paths.

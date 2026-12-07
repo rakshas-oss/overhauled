@@ -155,6 +155,11 @@ endif()
 if(BUILD_BENCHMARKS)
     add_executable(math_fabric_benchmark benchmarks/math_fabric_benchmark.cpp)
     target_link_libraries(math_fabric_benchmark PRIVATE Overhauled::math_fabric)
+
+    # Diagnostic only: compares the CPU reference with the optional CUDA
+    # backend, including allocation and transfer costs. Never linked at runtime.
+    add_executable(sparse_lanczos_benchmark benchmarks/sparse_lanczos_benchmark.cpp)
+    target_link_libraries(sparse_lanczos_benchmark PRIVATE Overhauled::math_fabric)
 endif()
 
 set(HAS_CUDA OFF)
