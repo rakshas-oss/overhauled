@@ -24,6 +24,7 @@ namespace {
 constexpr const char* kProvider = "QNNExecutionProvider";
 constexpr const char* kManifestMagic = "YQNNCSR1";
 constexpr std::size_t kMaxManifestBytes = 4096;
+constexpr std::uintmax_t kMaxModelBytes = 128U * 1024U * 1024U;
 
 void hash_byte(std::uint64_t& hash, std::uint8_t byte) noexcept {
     hash ^= byte;
@@ -80,9 +81,13 @@ std::size_t parse_size(const std::unordered_map<std::string, std::string>& field
 Manifest load_manifest(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("cannot open QNN sparse SpMV manifest");
-    std::string content((std::istreambuf_iterator<char>(in)), {});
-    if (content.size() > kMaxManifestBytes)
+    std::string content(kMaxManifestBytes + 1U, '\\0');
+    in.read(content.data(), static_cast<std::streamsize>(content.size()));
+    const auto read_bytes = static_cast<std::size_t>(in.gcount());
+    if (read_bytes > kMaxManifestBytes)
         throw std::runtime_error("QNN sparse SpMV manifest exceeds size limit");
+    if (in.bad()) throw std::runtime_error("failed reading QNN sparse SpMV manifest");
+    content.resize(read_bytes);
     std::unordered_map<std::string, std::string> fields;
     std::istringstream lines(content);
     std::string line;
@@ -141,6 +146,10 @@ struct QnnHtpSparseSpmvExecutor::Impl {
          const std::string& provider_library)
         : manifest(load_manifest(manifest_path)), env(ORT_LOGGING_LEVEL_WARNING,
                                                        "Overhauled.QNN.SparseSpMV") {
+        std::error_code file_error;
+        model_bytes = std::filesystem::file_size(model_path, file_error);
+        if (file_error || model_bytes == 0 || model_bytes > kMaxModelBytes)
+            throw std::runtime_error("QNN sparse SpMV model is missing or exceeds size limit");
         Ort::SessionOptions options;
         options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
         options.SetIntraOpNumThreads(1);
@@ -178,6 +187,7 @@ struct QnnHtpSparseSpmvExecutor::Impl {
         }
     }
     Manifest manifest;
+    std::uintmax_t model_bytes = 0;
     Ort::Env env;
     std::unique_ptr<Ort::Session> session;
     std::mutex run_mutex;
@@ -222,7 +232,13 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
             return NpuSpmvStatus::resource_limit;
         const std::size_t input_bytes = matrix.columns * sizeof(float);
         const std::size_t output_bytes = matrix.rows * sizeof(float);
-        const std::size_t graph_bytes = m.padded_elements * 8U;
+        const std::size_t padded_graph_bytes = m.padded_elements * 8U;
+        if (impl_->model_bytes > std::numeric_limits<std::size_t>::max()
+            || padded_graph_bytes > std::numeric_limits<std::size_t>::max()
+                - static_cast<std::size_t>(impl_->model_bytes))
+            return NpuSpmvStatus::resource_limit;
+        const std::size_t graph_bytes = padded_graph_bytes
+            + static_cast<std::size_t>(impl_->model_bytes);
         if (input_bytes > max_workspace_bytes
             || output_bytes > max_workspace_bytes - input_bytes
             || graph_bytes > max_workspace_bytes - input_bytes - output_bytes)
