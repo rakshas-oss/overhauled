@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "sparse_lanczos_multi_session.h"
+#include "sparse_lanczos_multi.h"
 
 #if !defined(NVLINK_SPARSE_HAS_CUDA)
 namespace nvlink::math_fabric::sparse {
@@ -30,6 +31,12 @@ CudaStatus cuda_lanczos_multi_spmv_session_destroy(
     MultiGpuSpmvSession** session) noexcept {
     if (!session) return CudaStatus::invalid_argument;
     return *session == nullptr ? CudaStatus::ok : CudaStatus::unavailable;
+}
+CudaStatus cuda_lanczos_multi_largest_eigenpair(
+    CsrMatrixView, const CudaLanczosDeviceTopology&,
+    const MultiGpuLanczosOptions&, double*, std::size_t,
+    LanczosResult&, const std::atomic_bool*) noexcept {
+    return CudaStatus::unavailable;
 }
 } // namespace nvlink::math_fabric::sparse
 #endif
