@@ -2,6 +2,7 @@
 #include "ethosu_u85_sparse_spmv_executor.h"
 
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
