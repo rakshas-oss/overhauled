@@ -16,7 +16,7 @@
 namespace nvlink::broker {
 namespace {
 using namespace nvlink::math_fabric::sparse;
-constexpr char kManifestMagic[8] = {'Y','8','5','C','S','R','1','\\0'};
+constexpr char kManifestMagic[8] = {'Y','8','5','C','S','R','1','\0'};
 
 std::uint32_t read_u32(std::istream& in) {
     unsigned char b[4]{};
