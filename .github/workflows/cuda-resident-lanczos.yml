@@ -2,7 +2,7 @@ name: CUDA Resident Lanczos
 
 on:
   push:
-    branches: [ "feat/cuda-resident-lanczos", "feat/multi-gpu-topology-probe", "feat/multi-gpu-row-partition-plan", "feat/multi-gpu-partitioned-spmv", "feat/multi-gpu-concurrent-spmv" ]
+    branches: [ "feat/cuda-resident-lanczos", "feat/multi-gpu-topology-probe", "feat/multi-gpu-row-partition-plan", "feat/multi-gpu-partitioned-spmv", "feat/multi-gpu-concurrent-spmv", "bench/multi-gpu-spmv-crossover" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
