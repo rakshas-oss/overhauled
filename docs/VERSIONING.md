@@ -2,44 +2,48 @@
 
 ## Release state
 
-- **Latest published GitHub release:** [v1.17.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0) (published 2026-12-06). The source release has no manually attached binary assets.
-- **CMake project version:** 1.18.0 (next release candidate; not tagged).
-- **Conan recipe version:** 1.18.0 (next release candidate); no remote upload is claimed.
-- **Root vcpkg manifest:** 1.18.0 (next release candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
-- **Immutable-tag caveat:** v1.17.0 is published and immutable. Registry, formula and package-server publication are separate actions.
+- **Latest published GitHub release:** [v1.18.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.18.0) (published 2026-12-07). The source release has no manually attached binary assets.
+- **CMake project version:** 1.19.0 (main-branch release candidate; not tagged).
+- **Conan recipe version:** 1.19.0 (release candidate); no remote upload is claimed.
+- **Root vcpkg manifest:** 1.19.0 (release candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
+- **Immutable-tag caveat:** v1.18.0 is published and immutable. Registry, formula and package-server publication are separate actions.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
 
-## v1.18.0 candidate scope
+## v1.19.0 candidate scope
 
-The main branch version metadata is advanced to 1.18.0 in preparation for a
-feature release; the latest published GitHub tag remains v1.17.0 until a new
-tag and release are explicitly created. The candidate includes optional
-RTP/RTCP packet transport, the validated media codec adapter contract and an
-optional NVENC backend. NVENC currently supports H.264/H.265 encoding from
-caller-owned CUDA-device NV12/P010 surfaces with synchronous single-frame
-submission; the encoded access unit is copied to host output storage. It
-requires CUDA and the NVIDIA Video Codec SDK. AV1, D3D11-native input,
-asynchronous multi-frame submission and codec-specific RTP packetizers are
-not included. No BRK1/BRK2 framing or broker scheduling path changes.
+The candidate consolidates the merged heterogeneous sparse-eigensolver work:
+complete opt-in NPU-backed sparse Lanczos orchestration with bounded execution,
+cancellation and exact CPU residual verification; CUDA-resident and multi-device
+sparse execution paths; and bounded NPU SpMV adapters for supported Qualcomm QNN
+HTP and Linux Ethos-U85 configurations.
 
-External Conan, vcpkg registry, Homebrew and package-server publication remain
-separate actions. The independently maintained vcpkg/Homebrew 1.6.0 baseline
-is not advanced by changing the root manifest.
+The candidate does not imply that hardware is available in generic CI or that
+every adapter is enabled on every platform. Ethos-U85 runs a matrix-specialized
+compiled bundle, not arbitrary Vela graphs. QNN remains gated to supported
+Windows ARM64 builds. Existing CPU reference paths, broker defaults and
+BRK1/BRK2 wire identities remain unchanged.
 
-## Main-branch integration after v1.17.0
+The v1.19.0 candidate is not tagged or published. Hardware qualification and
+external package publication remain separate actions. The independently
+maintained vcpkg/Homebrew 1.6.0 baseline is not advanced by changing the root
+manifest.
 
-The main branch also contains an optional CPU-only RTP/RTCP media transport
-integration recorded at the top of [release notes](RELEASE_NOTES.md). It was
-merged after the immutable v1.17.0 tag was published and is therefore not part
-of the v1.17.0 source archive. Treat it as a subsequent main-branch
-integration until a later release tag includes it.
+## v1.18.0 published release assessment
 
-The integration provides RTP v2 packet framing, bounded YKRF/1 fragmentation
-and reassembly for complete YKMC/MED1 frames, and RTCP sender/receiver report
-support. It is not codec-specific H.264/H.265/Opus/AV1 packetization and does
-not include SRTP, RTSP, feedback congestion control, transcoding or
-HLS/DASH/CMAF muxing. It adds no broker opcode or scheduler hop.
+The published v1.18.0 release includes the standalone CPU-only RTP/RTCP media
+transport codec, bounded YKRF/1 fragmentation/reassembly for complete YKMC/MED1
+frames, the media codec adapter contract and the optional NVENC H.264/H.265
+backend. NVENC accepts caller-owned CUDA-device NV12/P010 surfaces and uses
+bounded synchronous single-frame submission. It requires CUDA and the NVIDIA
+Video Codec SDK. This release does not claim codec-specific RTP packetization,
+AV1, D3D11-native input, asynchronous multi-frame submission, SRTP, RTSP or
+feedback-driven bitrate adaptation.
+
+The v1.18.0 tag and GitHub Release are published and immutable. Conan remote,
+vcpkg registry, Homebrew and package-server publication remain separate.
+
+---
 
 ## v1.17.0 published release assessment
 

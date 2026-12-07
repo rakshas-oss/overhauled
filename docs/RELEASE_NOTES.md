@@ -1,28 +1,44 @@
-## v1.18.0 candidate — media transport and codec adapter
-Status: proposed next source release; not tagged or published.
+## v1.19.0 candidate — heterogeneous sparse eigensolver execution
 
-- Include the standalone CPU-only `Overhauled::media_transport` RTP v2 codec,
-  bounded YKRF/1 fragmentation/reassembly for complete YKMC/MED1 frames, and
-  compound RTCP sender/receiver-report support.
-- Include `Overhauled::media_codec_adapter` with bounded surface validation,
-  explicit host/CUDA/D3D11/VAAPI memory-domain descriptors, pixel-format
-  validation and deterministic capability-based backend selection.
-- Keep hardware surfaces opaque and prohibit implicit device-to-host staging.
-  CPU fallback is eligible only when the caller explicitly allows it and a
-  compatible backend is supplied.
-- Include the optional NVENC implementation behind `ENABLE_NVENC=ON`.
-  It supports H.264/H.265 from caller-owned CUDA-device NV12/P010 surfaces,
-  uses synchronous low-latency single-frame submission, and copies encoded
-  access units to host output storage without staging input frames through
-  host memory. It requires CUDA and the NVIDIA Video Codec SDK.
-- Keep AV1, D3D11-native input, asynchronous multi-frame submission,
-  codec-specific RTP packetizers, decode support and RTCP-driven bitrate
-  adaptation out of scope. Hardware execution still requires validation on a
-  compatible NVIDIA GPU; a generic CPU-only CI pass does not prove hardware
-  availability or runtime correctness.
-- Preserve the separate broker execution path, BRK1/BRK2 framing, scheduler
-  behavior and existing runtime defaults. No codec transcoding, SRTP, RTSP,
-  feedback congestion controller or HLS/DASH/CMAF muxer is included.
+The main-branch candidate consolidates the merged accelerator and numerical
+work that followed the v1.18.0 media release:
+
+- Complete opt-in NPU-backed sparse Lanczos solve orchestration, including
+  bounded workspace and iteration controls, candidate validation, cancellation
+  and failure-safe result publication. Exact CPU-side residual verification
+  remains the correctness gate; an NPU-produced Ritz candidate is not accepted
+  solely because the accelerator completed its work.
+- CUDA-resident sparse Lanczos/SpMV paths and multi-device execution contracts
+  remain opt-in and backend-dependent. CPU reference behavior and explicit
+  no-fallback selection remain available.
+- The bounded NPU SpMV adapter includes Qualcomm QNN HTP integration on its
+  supported Windows ARM64 configuration and the Linux Ethos-U85 sparse SpMV
+  bundle executor. Ethos-U85 executes a matrix-specialized compiled bundle;
+  it is not an arbitrary graph compiler or a complete on-device Lanczos stack.
+- No new BRK1/BRK2 opcode or implicit scheduler hop is introduced. Backend
+  selection does not imply that physical accelerator hardware was present in CI.
+
+The v1.19.0 candidate is not tagged or published. Hardware qualification,
+including real QNN, Ethos-U85 and CUDA devices, remains distinct from CPU-only
+CI coverage.
+
+---
+
+## v1.18.0 (published 2026-12-07)
+Date: 2026-12-07
+
+### Media transport and codec adapter
+
+- Publish the CPU-only RTP v2 / RTCP transport codec and bounded YKRF/1
+  fragmentation/reassembly for complete YKMC/MED1 frames.
+- Publish the validated media codec adapter contract with explicit memory
+  domains and deterministic capability matching.
+- Include the optional NVENC H.264/H.265 encoder for caller-owned CUDA-device
+  NV12/P010 surfaces. It uses bounded synchronous single-frame submission and
+  requires CUDA plus the NVIDIA Video Codec SDK.
+- Keep codec-specific RTP payload formats, AV1, D3D11-native input,
+  asynchronous multi-frame submission, SRTP, RTSP and adaptive bitrate control
+  outside this release.
 
 ---
 
