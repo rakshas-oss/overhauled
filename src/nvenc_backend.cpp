@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <exception>
 #include <limits>
 #include <mutex>
 #include <sstream>
@@ -219,10 +220,20 @@ public:
                 const auto* begin = static_cast<const std::uint8_t*>(lock.bitstreamBufferPtr);
                 if (lock.bitstreamSizeInBytes > options_.max_output_bytes) {
                     if (error) *error = "NVENC access unit exceeds the configured output bound";
+                } else if (lock.bitstreamSizeInBytes == 0 || begin == nullptr) {
+                    if (error) *error = "NVENC returned an empty or null encoded access unit";
                 } else {
-                    output->bytes.assign(begin, begin + lock.bitstreamSizeInBytes);
-                    first_frame_ = false;
-                    ok = true;
+                    // Host allocation can throw. Keep the bitstream unlock, input
+                    // unmap/unregister, and CUDA context restoration paths reachable.
+                    try {
+                        output->bytes.assign(begin, begin + lock.bitstreamSizeInBytes);
+                        first_frame_ = false;
+                        ok = true;
+                    } catch (const std::exception&) {
+                        if (error) *error = "could not allocate storage for the encoded NVENC access unit";
+                    } catch (...) {
+                        if (error) *error = "unexpected failure while copying the encoded NVENC access unit";
+                    }
                 }
                 const NVENCSTATUS unlock_status =
                     functions_.nvEncUnlockBitstream(encoder_, bitstream_);
