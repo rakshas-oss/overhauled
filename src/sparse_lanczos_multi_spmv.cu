@@ -65,8 +65,10 @@ struct ConcurrentDevice {
         if (stream && cudaStreamSynchronize(stream) != cudaSuccess) ok = false;
         auto free_buffer = [&ok](DeviceBuffer& buffer) {
             if (buffer.pointer) {
-                if (cudaFree(buffer.pointer) != cudaSuccess) ok = false;
-                buffer.pointer = nullptr;
+                if (cudaFree(buffer.pointer) == cudaSuccess)
+                    buffer.pointer = nullptr;
+                else
+                    ok = false;
             }
         };
         free_buffer(output);
@@ -74,11 +76,13 @@ struct ConcurrentDevice {
         free_buffer(values);
         free_buffer(columns);
         free_buffer(offsets);
-        if (stream) {
-            if (cudaStreamDestroy(stream) != cudaSuccess) ok = false;
+        if (stream && cudaStreamDestroy(stream) == cudaSuccess)
             stream = nullptr;
-        }
-        ordinal = -1;
+        else if (stream)
+            ok = false;
+        if (!stream && !output.pointer && !input.pointer && !values.pointer
+            && !columns.pointer && !offsets.pointer)
+            ordinal = -1;
         return ok;
     }
     ~ConcurrentDevice() { (void)release(); }
