@@ -3,6 +3,7 @@
 
 #include <onnxruntime_cxx_api.h>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -60,6 +61,7 @@ struct Manifest {
     std::size_t padded_elements = 0;
     std::uint64_t fingerprint = 0;
     double validated_error = 0.0;
+    double max_abs_input = 0.0;
 };
 
 std::size_t parse_size(const std::unordered_map<std::string, std::string>& fields,
@@ -99,7 +101,8 @@ Manifest load_manifest(const std::string& path) {
     m.padded_elements = parse_size(fields, "padded_elements");
     const auto fp = fields.find("fingerprint");
     const auto err = fields.find("validated_max_relative_error");
-    if (fp == fields.end() || err == fields.end())
+    const auto input_bound = fields.find("max_abs_input");
+    if (fp == fields.end() || err == fields.end() || input_bound == fields.end())
         throw std::runtime_error("incomplete QNN sparse SpMV manifest");
     std::size_t used = 0;
     m.fingerprint = std::stoull(fp->second, &used, 16);
@@ -109,6 +112,11 @@ Manifest load_manifest(const std::string& path) {
     if (used != err->second.size() || !std::isfinite(m.validated_error)
         || m.validated_error < 0.0 || m.validated_error >= 1.0)
         throw std::runtime_error("invalid QNN validated error bound");
+    used = 0;
+    m.max_abs_input = std::stod(input_bound->second, &used);
+    if (used != input_bound->second.size() || !std::isfinite(m.max_abs_input)
+        || m.max_abs_input <= 0.0)
+        throw std::runtime_error("invalid QNN calibration input bound");
     if (m.rows == 0 || m.columns == 0 || m.padded_elements < m.nonzeros)
         throw std::runtime_error("invalid QNN matrix dimensions in manifest");
     return m;
@@ -218,6 +226,8 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
         for (std::size_t i = 0; i < input_size; ++i) {
             if (!std::isfinite(input[i])
                 || std::abs(input[i]) > std::numeric_limits<float>::max())
+                return NpuSpmvStatus::numeric_error;
+            if (std::abs(input[i]) > m.max_abs_input)
                 return NpuSpmvStatus::numeric_error;
             input_f32[i] = static_cast<float>(input[i]);
         }
