@@ -25,6 +25,8 @@ public:
     const std::string& device_path() const noexcept;
     std::size_t input_elements() const noexcept;
     std::size_t output_elements() const noexcept;
+    float input_scale() const noexcept;
+    std::int32_t input_zero_point() const noexcept;
     std::size_t bundle_memory_bytes() const noexcept;
 
 private:
