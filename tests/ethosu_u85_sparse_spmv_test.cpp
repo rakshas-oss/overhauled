@@ -56,7 +56,7 @@ bool write_fixture(const std::string& bundle, const std::string& manifest,
         u32(out, 0); u32(out, 1); u32(out, 0); u32(out, 0);
         u32(out, static_cast<std::uint32_t>(matrix.columns));
         u32(out, static_cast<std::uint32_t>(matrix.rows));
-        f32(out, 1.0F); u32(out, 0); f32(out, 1.0F); u32(out, 0);
+        f32(out, 0.01F); u32(out, 0); f32(out, 1.0F); u32(out, 0);
         out.put('\0');
         u32(out, static_cast<std::uint32_t>(matrix.columns));
         for (std::size_t i = 0; i < matrix.columns; ++i) out.put('\0');
@@ -96,7 +96,7 @@ int main() {
     const std::size_t offsets[] = {0, 2, 4};
     const std::uint32_t columns[] = {0, 1, 0, 1};
     const double values[] = {2.0, 1.0, 1.0, 3.0};
-    const double input[] = {4.0, 5.0};
+    const double input[] = {0.04, 0.05};
     double output[] = {-7.0, -7.0};
     const CsrMatrixView matrix{offsets, columns, values, 2, 2, 4};
     if (!write_fixture(bundle_path, manifest_path, matrix)) return 2;
@@ -112,6 +112,12 @@ int main() {
                 != NpuSpmvStatus::resource_limit) result = 5;
         if (executor.execute(matrix, input, 2, output, 2, 0.02, 1024, nullptr)
                 != NpuSpmvStatus::unavailable) result = 6;
+        const double saturated_input[] = {8.0, 0.05};
+        if (executor.execute(matrix, saturated_input, 2, output, 2, 0.02, 1024, nullptr)
+                != NpuSpmvStatus::numeric_error) result = 9;
+        std::atomic_bool cancelled{true};
+        if (executor.execute(matrix, input, 2, output, 2, 0.02, 1024, &cancelled)
+                != NpuSpmvStatus::cancelled) result = 10;
         double altered_values[] = {2.0, 1.0, 1.0, 4.0};
         const CsrMatrixView altered{offsets, columns, altered_values, 2, 2, 4};
         if (executor.execute(altered, input, 2, output, 2, 0.02, 1024, nullptr)
