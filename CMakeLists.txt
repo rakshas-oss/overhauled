@@ -107,7 +107,7 @@ endif()
 
 # Math Fabric is an in-process, CPU-first computational library. It reuses the
 # established stream-statistics component and does not add a broker or scheduler.
-add_library(math_fabric src/math_fabric.cpp src/sparse_eigen.cpp src/sparse_lanczos.cpp src/sparse_lanczos_npu.cpp src/sparse_eigen_cuda_stub.cpp src/sparse_lanczos_cuda_stub.cpp src/sparse_lanczos_multi_cuda_stub.cpp src/sparse_lanczos_multi_spmv_stub.cpp src/sparse_lanczos_partition.cpp src/sparse_lanczos_multi.cpp src/sparse_fabric.cpp)
+add_library(math_fabric src/math_fabric.cpp src/sparse_eigen.cpp src/sparse_lanczos.cpp src/sparse_lanczos_npu.cpp src/sparse_lanczos_npu_solver.cpp src/sparse_eigen_cuda_stub.cpp src/sparse_lanczos_cuda_stub.cpp src/sparse_lanczos_multi_cuda_stub.cpp src/sparse_lanczos_multi_spmv_stub.cpp src/sparse_lanczos_partition.cpp src/sparse_lanczos_multi.cpp src/sparse_fabric.cpp)
 add_library(Overhauled::math_fabric ALIAS math_fabric)
 target_include_directories(math_fabric PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -161,6 +161,11 @@ if(BUILD_TESTING)
     add_executable(sparse_lanczos_npu_test tests/sparse_lanczos_npu_test.cpp)
     target_link_libraries(sparse_lanczos_npu_test PRIVATE Overhauled::math_fabric)
     add_test(NAME sparse_lanczos_npu_test COMMAND sparse_lanczos_npu_test)
+
+    add_executable(sparse_lanczos_npu_solver_test tests/sparse_lanczos_npu_solver_test.cpp)
+    target_link_libraries(sparse_lanczos_npu_solver_test PRIVATE Overhauled::math_fabric)
+    add_test(NAME sparse_lanczos_npu_solver_test COMMAND sparse_lanczos_npu_solver_test)
+    set_tests_properties(sparse_lanczos_npu_solver_test PROPERTIES TIMEOUT 15)
  
     add_executable(sparse_lanczos_multi_stub_test tests/sparse_lanczos_multi_stub_test.cpp)
     target_link_libraries(sparse_lanczos_multi_stub_test PRIVATE Overhauled::math_fabric)
