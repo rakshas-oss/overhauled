@@ -9,7 +9,6 @@ Run this tool on x64 with ONNX Runtime's QNN quantization utilities installed.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import math
 import struct
 from pathlib import Path
@@ -67,7 +66,7 @@ def load_csr(path: Path):
 
 def make_model(path: Path, rows: int, columns: int, offsets: np.ndarray,
                indices: np.ndarray, values: np.ndarray, max_row: int) -> int:
-    padded_indices = np.zeros((rows, max_row), dtype=np.int64)
+    padded_indices = np.zeros((rows, max_row), dtype=np.int32)
     padded_values = np.zeros((rows, max_row), dtype=np.float32)
     for row in range(rows):
         lo, hi = int(offsets[row]), int(offsets[row + 1])
@@ -80,12 +79,13 @@ def make_model(path: Path, rows: int, columns: int, offsets: np.ndarray,
     nodes = [
         helper.make_node("Gather", ["x", "column_indices"], ["gathered"], axis=0),
         helper.make_node("Mul", ["gathered", "values"], ["products"]),
-        helper.make_node("ReduceSum", ["products"], ["y"], axes=[1], keepdims=0),
+        helper.make_node("ReduceSum", ["products", "reduce_axes"], ["y"], keepdims=0),
     ]
     graph = helper.make_graph(
         nodes, "overhauled_qnn_csr_spmv", [x], [y],
         [numpy_helper.from_array(padded_indices, "column_indices"),
-         numpy_helper.from_array(padded_values, "values")])
+         numpy_helper.from_array(padded_values, "values"),
+         numpy_helper.from_array(np.asarray([1], dtype=np.int64), "reduce_axes")])
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)],
                               producer_name="overhauled-qnn-spmv")
     model.ir_version = min(model.ir_version, 9)
