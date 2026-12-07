@@ -107,7 +107,7 @@ endif()
 
 # Math Fabric is an in-process, CPU-first computational library. It reuses the
 # established stream-statistics component and does not add a broker or scheduler.
-add_library(math_fabric src/math_fabric.cpp src/sparse_eigen.cpp src/sparse_lanczos.cpp src/sparse_eigen_cuda_stub.cpp src/sparse_lanczos_cuda_stub.cpp src/sparse_lanczos_multi_cuda_stub.cpp src/sparse_lanczos_multi_spmv_stub.cpp src/sparse_lanczos_partition.cpp)
+add_library(math_fabric src/math_fabric.cpp src/sparse_eigen.cpp src/sparse_lanczos.cpp src/sparse_eigen_cuda_stub.cpp src/sparse_lanczos_cuda_stub.cpp src/sparse_lanczos_multi_cuda_stub.cpp src/sparse_lanczos_multi_spmv_stub.cpp src/sparse_lanczos_partition.cpp src/sparse_fabric.cpp)
 add_library(Overhauled::math_fabric ALIAS math_fabric)
 target_include_directories(math_fabric PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
