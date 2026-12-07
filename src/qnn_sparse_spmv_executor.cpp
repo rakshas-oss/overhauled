@@ -117,7 +117,8 @@ Manifest load_manifest(const std::string& path) {
     if (used != input_bound->second.size() || !std::isfinite(m.max_abs_input)
         || m.max_abs_input <= 0.0)
         throw std::runtime_error("invalid QNN calibration input bound");
-    if (m.rows == 0 || m.columns == 0 || m.padded_elements < m.nonzeros)
+    if (m.rows == 0 || m.columns == 0 || m.padded_elements < m.nonzeros
+        || m.padded_elements > 8000000U)
         throw std::runtime_error("invalid QNN matrix dimensions in manifest");
     return m;
 }
@@ -216,9 +217,13 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
             || matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(float)
             || m.padded_elements > std::numeric_limits<std::size_t>::max() / 8U)
             return NpuSpmvStatus::resource_limit;
-        const std::size_t bytes = matrix.columns * sizeof(float)
-            + matrix.rows * sizeof(float) + m.padded_elements * 8U;
-        if (bytes > max_workspace_bytes) return NpuSpmvStatus::resource_limit;
+        const std::size_t input_bytes = matrix.columns * sizeof(float);
+        const std::size_t output_bytes = matrix.rows * sizeof(float);
+        const std::size_t graph_bytes = m.padded_elements * 8U;
+        if (input_bytes > max_workspace_bytes
+            || output_bytes > max_workspace_bytes - input_bytes
+            || graph_bytes > max_workspace_bytes - input_bytes - output_bytes)
+            return NpuSpmvStatus::resource_limit;
         if (cancellation && cancellation->load(std::memory_order_relaxed))
             return NpuSpmvStatus::cancelled;
 
