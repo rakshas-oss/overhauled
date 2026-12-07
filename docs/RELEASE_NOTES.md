@@ -5,51 +5,31 @@
 - Compile the benchmark target in CI while keeping normal builds opt-in and preserving CPU reference behavior, broker defaults and BRK1/BRK2 identities.
 - CI compilation is not a claim of physical CUDA/NPU execution or live crawler network throughput.
 
-The v1.19.1 patch candidate is not tagged or published. Conan, root vcpkg manifest, CMake and release documentation are aligned at 1.19.1; the independent vcpkg/Homebrew 1.6.0 baseline is unchanged.
-
----
-
-## v1.19.0 candidate — heterogeneous sparse eigensolver execution
-
-The main-branch candidate consolidates the merged accelerator and numerical
-work that followed the v1.18.0 media release:
-
-- Complete opt-in NPU-backed sparse Lanczos solve orchestration, including
-  bounded workspace and iteration controls, candidate validation, cancellation
-  and failure-safe result publication. Exact CPU-side residual verification
-  remains the correctness gate; an NPU-produced Ritz candidate is not accepted
-  solely because the accelerator completed its work.
-- CUDA-resident sparse Lanczos/SpMV paths and multi-device execution contracts
-  remain opt-in and backend-dependent. CPU reference behavior and explicit
-  no-fallback selection remain available.
-- The bounded NPU SpMV adapter includes Qualcomm QNN HTP integration on its
-  supported Windows ARM64 configuration and the Linux Ethos-U85 sparse SpMV
-  bundle executor. Ethos-U85 executes a matrix-specialized compiled bundle;
-  it is not an arbitrary graph compiler or a complete on-device Lanczos stack.
-- No new BRK1/BRK2 opcode or implicit scheduler hop is introduced. Backend
-  selection does not imply that physical accelerator hardware was present in CI.
-
-The v1.19.0 candidate is not tagged or published. Hardware qualification,
-including real QNN, Ethos-U85 and CUDA devices, remains distinct from CPU-only
-CI coverage.
+The v1.19.1 patch candidate is not tagged or published. CMake, Conan and the root vcpkg manifest are aligned at 1.19.1; the independent vcpkg/Homebrew 1.6.0 baseline is unchanged.
 
 ---
 
 ## v1.19.0 (published 2026-12-07)
 Date: 2026-12-07
 
+### Heterogeneous sparse eigensolver execution
+
+- Consolidate CUDA-resident and multi-device sparse Lanczos execution paths while retaining CPU reference behavior and explicit backend selection.
+- Add opt-in NPU-backed sparse Lanczos orchestration with bounded workspace and iteration controls, candidate validation, cancellation and failure-safe result publication. Exact CPU-side residual verification remains the correctness gate.
+- Include bounded NPU SpMV adapters for supported Qualcomm QNN HTP Windows ARM64 configurations and Linux Ethos-U85 matrix-specialized bundle execution.
+- Do not imply that generic CI has physical CUDA, QNN or Ethos-U85 hardware; do not add BRK1/BRK2 opcodes or implicit scheduler hops.
+
+---
+
+## v1.18.0 (published 2026-12-07)
+Date: 2026-12-07
+
 ### Media transport and codec adapter
 
-- Publish the CPU-only RTP v2 / RTCP transport codec and bounded YKRF/1
-  fragmentation/reassembly for complete YKMC/MED1 frames.
-- Publish the validated media codec adapter contract with explicit memory
-  domains and deterministic capability matching.
-- Include the optional NVENC H.264/H.265 encoder for caller-owned CUDA-device
-  NV12/P010 surfaces. It uses bounded synchronous single-frame submission and
-  requires CUDA plus the NVIDIA Video Codec SDK.
-- Keep codec-specific RTP payload formats, AV1, D3D11-native input,
-  asynchronous multi-frame submission, SRTP, RTSP and adaptive bitrate control
-  outside this release.
+- Publish the CPU-only RTP v2 / RTCP transport codec and bounded YKRF/1 fragmentation/reassembly for complete YKMC/MED1 frames.
+- Publish the validated media codec adapter contract with explicit memory domains and deterministic capability matching.
+- Include the optional NVENC H.264/H.265 encoder for caller-owned CUDA-device NV12/P010 surfaces. It uses bounded synchronous single-frame submission and requires CUDA plus the NVIDIA Video Codec SDK.
+- Keep codec-specific RTP payload formats, AV1, D3D11-native input, asynchronous multi-frame submission, SRTP, RTSP and adaptive bitrate control outside this release.
 
 ---
 
