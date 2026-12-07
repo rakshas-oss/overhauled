@@ -469,7 +469,7 @@ CudaStatus cuda_lanczos_multi_spmv_session_create(
                 cudaMemcpyHostToDevice) != cudaSuccess)
             || (values_bytes && cudaMemcpy(device.values.pointer,
                 matrix.values + part.first_nonzero, values_bytes,
-                cudaMemcpyHostToDevice) != cudaSuccess)
+                cudaMemcpyHostToDevice) != cudaSuccess))
             return CudaStatus::runtime_error;
     }
 
