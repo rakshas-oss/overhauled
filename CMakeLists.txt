@@ -242,10 +242,10 @@ if(HAS_CUDA)
         set_tests_properties(sparse_lanczos_multi_cuda_test PROPERTIES
             SKIP_RETURN_CODE 77
             LABELS "cuda;sparse;multi-gpu")
-        add_executable(sparse_lanczos_multi_cuda_test tests/sparse_lanczos_multi_cuda_test.cpp)
-        target_link_libraries(sparse_lanczos_multi_cuda_test PRIVATE Overhauled::math_fabric)
-        add_test(NAME sparse_lanczos_multi_cuda_test COMMAND sparse_lanczos_multi_cuda_test)
-        set_tests_properties(sparse_lanczos_multi_cuda_test PROPERTIES
+        add_executable(sparse_lanczos_multi_lanczos_cuda_test tests/sparse_lanczos_multi_lanczos_cuda_test.cpp)
+        target_link_libraries(sparse_lanczos_multi_lanczos_cuda_test PRIVATE Overhauled::math_fabric)
+        add_test(NAME sparse_lanczos_multi_lanczos_cuda_test COMMAND sparse_lanczos_multi_lanczos_cuda_test)
+        set_tests_properties(sparse_lanczos_multi_lanczos_cuda_test PROPERTIES
             SKIP_RETURN_CODE 77
             LABELS "cuda;sparse;multi-gpu")
         add_executable(sparse_lanczos_multi_spmv_cuda_test tests/sparse_lanczos_multi_spmv_cuda_test.cpp)
