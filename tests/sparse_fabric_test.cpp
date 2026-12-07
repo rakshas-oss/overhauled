@@ -45,7 +45,10 @@ int main() {
     if (plan_sparse_lanczos_fabric(matrix, unsupported.data(), unsupported.size(),
         options, partitions.data(), partitions.size(), plan)
         != FabricStatus::unsupported_device) return 6;
-    for (std::size_t i = 0; i < partitions.size(); ++i)\n        if (partitions[i].row_begin != before[i].row_begin\n            || partitions[i].row_end != before[i].row_end\n            || partitions[i].required_memory_bytes != before[i].required_memory_bytes) return 7;
+    for (std::size_t i = 0; i < partitions.size(); ++i)
+        if (partitions[i].row_begin != before[i].row_begin
+            || partitions[i].row_end != before[i].row_end
+            || partitions[i].required_memory_bytes != before[i].required_memory_bytes) return 7;
 
     // Bounded host staging is explicit and capacity checked.
     auto staged = devices;
@@ -75,7 +78,10 @@ int main() {
     if (plan_sparse_lanczos_fabric(matrix, staged.data(), staged.size(),
         options, partitions.data(), partitions.size(), plan)
         != FabricStatus::insufficient_memory) return 11;
-    for (std::size_t i = 0; i < partitions.size(); ++i)\n        if (partitions[i].row_begin != sentinel[i].row_begin\n            || partitions[i].row_end != sentinel[i].row_end\n            || partitions[i].required_memory_bytes != sentinel[i].required_memory_bytes) return 12;
+    for (std::size_t i = 0; i < partitions.size(); ++i)
+        if (partitions[i].row_begin != sentinel[i].row_begin
+            || partitions[i].row_end != sentinel[i].row_end
+            || partitions[i].required_memory_bytes != sentinel[i].required_memory_bytes) return 12;
 
     // A backend without cross-device reductions cannot join a Lanczos group.
     staged = devices;
