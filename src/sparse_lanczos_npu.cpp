@@ -39,12 +39,15 @@ NpuSpmvStatus csr_spmv_npu(
         return NpuSpmvStatus::invalid_argument;
     if (validate_csr(matrix, false) != Status::ok)
         return NpuSpmvStatus::invalid_structure;
-    if (matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(double))
+    if (matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(double)
+        || input_size > std::numeric_limits<std::size_t>::max() / sizeof(double))
         return NpuSpmvStatus::resource_limit;
     const std::size_t output_bytes = matrix.rows * sizeof(double);
-    if (output_bytes > options.max_workspace_bytes
-        || ranges_overlap(input, input_size * sizeof(double), output, output_bytes))
+    const std::size_t input_bytes = input_size * sizeof(double);
+    if (output_bytes > options.max_workspace_bytes)
         return NpuSpmvStatus::resource_limit;
+    if (ranges_overlap(input, input_bytes, output, output_bytes))
+        return NpuSpmvStatus::invalid_argument;
     for (std::size_t i = 0; i < input_size; ++i)
         if (!std::isfinite(input[i])) return NpuSpmvStatus::numeric_error;
     if (cancellation && cancellation->load(std::memory_order_relaxed))
