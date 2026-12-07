@@ -572,9 +572,14 @@ CudaStatus cuda_lanczos_multi_spmv_session_destroy(
     if (!session) return CudaStatus::invalid_argument;
     if (!*session) return CudaStatus::ok;
     auto* value = *session;
+    ActiveDeviceRestore restore;
+    if (!restore.valid) return CudaStatus::runtime_error;
     for (std::size_t p = 0; p < value->partition_count; ++p)
         if (!value->devices[p].release())
             return CudaStatus::runtime_error;
+    if (cudaSetDevice(restore.previous) != cudaSuccess)
+        return CudaStatus::runtime_error;
+    restore.valid = false;
     if (value->host_output) {
         if (cudaFreeHost(value->host_output) != cudaSuccess)
             return CudaStatus::runtime_error;
