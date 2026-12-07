@@ -29,7 +29,7 @@ The opt-in Linux Ethos-U85 DRM executor provides the low-level signed-int8 YU85B
 
 The opt-in Linux Ethos-U85 adapter is now implemented in `ethosu_u85_sparse_spmv_executor.h/.cpp`. It executes a Vela-compiled, matrix-specialized `YU85BND1` graph through the existing DRM executor and requires a `Y85CSR1` sidecar binding the exact CSR matrix and bundle. The sidecar records a target-board calibration error and input magnitude envelope; runtime rejects matrix/bundle mismatch, tighter caller tolerances, out-of-envelope values, int8 input saturation, and insufficient workspace. See `docs/ETHOSU_U85_BUNDLE.md` for the binary contract and manifest-generation tool.
 
-The adapter does not generate or compile the Vela graph: the graph must already implement the exact CSR SpMV operation. CPU-side conformance tests cover manifest binding and bounded rejection paths without hardware. The DRM-enabled Linux build and software-side conformance tests validate the adapter boundary, not physical U85 execution. Physical U85 execution, Vela graph correctness, calibration quality and performance remain to be validated on a target board. This is still an SpMV backend, not a complete NPU Lanczos solver; host FP64 reductions, reorthogonalization, convergence and final residual validation remain authoritative.
+The adapter does not generate or compile the Vela graph: the graph must already implement the exact CSR SpMV operation. CPU-side conformance tests cover manifest binding and bounded rejection paths without hardware. The DRM-enabled Linux build and software-side conformance tests validate the adapter boundary, not physical U85 execution. Physical U85 execution, Vela graph correctness, calibration quality and performance remain to be validated on a target board. The complete NPU-backed Lanczos solver is implemented in `sparse_lanczos_npu_solver.h/.cpp` and proposed in [PR #154](https://github.com/rakshas-oss/overhauled/pull/154).
 
 ## Qualcomm QNN HTP adapter
 
@@ -77,3 +77,68 @@ Build with `-DENABLE_QNN=ON -DONNXRUNTIME_QNN_ROOT=<package-root>`.
 Construct `QnnHtpSparseSpmvExecutor(model, manifest)` and call it through
 `csr_spmv_npu` with an explicit `NpuSpmvOptions.max_relative_error`.
 The runtime serializes access to its ONNX Runtime session. Cancellation is checked before and after Run; the current ONNX Runtime provider call is not preemptible mid-inference. Results are staged and checked for finite values before caller output is modified. Workspace checks include host input/output staging and the bounded padded graph/model footprint, but cannot hard-cap opaque provider-internal allocations. The adapter does not claim physical Snapdragon validation or a full NPU Lanczos solve. Final eigensolver convergence still needs an independent CPU FP64 residual check before it can be accepted.
+
+
+## Full NPU-backed Lanczos solver
+
+The solver API is `npu_lanczos_largest_eigenpair` in
+`include/sparse_lanczos_npu_solver.h`. It accepts any configured
+`NpuSpmvExecutor`, including the matrix-bound Ethos-U85 and QNN HTP adapters.
+It is opt-in; no automatic backend selection or silent CPU fallback occurs.
+
+The iteration uses the accelerator only for CSR SpMV. Deterministic starting
+vector generation, FP64 `alpha`/`beta` reductions, the three-term recurrence,
+two-pass full reorthogonalization, and the bounded projected Jacobi solve stay
+on the host. The solver uses the same `LanczosOptions` and
+`LanczosResult` contract as the CPU reference.
+
+All workspaces are caller-owned. `NpuLanczosWorkspace` contains the ordinary
+`LanczosWorkspace` plus a separate `spmv_staging` buffer of at least
+`matrix.rows` doubles. The buffers must be mutually disjoint and disjoint
+from CSR storage and the output eigenvector. The basis is subject to the
+existing 32 MiB cap and 128-iteration limit; the SpMV adapter separately
+enforces its configured workspace ceiling. No solver-owned allocation occurs
+inside the iteration loop.
+
+After constructing the Ritz vector, the solver performs a fresh CPU FP64
+`A*v`, computes the Rayleigh quotient and exact residual norm, and only then
+commits the eigenvector and result. `result.converged` is based on this exact
+residual, not the NPU's quantized residual estimate or calibration error. A
+valid but insufficiently converged result returns `NpuSpmvStatus::ok` with
+`converged=false`, matching the CPU solver's non-convergence contract.
+Cancellation, backend unavailability, malformed workspace, execution failure,
+or numeric failure leave caller output and result unchanged.
+
+Example workspace setup (the arrays must outlive the call):
+
+```cpp
+using namespace nvlink::math_fabric::sparse;
+const std::size_t k = options.lanczos.max_iterations;
+std::vector<double> basis(matrix.rows * k);
+std::vector<double> work(matrix.rows), alpha(k), beta(k);
+std::vector<double> projected(k * k), projected_vectors(k * k);
+std::vector<double> spmv_staging(matrix.rows);
+LanczosWorkspace lw{
+    basis.data(), basis.size(), work.data(), work.size(),
+    alpha.data(), alpha.size(), beta.data(), beta.size(),
+    projected.data(), projected.size(),
+    projected_vectors.data(), projected_vectors.size()
+};
+NpuLanczosWorkspace nw{lw, spmv_staging.data(), spmv_staging.size()};
+LanczosResult result{};
+auto status = npu_lanczos_largest_eigenpair(
+    matrix, options, nw, executor, eigenvector.data(),
+    eigenvector.size(), result, cancellation);
+```
+
+The caller must set an explicit nonzero `options.spmv.max_relative_error`
+for lossy int8/QDQ execution; zero remains strict by default. The selected
+adapter also enforces its matrix fingerprint, input magnitude envelope,
+calibration record, supported tensor shape and resource limits. A calibration
+measurement is empirical and does not prove a universal error bound.
+
+This is a single-process solver, not distributed multi-node Lanczos. It does
+not add crawler submission, broker hops, worker scheduling, cross-device
+collectives or automatic NPU dispatch. Ethos-U85 and Snapdragon HTP physical
+execution, matrix-specific graph correctness, calibration and end-to-end
+performance still require target hardware.
