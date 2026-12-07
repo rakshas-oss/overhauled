@@ -114,6 +114,13 @@ target_include_directories(math_fabric PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(math_fabric PUBLIC multivariate_stats)
 
+if(ENABLE_QNN)
+    target_sources(math_fabric PRIVATE src/qnn_sparse_spmv_executor.cpp)
+    target_include_directories(math_fabric PRIVATE ${ONNXRUNTIME_QNN_INCLUDE_DIR})
+    target_link_libraries(math_fabric PUBLIC ${ONNXRUNTIME_QNN_LIBRARY})
+    target_compile_definitions(math_fabric PUBLIC OVERHAULED_HAS_QNN_SPARSE_SPMV=1)
+endif()
+
 add_library(crawl_fabric src/crawl_fabric.cpp)
 add_library(Overhauled::crawl_fabric ALIAS crawl_fabric)
 target_include_directories(crawl_fabric PUBLIC
