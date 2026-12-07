@@ -6,7 +6,7 @@
 
 > **Latest published release:** [v1.18.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.18.0) · Published 2026-12-07 UTC. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
 >
-> **Paired YuKKi-OS release:** [v6.29.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.29.0) · Published 2026-12-07 UTC. The paired release includes replayable caller-owned Chaos Scheduler contexts; the distributed crawler contract remains compatible.
+> **Paired YuKKi-OS release:** [v6.29.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.29.0) · Published 2026-12-07 UTC. The paired release adds authenticated HTTP and RTP/RTCP media streaming and retains the replayable caller-owned Chaos Scheduler contract.
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
