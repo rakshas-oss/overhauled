@@ -2,7 +2,7 @@ name: CUDA Resident Lanczos
 
 on:
   push:
-    branches: [ "feat/cuda-resident-lanczos", "feat/multi-gpu-topology-probe", "feat/multi-gpu-row-partition-plan", "feat/multi-gpu-partitioned-spmv", "feat/multi-gpu-concurrent-spmv" ]
+    branches: [ "feat/cuda-resident-lanczos", "feat/multi-gpu-topology-probe", "feat/multi-gpu-row-partition-plan", "feat/multi-gpu-partitioned-spmv", "feat/multi-gpu-concurrent-spmv", "bench/multi-gpu-spmv-crossover", "feat/persistent-multi-gpu-spmv-session" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -58,7 +58,8 @@ jobs:
             sparse_eigen_test sparse_lanczos_test sparse_eigen_cuda_test \
             sparse_lanczos_cuda_test sparse_lanczos_multi_cuda_test \
             sparse_lanczos_multi_stub_test sparse_lanczos_partition_test \
-            sparse_lanczos_multi_spmv_cuda_test sparse_lanczos_benchmark
+            sparse_lanczos_multi_spmv_cuda_test sparse_lanczos_benchmark \
+            sparse_multi_gpu_spmv_benchmark
 
       - name: Run sparse tests
         run: |
@@ -68,6 +69,7 @@ jobs:
       - name: Smoke-test benchmark and CPU-only fallback
         run: |
           ./build-cuda/sparse_lanczos_benchmark --rows 128 --iterations 16 --samples 1
+          ./build-cuda/sparse_multi_gpu_spmv_benchmark --rows 128 --samples 1
 
       - name: Report CUDA hardware availability
         run: |
