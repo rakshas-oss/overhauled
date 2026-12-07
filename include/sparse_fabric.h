@@ -3,6 +3,7 @@
 #pragma once
 
 #include "sparse_eigen.h"
+#include "sparse_lanczos.h"
 
 #include <cstddef>
 #include <cstdint>
