@@ -98,7 +98,7 @@ target_include_directories(media_codec_adapter PUBLIC
 
 # Math Fabric is an in-process, CPU-first computational library. It reuses the
 # established stream-statistics component and does not add a broker or scheduler.
-add_library(math_fabric src/math_fabric.cpp src/sparse_eigen.cpp src/sparse_lanczos.cpp src/sparse_eigen_cuda_stub.cpp src/sparse_lanczos_cuda_stub.cpp)
+add_library(math_fabric src/math_fabric.cpp src/sparse_eigen.cpp src/sparse_lanczos.cpp src/sparse_eigen_cuda_stub.cpp src/sparse_lanczos_cuda_stub.cpp src/sparse_lanczos_multi_cuda_stub.cpp)
 add_library(Overhauled::math_fabric ALIAS math_fabric)
 target_include_directories(math_fabric PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -205,6 +205,12 @@ if(HAS_CUDA)
         set_tests_properties(sparse_lanczos_cuda_test PROPERTIES
             SKIP_RETURN_CODE 77
             LABELS "cuda;sparse")
+        add_executable(sparse_lanczos_multi_cuda_test tests/sparse_lanczos_multi_cuda_test.cpp)
+        target_link_libraries(sparse_lanczos_multi_cuda_test PRIVATE Overhauled::math_fabric)
+        add_test(NAME sparse_lanczos_multi_cuda_test COMMAND sparse_lanczos_multi_cuda_test)
+        set_tests_properties(sparse_lanczos_multi_cuda_test PROPERTIES
+            SKIP_RETURN_CODE 77
+            LABELS "cuda;sparse;multi-gpu")
     endif()
 endif()
 
