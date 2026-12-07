@@ -3,12 +3,26 @@
 ## Release state
 
 - **Latest published GitHub release:** [v1.17.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0) (published 2026-12-06). The source release has no manually attached binary assets.
-- **CMake project version:** 1.17.0.
-- **Conan recipe version:** 1.17.0; no remote upload is claimed.
-- **Root vcpkg manifest:** 1.17.0. The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
+- **CMake project version:** 1.18.0 (next release candidate; not tagged).
+- **Conan recipe version:** 1.18.0 (next release candidate); no remote upload is claimed.
+- **Root vcpkg manifest:** 1.18.0 (next release candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
 - **Immutable-tag caveat:** v1.17.0 is published and immutable. Registry, formula and package-server publication are separate actions.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
+
+## v1.18.0 candidate scope
+
+The main branch version metadata is advanced to 1.18.0 in preparation for a
+feature release; the latest published GitHub tag remains v1.17.0 until a new
+tag and release are explicitly created. The candidate includes the optional
+RTP/RTCP packet transport and the validated media codec adapter contract.
+Neither addition changes BRK1/BRK2 framing or introduces a broker scheduling
+hop. The adapter defines capability matching only; no concrete NVENC, VAAPI,
+D3D11 or CPU encoder backend is claimed by this candidate.
+
+External Conan, vcpkg registry, Homebrew and package-server publication remain
+separate actions. The independently maintained vcpkg/Homebrew 1.6.0 baseline
+is not advanced by changing the root manifest.
 
 ## Main-branch integration after v1.17.0
 
