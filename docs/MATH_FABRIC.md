@@ -485,3 +485,50 @@ integration, scheduler calls, or Chaos Engine tie-breaking changes are made.
 Hosted CUDA toolkit CI validates compilation and CPU-only fallback; physical
 two-GPU runtime correctness and end-to-end crossover measurements remain
 required before enabling this path by default.
+
+
+## Multi-GPU Lanczos solver (R5)
+
+The opt-in `cuda_lanczos_multi_largest_eigenpair` API in
+`sparse_lanczos_multi.h` adds an executable multi-GPU Lanczos solver on top
+of the persistent `MultiGpuSpmvSession`. It uses the existing deterministic
+seeded initialization and largest-algebraic-eigenpair contract, applies the
+partitioned multi-GPU CSR operator on every Krylov iteration, performs
+two-pass full reorthogonalization in a fixed host reduction order, solves the
+bounded projected tridiagonal problem, reconstructs and normalizes the Ritz
+vector, and reports its residual and convergence state.
+
+**Execution boundary:** this first complete solver increment keeps the
+partitioned CSR and repeated SpMV resources resident on the participating
+GPUs, but retains the Krylov basis and scalar reductions in bounded host
+workspace. Consequently each iteration stages the current vector to the
+multi-GPU session and returns the product for host-side recurrence and
+orthogonalization. This is a correctness-first multi-GPU eigensolver, not yet
+a fully device-resident distributed Krylov implementation and not a speedup
+claim. The next performance increment should move basis segments and
+orthogonalization onto the devices and reduce only deterministic partial
+scalars, after physical multi-GPU correctness is established.
+
+The API enforces the existing 32 MiB Krylov-basis ceiling, caller-selected
+per-device and aggregate device-memory ceilings, finite-value checks,
+cooperative cancellation, transactional output/result publication and
+retryable session cleanup. It does not alter the CPU or single-GPU solver,
+enable peer access, assume NVLink, invoke broker/scheduler code, modify crawler
+throughput, or change Chaos Engine tie-breaking semantics. CUDA-disabled
+builds return `CudaStatus::unavailable`.
+
+The two-GPU hardware test compares the eigenvalue, residual and reconstructed
+eigenvector against the known spectrum and verifies deterministic repeated
+runs, cancellation and budget rejection. The CPU-only stub test verifies
+unavailable behavior and output preservation. CUDA toolkit CI compiles the
+implementation; physical two-GPU execution remains necessary to validate
+runtime behavior. No automatic dispatch is enabled.
+
+Build and run the multi-GPU test on a host with at least two visible CUDA
+devices:
+
+```sh
+cmake -S . -B build-cuda -DBUILD_TESTING=ON -DENABLE_CUDA=ON
+cmake --build build-cuda --target sparse_lanczos_multi_cuda_test --parallel
+ctest --test-dir build-cuda --output-on-failure -R '^sparse_lanczos_multi_cuda_test$'
+```
