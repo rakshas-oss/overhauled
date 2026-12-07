@@ -52,6 +52,8 @@ Manifest load_manifest(const std::string& path) {
     std::memcpy(&m.calibration_error, &bits, sizeof(bits));
     char extra;
     if (in.read(&extra, 1) || !m.rows || !m.columns ||
+        m.rows > kMaxSparseRows || m.columns > kMaxSparseRows ||
+        m.nonzeros > kMaxSparseNonzeros ||
         !std::isfinite(m.max_abs_input) || m.max_abs_input <= 0.0 ||
         !std::isfinite(m.calibration_error) || m.calibration_error < 0.0)
         throw 1;
@@ -130,7 +132,8 @@ NpuSpmvStatus EthosU85SparseSpmvExecutor::execute(
     if (matrix.columns > std::numeric_limits<std::size_t>::max() / sizeof(double) ||
         matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(double))
         return NpuSpmvStatus::resource_limit;
-    if (matrix.columns > std::numeric_limits<std::size_t>::max() -
+    if (matrix.rows > std::numeric_limits<std::size_t>::max() / 2U ||
+        matrix.columns > std::numeric_limits<std::size_t>::max() -
                              (2U * matrix.rows))
         return NpuSpmvStatus::resource_limit;
     const std::size_t host_elements = matrix.columns + 2U * matrix.rows;
