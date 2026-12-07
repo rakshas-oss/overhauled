@@ -60,7 +60,8 @@ struct ConcurrentDevice {
 
     bool release() noexcept {
         if (ordinal < 0) return true;
-        bool ok = cudaSetDevice(ordinal) == cudaSuccess;
+        if (cudaSetDevice(ordinal) != cudaSuccess) return false;
+        bool ok = true;
         if (stream && cudaStreamSynchronize(stream) != cudaSuccess) ok = false;
         auto free_buffer = [&ok](DeviceBuffer& buffer) {
             if (buffer.pointer) {
