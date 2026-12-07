@@ -46,6 +46,7 @@ int main() {
     if (plan_sparse_lanczos_fabric(matrix, unsupported.data(), unsupported.size(),
         options, partitions.data(), partitions.size(), plan)
         != FabricStatus::unsupported_device) return 6;
+    if (plan.partition_count != 2) return 16;
     for (std::size_t i = 0; i < partitions.size(); ++i)
         if (partitions[i].row_begin != before[i].row_begin
             || partitions[i].row_end != before[i].row_end
