@@ -1,3 +1,23 @@
+## v1.18.0 candidate — media transport and codec adapter
+Status: proposed next source release; not tagged or published.
+
+- Include the standalone CPU-only `Overhauled::media_transport` RTP v2 codec,
+  bounded YKRF/1 fragmentation/reassembly for complete YKMC/MED1 frames, and
+  compound RTCP sender/receiver-report support.
+- Include `Overhauled::media_codec_adapter` with bounded surface validation,
+  explicit host/CUDA/D3D11/VAAPI memory-domain descriptors, pixel-format
+  validation and deterministic capability-based backend selection.
+- Keep hardware surfaces opaque and prohibit implicit device-to-host staging.
+  CPU fallback is eligible only when the caller explicitly allows it and a
+  compatible backend is supplied.
+- Do not claim a concrete NVENC, VAAPI, D3D11 or CPU encoder implementation:
+  the adapter is an integration contract, not a shipped encoder backend.
+- Preserve the separate broker execution path, BRK1/BRK2 framing, scheduler
+  behavior and existing runtime defaults. No codec transcoding, SRTP, RTSP,
+  feedback congestion controller or HLS/DASH/CMAF muxer is included.
+
+---
+
 ## v1.17.0 post-release media transport integration
 Date: 2026-12-06
 
