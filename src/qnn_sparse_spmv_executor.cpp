@@ -239,7 +239,6 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
                 return NpuSpmvStatus::numeric_error;
             input_f32[i] = static_cast<float>(input[i]);
         }
-        std::vector<float> output_f32(output_size);
         auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
         const std::int64_t shape[] = {static_cast<std::int64_t>(input_size)};
         auto tensor = Ort::Value::CreateTensor<float>(
