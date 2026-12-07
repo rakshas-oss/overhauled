@@ -42,34 +42,6 @@ Date: 2026-12-07
 
 ---
 
-## v1.18.0 candidate — media transport and codec adapter
-Status: proposed next source release; not tagged or published.
-
-- Include the standalone CPU-only `Overhauled::media_transport` RTP v2 codec,
-  bounded YKRF/1 fragmentation/reassembly for complete YKMC/MED1 frames, and
-  compound RTCP sender/receiver-report support.
-- Include `Overhauled::media_codec_adapter` with bounded surface validation,
-  explicit host/CUDA/D3D11/VAAPI memory-domain descriptors, pixel-format
-  validation and deterministic capability-based backend selection.
-- Keep hardware surfaces opaque and prohibit implicit device-to-host staging.
-  CPU fallback is eligible only when the caller explicitly allows it and a
-  compatible backend is supplied.
-- Include the optional NVENC implementation behind `ENABLE_NVENC=ON`.
-  It supports H.264/H.265 from caller-owned CUDA-device NV12/P010 surfaces,
-  uses synchronous low-latency single-frame submission, and copies encoded
-  access units to host output storage without staging input frames through
-  host memory. It requires CUDA and the NVIDIA Video Codec SDK.
-- Keep AV1, D3D11-native input, asynchronous multi-frame submission,
-  codec-specific RTP packetizers, decode support and RTCP-driven bitrate
-  adaptation out of scope. Hardware execution still requires validation on a
-  compatible NVIDIA GPU; a generic CPU-only CI pass does not prove hardware
-  availability or runtime correctness.
-- Preserve the separate broker execution path, BRK1/BRK2 framing, scheduler
-  behavior and existing runtime defaults. No codec transcoding, SRTP, RTSP,
-  feedback congestion controller or HLS/DASH/CMAF muxer is included.
-
----
-
 ## v1.17.0 (published 2026-12-06)
 Date: 2026-12-06
 
