@@ -1,3 +1,14 @@
+## v1.19.1 patch candidate — Chaos Crawler CPU solver benchmark
+
+- Add an opt-in CMake benchmark executable that reads the bounded canonical YCSR1 CSR artifact produced by YuKKi-OS and runs the production CPU Lanczos solver.
+- Validate CSR structure, symmetry, convergence, normalized eigenvector/residual quality and emit a machine-readable result report.
+- Compile the benchmark target in CI while keeping normal builds opt-in and preserving CPU reference behavior, broker defaults and BRK1/BRK2 identities.
+- CI compilation is not a claim of physical CUDA/NPU execution or live crawler network throughput.
+
+The v1.19.1 patch candidate is not tagged or published. Conan, root vcpkg manifest, CMake and release documentation are aligned at 1.19.1; the independent vcpkg/Homebrew 1.6.0 baseline is unchanged.
+
+---
+
 ## v1.19.0 candidate — heterogeneous sparse eigensolver execution
 
 The main-branch candidate consolidates the merged accelerator and numerical
@@ -24,7 +35,7 @@ CI coverage.
 
 ---
 
-## v1.18.0 (published 2026-12-07)
+## v1.19.0 (published 2026-12-07)
 Date: 2026-12-07
 
 ### Media transport and codec adapter
