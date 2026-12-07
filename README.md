@@ -99,6 +99,18 @@ non-owning device buffers, alignment, striding, async execution and mixed-domain
 support. Selection does not copy or migrate buffers and can enforce strict
 no-fallback device requirements. This section describes the original CPU/API integration. Subsequent merged work adds the opt-in CUDA sparse Lanczos paths and the bounded NPU SpMV/QNN HTP adapter described below; it does not add a broker operation or protocol change. See [Math Fabric](docs/MATH_FABRIC.md) and [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md).
 
+The opt-in Linux Ethos-U85 sparse SpMV adapter is now available through
+`EthosU85SparseSpmvExecutor` when `ENABLE_ETHOSU_DRM=ON`. It executes a
+matrix-specialized Vela `YU85BND1` bundle, bound to the exact canonical CSR
+matrix by a `Y85CSR1` calibration sidecar. The graph must be compiled
+separately; the runtime does not synthesize arbitrary Vela graphs. Quantization
+limits, input envelope, int8 saturation, bundle identity and workspace are
+checked before results are committed. This is an SpMV primitive only: the
+Lanczos basis, FP64 reductions and final residual checks remain host-side.
+Physical U85 execution and performance still require target-board validation.
+See [Ethos-U85 bundle and sparse SpMV format](docs/ETHOSU_U85_BUNDLE.md).
+
+
 - **Broker and protocol:** BRK1 compatibility and BRK2 framing, bounded request handling, validation, admission limits, and response telemetry.
 - **Allocator-verified BRK2 payload placement:** apply field 14 intent to generic compute payloads through bounded page-aligned arenas on Linux and Windows/MSVC. `honored` requires verification of every page in the exact lease (`move_pages` on Linux; `QueryWorkingSetEx` on Windows). macOS uses `mmap` plus `mincore` residency telemetry only and never claims NUMA locality; unsupported scope or failed verification produces explicit fallback/rejection.
 
