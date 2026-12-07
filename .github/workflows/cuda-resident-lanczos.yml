@@ -55,8 +55,8 @@ jobs:
       - name: Build CPU reference, fabric planner, and CUDA sparse targets
         run: |
           cmake --build build-cuda --parallel 2 --target \
-            sparse_eigen_test sparse_lanczos_test sparse_eigen_cuda_test \
-            sparse_lanczos_cuda_test sparse_lanczos_multi_cuda_test \
+            sparse_eigen_test sparse_lanczos_test sparse_lanczos_npu_test \
+            sparse_eigen_cuda_test sparse_lanczos_cuda_test sparse_lanczos_multi_cuda_test \
             sparse_lanczos_multi_stub_test sparse_lanczos_multi_lanczos_stub_test \
             sparse_lanczos_partition_test \
             sparse_fabric_test sparse_lanczos_multi_spmv_cuda_test sparse_lanczos_multi_lanczos_cuda_test \
