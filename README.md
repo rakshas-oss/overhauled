@@ -4,28 +4,38 @@
 >
 > Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and CPU reference kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. Accelerator adapters retain native memory and queue semantics; CPU-only hosts remain supported.
 
-> **Latest published release:** [v1.18.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.18.0) · Published 2026-12-07 UTC. **Main-branch candidate:** v1.19.0; not tagged or published. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
+> **Latest published release:** [v1.19.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.19.0) · Published 2026-12-07 UTC. The GitHub source archive is available; no binary assets are manually attached. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
 >
-> **Paired YuKKi-OS release:** [v6.29.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.29.0) · Published 2026-12-07 UTC. The coordinated v6.30.0 candidate is tracked separately and is not yet published. The paired release adds authenticated HTTP and RTP/RTCP media streaming and retains the replayable caller-owned Chaos Scheduler contract.
+> **Paired YuKKi-OS release:** [v6.30.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.30.0) · Published 2026-12-07 UTC. The paired release includes bounded multi-node eigensolver coordination while preserving the replayable caller-owned Chaos Scheduler contract.
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release](https://img.shields.io/badge/Release-v1.19.0--candidate-blue)](docs/VERSIONING.md)
+[![Release](https://img.shields.io/badge/Release-v1.19.0-blue)](docs/VERSIONING.md)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
-## v1.19.0 candidate — heterogeneous sparse eigensolver execution
+## v1.19.0 heterogeneous sparse eigensolver release (published 2026-12-07 UTC)
 
-The current release candidate includes the merged complete NPU-backed sparse
-Lanczos solve path, CUDA-resident sparse execution work, and optional
-platform-specific NPU SpMV adapters. NPU Ritz candidates are checked using
-exact CPU residual verification before results are accepted. QNN HTP and
-Ethos-U85 paths remain gated by their supported platform, runtime and hardware;
-CPU-only CI does not establish physical accelerator qualification. The
-candidate is not tagged or published. See [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md)
+The published v1.19.0 release consolidates the heterogeneous sparse-eigensolver
+work across CUDA and supported NPU backends:
+
+- **CUDA-resident and multi-GPU sparse Lanczos:** bounded sparse execution with
+  explicit backend selection and CPU reference behavior retained.
+- **NPU-backed sparse Lanczos:** complete opt-in solve orchestration with
+  bounded workspace and iteration controls, cancellation, failure-safe result
+  publication and exact CPU residual verification of returned Ritz candidates.
+- **Qualcomm QNN HTP:** platform-gated sparse SpMV adapter for supported
+  Windows ARM64 configurations.
+- **Arm Ethos-U85:** Linux matrix-bound sparse SpMV bundle execution; this is
+  not a general-purpose arbitrary graph compiler or a complete standalone
+  on-device Lanczos runtime.
+
+Accelerator availability remains platform- and hardware-dependent. CPU-only CI
+does not establish physical accelerator qualification. The release preserves
+existing BRK1/BRK2 identities and broker defaults. See [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md)
 and [versioning](docs/VERSIONING.md).
 
 ## v1.17.0 Math Fabric computational subsystem (published 2026-12-06 UTC)
@@ -232,8 +242,8 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-- **Latest published release:** v1.18.0 (2026-12-07 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.18.0).
-- **Paired YuKKi-OS release:** v6.29.0 (2026-12-07 UTC); [GitHub tag and release](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.29.0). Both source releases include the media transport integration; the distributed crawler contract remains compatible.
+- **Latest published release:** v1.19.0 (2026-12-07 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.19.0).
+- **Paired YuKKi-OS release:** v6.30.0 (2026-12-07 UTC); [GitHub tag and release](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.30.0). Both repositories retain the `crawl-fabric/1` integration; the paired releases add heterogeneous sparse-eigensolver capabilities without changing existing wire identities.
 - **Release assets:** v1.18.0 has no manually attached binary assets; GitHub source archives are available.
 - **External package publication:** the v1.18.0 GitHub release does not imply a Conan remote upload, vcpkg registry, Homebrew, Debian/RPM or other package publication.
 - **Historical tag note:** the older immutable v1.13.0 tag retains 1.12.0 metadata because its metadata synchronization merged after that tag was cut; it has not been rewritten.
