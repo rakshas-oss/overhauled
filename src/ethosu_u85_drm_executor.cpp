@@ -150,7 +150,7 @@ Bundle load_bundle(const std::string& path, std::size_t max_bundle_bytes) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("cannot open Ethos-U bundle: " + path);
     in.seekg(0, std::ios::end);
-    const auto file_size = in.tellg();
+    const std::streamoff file_size = in.tellg();
     if (file_size < 0 ||
         static_cast<std::uintmax_t>(file_size) > max_bundle_bytes)
         throw std::runtime_error("Ethos-U bundle exceeds configured byte limit");
