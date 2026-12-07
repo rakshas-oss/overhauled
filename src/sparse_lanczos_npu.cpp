@@ -28,10 +28,11 @@ bool ranges_overlap(const void* a, std::size_t a_bytes,
 NpuSpmvStatus csr_spmv_npu(
     CsrMatrixView matrix, const double* input, std::size_t input_size,
     double* output, std::size_t output_size,
+    double* staging, std::size_t staging_size,
     NpuSpmvExecutor& executor, const NpuSpmvOptions& options,
     const std::atomic_bool* cancellation) noexcept {
-    if (!input || !output || input_size != matrix.columns
-        || output_size != matrix.rows
+    if (!input || !output || !staging || input_size != matrix.columns
+        || output_size != matrix.rows || staging_size < matrix.rows
         || !std::isfinite(options.max_relative_error)
         || options.max_relative_error < 0.0
         || options.max_relative_error >= 1.0
@@ -46,7 +47,9 @@ NpuSpmvStatus csr_spmv_npu(
     const std::size_t input_bytes = input_size * sizeof(double);
     if (output_bytes > options.max_workspace_bytes)
         return NpuSpmvStatus::resource_limit;
-    if (ranges_overlap(input, input_bytes, output, output_bytes))
+    if (ranges_overlap(input, input_bytes, output, output_bytes)
+        || ranges_overlap(input, input_bytes, staging, output_bytes)
+        || ranges_overlap(output, output_bytes, staging, output_bytes))
         return NpuSpmvStatus::invalid_argument;
     for (std::size_t i = 0; i < input_size; ++i)
         if (!std::isfinite(input[i])) return NpuSpmvStatus::numeric_error;
@@ -54,18 +57,30 @@ NpuSpmvStatus csr_spmv_npu(
         return NpuSpmvStatus::cancelled;
     if (!executor.available()) return NpuSpmvStatus::unavailable;
 
-    std::unique_ptr<double[]> staged(new (std::nothrow) double[matrix.rows]);
-    if (!staged) return NpuSpmvStatus::resource_limit;
     const auto status = executor.execute(
-        matrix, input, input_size, staged.get(), matrix.rows,
+        matrix, input, input_size, staging, matrix.rows,
         options.max_relative_error, options.max_workspace_bytes, cancellation);
     if (status != NpuSpmvStatus::ok) return status;
     for (std::size_t i = 0; i < matrix.rows; ++i)
-        if (!std::isfinite(staged[i])) return NpuSpmvStatus::numeric_error;
+        if (!std::isfinite(staging[i])) return NpuSpmvStatus::numeric_error;
     if (cancellation && cancellation->load(std::memory_order_relaxed))
         return NpuSpmvStatus::cancelled;
-    std::copy(staged.get(), staged.get() + matrix.rows, output);
+    std::copy(staging, staging + matrix.rows, output);
     return NpuSpmvStatus::ok;
+}
+
+NpuSpmvStatus csr_spmv_npu(
+    CsrMatrixView matrix, const double* input, std::size_t input_size,
+    double* output, std::size_t output_size,
+    NpuSpmvExecutor& executor, const NpuSpmvOptions& options,
+    const std::atomic_bool* cancellation) noexcept {
+    if (matrix.rows > std::numeric_limits<std::size_t>::max() / sizeof(double)
+        || matrix.rows * sizeof(double) > options.max_workspace_bytes)
+        return NpuSpmvStatus::resource_limit;
+    std::unique_ptr<double[]> staging(new (std::nothrow) double[matrix.rows]);
+    if (!staging) return NpuSpmvStatus::resource_limit;
+    return csr_spmv_npu(matrix, input, input_size, output, output_size,
+                        staging.get(), matrix.rows, executor, options, cancellation);
 }
 
 } // namespace nvlink::math_fabric::sparse
