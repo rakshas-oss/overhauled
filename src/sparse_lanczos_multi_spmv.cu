@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "sparse_lanczos_multi_spmv.h"
+#include "sparse_lanczos_multi_session.h"
 
 #include <cuda_runtime.h>
 
@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <cstring>
 #include <new>
 
 namespace nvlink::math_fabric::sparse {
@@ -355,4 +356,236 @@ CudaStatus csr_spmv_multi_cuda_concurrent(
         output[i] = host_output.pointer[i];
     return CudaStatus::ok;
 }
+
+struct MultiGpuSpmvSession {
+    std::size_t rows{0};
+    std::size_t columns{0};
+    std::size_t input_bytes{0};
+    std::size_t output_bytes{0};
+    std::size_t partition_count{0};
+    CudaLanczosRowPartition partitions[kMaxCudaLanczosDevices]{};
+    ConcurrentDevice devices[kMaxCudaLanczosDevices]{};
+    double* host_input{nullptr};
+    double* host_output{nullptr};
+    bool poisoned{false};
+
+    ~MultiGpuSpmvSession() {
+        if (host_output) (void)cudaFreeHost(host_output);
+        if (host_input) (void)cudaFreeHost(host_input);
+    }
+};
+
+CudaStatus cuda_lanczos_multi_spmv_session_create(
+    CsrMatrixView matrix, const CudaLanczosDeviceTopology& topology,
+    std::size_t max_device_bytes, std::size_t max_total_device_bytes,
+    MultiGpuSpmvSession** session) noexcept {
+    if (!session || *session || max_device_bytes == 0
+        || max_total_device_bytes == 0)
+        return CudaStatus::invalid_argument;
+    if (validate_csr(matrix, true) != Status::ok)
+        return CudaStatus::invalid_structure;
+
+    std::size_t input_bytes = 0, output_bytes = 0, pinned_bytes = 0;
+    if (!product(matrix.columns, sizeof(double), input_bytes)
+        || !product(matrix.rows, sizeof(double), output_bytes)
+        || input_bytes > std::numeric_limits<std::size_t>::max() - output_bytes)
+        return CudaStatus::resource_limit;
+    pinned_bytes = input_bytes + output_bytes;
+    if (pinned_bytes > kMaxCudaSpmvTransferBytes)
+        return CudaStatus::resource_limit;
+
+    CudaLanczosRowPartition partitions[kMaxCudaLanczosDevices]{};
+    std::size_t partition_count = 0;
+    const auto planned = cuda_lanczos_plan_row_partitions(
+        matrix, topology, max_device_bytes, partitions,
+        kMaxCudaLanczosDevices, partition_count);
+    if (planned != CudaStatus::ok) return planned;
+
+    std::size_t total_device_bytes = 0;
+    for (std::size_t p = 0; p < partition_count; ++p) {
+        if (partitions[p].required_bytes
+            > std::numeric_limits<std::size_t>::max() - total_device_bytes)
+            return CudaStatus::resource_limit;
+        total_device_bytes += partitions[p].required_bytes;
+    }
+    if (total_device_bytes > max_total_device_bytes)
+        return CudaStatus::resource_limit;
+
+    ActiveDeviceRestore restore;
+    if (!restore.valid) return CudaStatus::runtime_error;
+    std::unique_ptr<MultiGpuSpmvSession> staged(
+        new (std::nothrow) MultiGpuSpmvSession());
+    if (!staged) return CudaStatus::resource_limit;
+    staged->rows = matrix.rows;
+    staged->columns = matrix.columns;
+    staged->input_bytes = input_bytes;
+    staged->output_bytes = output_bytes;
+    staged->partition_count = partition_count;
+    for (std::size_t p = 0; p < partition_count; ++p)
+        staged->partitions[p] = partitions[p];
+
+    if (cudaHostAlloc(reinterpret_cast<void**>(&staged->host_input),
+                      input_bytes, cudaHostAllocPortable) != cudaSuccess
+        || cudaHostAlloc(reinterpret_cast<void**>(&staged->host_output),
+                         output_bytes, cudaHostAllocPortable) != cudaSuccess)
+        return CudaStatus::resource_limit;
+
+    for (std::size_t p = 0; p < partition_count; ++p) {
+        const auto& part = partitions[p];
+        auto& device = staged->devices[p];
+        device.ordinal = part.device_ordinal;
+        if (cudaSetDevice(device.ordinal) != cudaSuccess)
+            return CudaStatus::runtime_error;
+        if (cudaStreamCreateWithFlags(&device.stream, cudaStreamNonBlocking)
+            != cudaSuccess)
+            return CudaStatus::runtime_error;
+
+        const std::size_t rows = part.row_count;
+        const std::size_t nnz = part.nonzero_count;
+        std::size_t offsets_bytes = 0, columns_bytes = 0, values_bytes = 0;
+        std::size_t local_output_bytes = 0;
+        if (!product(rows + 1, sizeof(std::size_t), offsets_bytes)
+            || !product(nnz, sizeof(std::uint32_t), columns_bytes)
+            || !product(nnz, sizeof(double), values_bytes)
+            || !product(rows, sizeof(double), local_output_bytes))
+            return CudaStatus::resource_limit;
+        std::unique_ptr<std::size_t[]> local_offsets(
+            new (std::nothrow) std::size_t[rows + 1]);
+        if (!local_offsets) return CudaStatus::resource_limit;
+        for (std::size_t i = 0; i <= rows; ++i)
+            local_offsets[i] = matrix.row_offsets[part.first_row + i]
+                             - part.first_nonzero;
+
+        if (!device.offsets.allocate(offsets_bytes)
+            || !device.columns.allocate(columns_bytes)
+            || !device.values.allocate(values_bytes)
+            || !device.input.allocate(input_bytes)
+            || !device.output.allocate(local_output_bytes))
+            return CudaStatus::resource_limit;
+        if (cudaMemcpy(device.offsets.pointer, local_offsets.get(),
+                       offsets_bytes, cudaMemcpyHostToDevice) != cudaSuccess
+            || (columns_bytes && cudaMemcpy(device.columns.pointer,
+                matrix.column_indices + part.first_nonzero, columns_bytes,
+                cudaMemcpyHostToDevice) != cudaSuccess)
+            || (values_bytes && cudaMemcpy(device.values.pointer,
+                matrix.values + part.first_nonzero, values_bytes,
+                cudaMemcpyHostToDevice) != cudaSuccess)
+            return CudaStatus::runtime_error;
+    }
+
+    if (cudaSetDevice(restore.previous) != cudaSuccess)
+        return CudaStatus::runtime_error;
+    restore.valid = false;
+    *session = staged.release();
+    return CudaStatus::ok;
+}
+
+CudaStatus cuda_lanczos_multi_spmv_session_apply(
+    MultiGpuSpmvSession* session, const double* input, std::size_t input_size,
+    double* output, std::size_t output_size,
+    const std::atomic_bool* cancellation) noexcept {
+    if (!session || !input || !output || session->poisoned
+        || input_size != session->columns || output_size != session->rows)
+        return CudaStatus::invalid_argument;
+    if (overlaps(input, session->input_bytes, output, session->output_bytes))
+        return CudaStatus::invalid_argument;
+    for (std::size_t i = 0; i < input_size; ++i)
+        if (!std::isfinite(input[i])) return CudaStatus::numeric_overflow;
+    if (cancellation && cancellation->load(std::memory_order_relaxed))
+        return CudaStatus::cancelled;
+
+    std::memcpy(session->host_input, input, session->input_bytes);
+    ActiveDeviceRestore restore;
+    if (!restore.valid) return CudaStatus::runtime_error;
+    std::size_t submitted = 0;
+    bool was_cancelled = false;
+    bool failed = false;
+    for (std::size_t p = 0; p < session->partition_count; ++p) {
+        if (cancellation && cancellation->load(std::memory_order_relaxed)) {
+            was_cancelled = true;
+            break;
+        }
+        const auto& part = session->partitions[p];
+        auto& device = session->devices[p];
+        if (cudaSetDevice(device.ordinal) != cudaSuccess) {
+            failed = true;
+            break;
+        }
+        if (cudaMemcpyAsync(device.input.pointer, session->host_input,
+                session->input_bytes, cudaMemcpyHostToDevice,
+                device.stream) != cudaSuccess) {
+            failed = true;
+            break;
+        }
+        constexpr unsigned threads = 256;
+        const std::size_t blocks_wide = (part.row_count - 1) / threads + 1;
+        if (blocks_wide > std::numeric_limits<unsigned>::max()) {
+            failed = true;
+            break;
+        }
+        partition_spmv<<<static_cast<unsigned>(blocks_wide), threads, 0,
+                         device.stream>>>(
+            static_cast<const std::size_t*>(device.offsets.pointer),
+            static_cast<const std::uint32_t*>(device.columns.pointer),
+            static_cast<const double*>(device.values.pointer),
+            static_cast<const double*>(device.input.pointer),
+            static_cast<double*>(device.output.pointer), part.row_count);
+        if (cudaGetLastError() != cudaSuccess
+            || cudaMemcpyAsync(session->host_output + part.first_row,
+                device.output.pointer, part.row_count * sizeof(double),
+                cudaMemcpyDeviceToHost, device.stream) != cudaSuccess) {
+            failed = true;
+            break;
+        }
+        ++submitted;
+    }
+
+    // Drain every submitted stream before returning, including cancellation
+    // and submission failures, so pinned staging remains valid and reusable.
+    for (std::size_t p = 0; p < submitted; ++p) {
+        auto& device = session->devices[p];
+        if (cudaSetDevice(device.ordinal) != cudaSuccess
+            || cudaStreamSynchronize(device.stream) != cudaSuccess)
+            failed = true;
+    }
+    if (failed) {
+        session->poisoned = true;
+        return CudaStatus::runtime_error;
+    }
+    if (was_cancelled || submitted != session->partition_count)
+        return CudaStatus::cancelled;
+    if (cudaSetDevice(restore.previous) != cudaSuccess)
+        return CudaStatus::runtime_error;
+    restore.valid = false;
+
+    for (std::size_t i = 0; i < session->rows; ++i)
+        if (!std::isfinite(session->host_output[i]))
+            return CudaStatus::numeric_overflow;
+    std::memcpy(output, session->host_output, session->output_bytes);
+    return CudaStatus::ok;
+}
+
+CudaStatus cuda_lanczos_multi_spmv_session_destroy(
+    MultiGpuSpmvSession** session) noexcept {
+    if (!session) return CudaStatus::invalid_argument;
+    if (!*session) return CudaStatus::ok;
+    auto* value = *session;
+    for (std::size_t p = 0; p < value->partition_count; ++p)
+        if (!value->devices[p].release())
+            return CudaStatus::runtime_error;
+    if (value->host_output) {
+        if (cudaFreeHost(value->host_output) != cudaSuccess)
+            return CudaStatus::runtime_error;
+        value->host_output = nullptr;
+    }
+    if (value->host_input) {
+        if (cudaFreeHost(value->host_input) != cudaSuccess)
+            return CudaStatus::runtime_error;
+        value->host_input = nullptr;
+    }
+    delete value;
+    *session = nullptr;
+    return CudaStatus::ok;
+}
+
 } // namespace nvlink::math_fabric::sparse
