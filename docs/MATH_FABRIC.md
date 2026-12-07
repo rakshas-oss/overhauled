@@ -302,3 +302,26 @@ count, preserve the raw output, and record GPU model, driver/toolkit, CPU,
 compiler and build flags. Do not infer a dispatch threshold from one matrix or
 one host. Automatic CPU/GPU dispatch remains disabled, and no benchmark is
 inserted into crawler or broker execution paths.
+
+
+## Multi-GPU sparse execution: topology discovery foundation
+
+The first multi-GPU increment adds a bounded, read-only CUDA topology snapshot
+through `sparse_lanczos_multi_cuda.h`. It reports each visible device's
+ordinal, compute capability, multiprocessor count, global-memory capacity, and
+the directed peer-access capability matrix.
+
+This API is deliberately discovery-only. It does not change the active CUDA
+device, enable peer access, allocate device memory, create streams, partition a
+matrix, or start work. The snapshot is capped at 16 devices; a larger visible
+set is rejected rather than truncated. The caller's output remains unchanged
+when discovery fails. Peer capability is advisory: it does not guarantee that
+a peer transfer or allocation will succeed at execution time.
+
+This is the admission layer for later row-partitioned CSR SpMV and coordinated
+multi-device Lanczos. Those operations must separately budget each device,
+define deterministic partial-result aggregation, and fail closed on device
+loss or resource exhaustion. Until multi-GPU numerical and performance tests
+run on physical hardware, the existing single-GPU and CPU paths remain the
+only solver execution paths. No crawler, broker, scheduler, or automatic
+dispatch integration is introduced.
