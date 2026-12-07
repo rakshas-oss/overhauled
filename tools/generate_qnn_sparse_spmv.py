@@ -38,19 +38,29 @@ def fingerprint(rows: int, columns: int, offsets: np.ndarray,
 
 def load_csr(path: Path):
     with np.load(path, allow_pickle=False) as data:
-        offsets = np.asarray(data["row_offsets"], dtype=np.int32)
-        indices = np.asarray(data["column_indices"], dtype=np.uint32)
+        offsets_raw = np.asarray(data["row_offsets"])
+        indices_raw = np.asarray(data["column_indices"])
         values = np.asarray(data["values"], dtype=np.float64)
         rows = int(np.asarray(data["rows"]).item())
         columns = int(np.asarray(data["columns"]).item())
     if rows <= 0 or rows > (1 << 20) or columns <= 0 or columns > (1 << 32):
         raise ValueError("CSR dimensions exceed Math Fabric limits")
-    if offsets.shape != (rows + 1,):
+    if not np.issubdtype(offsets_raw.dtype, np.integer):
+        raise ValueError("CSR row offsets must be integers")
+    if not np.issubdtype(indices_raw.dtype, np.integer):
+        raise ValueError("CSR column indices must be integers")
+    if offsets_raw.shape != (rows + 1,):
         raise ValueError("invalid CSR row-offset shape")
-    if indices.ndim != 1 or values.shape != indices.shape:
+    if indices_raw.ndim != 1 or values.shape != indices_raw.shape:
         raise ValueError("CSR index/value arrays must be equal-length vectors")
-    if len(indices) > (1 << 26):
+    if len(indices_raw) > (1 << 26):
         raise ValueError("CSR nonzero count exceeds Math Fabric limit")
+    if np.any(offsets_raw < 0) or np.any(offsets_raw > len(indices_raw)):
+        raise ValueError("CSR row offsets exceed nonzero range")
+    if np.any(indices_raw < 0) or np.any(indices_raw >= columns):
+        raise ValueError("CSR column indices are outside matrix dimensions")
+    offsets = offsets_raw.astype(np.int32)
+    indices = indices_raw.astype(np.uint32)
     if offsets[0] != 0 or offsets[-1] != len(indices):
         raise ValueError("invalid CSR endpoint offsets")
     if np.any(offsets[1:] < offsets[:-1]) or np.any(offsets < 0):
