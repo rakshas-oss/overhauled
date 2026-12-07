@@ -64,20 +64,20 @@ int main() {
             executor, vector, 2, result) != NpuSpmvStatus::ok
         || !result.converged || std::fabs(result.eigenvalue - 3.0) > 1.0e-10
         || result.residual_norm > 1.0e-10
-        || std::fabs(std::fabs(vector[1]) - 1.0) > 1.0e-10) return 1;
+        || std::fabs(std::fabs(vector[1]) - 1.0) > 1.0e-10) { std::cerr << "exact solve failed: lambda=" << result.eigenvalue << " residual=" << result.residual_norm << " converged=" << result.converged << " v=" << vector[0] << "," << vector[1] << '\n'; return 1; }
 
     vector[0] = vector[1] = -9.0;
     result = {};
     executor.fail = true;
     if (npu_lanczos_largest_eigenpair(matrix, options, storage.workspace(),
             executor, vector, 2, result) != NpuSpmvStatus::execution_error
-        || vector[0] != -9.0 || vector[1] != -9.0 || result.iterations != 0) return 2;
+        || vector[0] != -9.0 || vector[1] != -9.0 || result.iterations != 0) { std::cerr << "failure atomicity failed\n"; return 2; }
 
     executor.fail = false;
     executor.enabled = false;
     if (npu_lanczos_largest_eigenpair(matrix, options, storage.workspace(),
             executor, vector, 2, result) != NpuSpmvStatus::unavailable
-        || vector[0] != -9.0 || vector[1] != -9.0) return 3;
+        || vector[0] != -9.0 || vector[1] != -9.0) { std::cerr << "unavailable case failed\n"; return 3; }
 
     executor.enabled = true;
     executor.bias = 0.05;
@@ -87,14 +87,14 @@ int main() {
     if (npu_lanczos_largest_eigenpair(matrix, options, approximate_storage.workspace(),
             executor, vector, 2, result) != NpuSpmvStatus::ok
         || result.converged || result.residual_norm <= options.lanczos.tolerance)
-        return 6;
+        { std::cerr << "approximate residual case failed: lambda=" << result.eigenvalue << " residual=" << result.residual_norm << " converged=" << result.converged << '\n'; return 6; }
     executor.bias = 0.0;
     options.spmv.max_relative_error = 0.0;
 
     std::atomic_bool cancelled{true};
     if (npu_lanczos_largest_eigenpair(matrix, options, storage.workspace(),
             executor, vector, 2, result, &cancelled) != NpuSpmvStatus::cancelled
-        || vector[0] != -9.0 || vector[1] != -9.0) return 4;
+        || vector[0] != -9.0 || vector[1] != -9.0) { std::cerr << "cancellation case failed\n"; return 4; }
 
     options.lanczos.max_iterations = 0;
     if (npu_lanczos_largest_eigenpair(matrix, options, storage.workspace(),
