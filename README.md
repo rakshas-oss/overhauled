@@ -1,17 +1,17 @@
-# Overhauled v1.18.0
+# Overhauled v1.19.0
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and CPU reference kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. Accelerator adapters retain native memory and queue semantics; CPU-only hosts remain supported.
 
-> **Latest published release:** [v1.18.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.18.0) · Published 2026-12-07 UTC. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
+> **Latest published release:** [v1.18.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.18.0) · Published 2026-12-07 UTC. **Main-branch candidate:** v1.19.0; not tagged or published. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
 >
-> **Paired YuKKi-OS release:** [v6.29.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.29.0) · Published 2026-12-07 UTC. The paired release adds authenticated HTTP and RTP/RTCP media streaming and retains the replayable caller-owned Chaos Scheduler contract.
+> **Paired YuKKi-OS release:** [v6.29.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.29.0) · Published 2026-12-07 UTC. The coordinated v6.30.0 candidate is tracked separately and is not yet published. The paired release adds authenticated HTTP and RTP/RTCP media streaming and retains the replayable caller-owned Chaos Scheduler contract.
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release](https://img.shields.io/badge/Release-v1.18.0-blue)](docs/VERSIONING.md)
+[![Release](https://img.shields.io/badge/Release-v1.19.0--candidate-blue)](docs/VERSIONING.md)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
