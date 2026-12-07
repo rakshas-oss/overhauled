@@ -41,16 +41,20 @@ claim CUDA, TensorRT, QNN, Ethos-U85 or WASM Math Fabric adapters, and does not
 add a broker opcode, protocol field, hidden scheduler, worker pool or
 copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md) and
 [versioning](docs/VERSIONING.md).
-## Optional RTP/RTCP media transport
+## Post-release main-branch integration: optional RTP/RTCP media transport
 
-Overhauled includes the standalone CPU-only `Overhauled::media_transport`
-codec for RTP v2 packets, YKRF/1 media-frame fragments and compound RTCP sender
-reports. It is wire-compatible with the matching YuKKi-OS RTP envelope.
+After the v1.17.0 tag was published, the main branch gained the standalone
+CPU-only `Overhauled::media_transport` codec for RTP v2 packets, YKRF/1
+media-frame fragments and compound RTCP sender reports. It is wire-compatible
+with the matching YuKKi-OS RTP envelope. This post-release integration is on
+`main`; it is not part of the immutable v1.17.0 source tag.
 
 YKRF/1 is a project-specific dynamic-payload envelope for complete YKMC/MED1
 frames. It does not claim codec-specific H.264, H.265, Opus or AV1 RTP
 packetization. SRTP, RTSP, feedback-driven congestion control and HLS/DASH/CMAF
-muxing are not included. See [media transport documentation](docs/MEDIA_TRANSPORT.md).
+muxing are not included. The codec is opt-in and does not add a broker opcode,
+scheduler hop, transcoder or hardware backend. See
+[media transport documentation](docs/MEDIA_TRANSPORT.md).
 ## v1.16.0 distributed crawler coordination release
 
 The merged crawler-frontier implementation adds an opt-in Overhauled coordinator for YuKKi-OS workers:
@@ -134,9 +138,9 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-- **Latest published release:** v1.16.0 (2026-12-05 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.16.0).
-- **Paired YuKKi-OS release:** v6.27.0 (2026-12-05 UTC); [GitHub tag and release](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.27.0). Both source releases include the distributed crawler integration.
-- **Release assets:** v1.16.0 has no manually attached binary assets; GitHub source archives are available.
+- **Latest published release:** v1.17.0 (2026-12-06 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0).
+- **Paired YuKKi-OS release:** v6.28.0 (2026-12-06 UTC); [GitHub tag and release](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.28.0). Both source releases include the distributed crawler integration.
+- **Release assets:** v1.17.0 has no manually attached binary assets; GitHub source archives are available.
 - **External package publication:** the v1.16.0 GitHub release does not imply a Conan remote upload, vcpkg registry, Homebrew, Debian/RPM or other package publication.
 - **Historical tag note:** the older immutable v1.13.0 tag retains 1.12.0 metadata because its metadata synchronization merged after that tag was cut; it has not been rewritten.
 - **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
