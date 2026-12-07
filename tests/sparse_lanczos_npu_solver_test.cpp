@@ -80,6 +80,17 @@ int main() {
         || vector[0] != -9.0 || vector[1] != -9.0) return 3;
 
     executor.enabled = true;
+    executor.bias = 0.05;
+    options.spmv.max_relative_error = 0.1;
+    Storage approximate_storage;
+    result = {};
+    if (npu_lanczos_largest_eigenpair(matrix, options, approximate_storage.workspace(),
+            executor, vector, 2, result) != NpuSpmvStatus::ok
+        || result.converged || result.residual_norm <= options.lanczos.tolerance)
+        return 6;
+    executor.bias = 0.0;
+    options.spmv.max_relative_error = 0.0;
+
     std::atomic_bool cancelled{true};
     if (npu_lanczos_largest_eigenpair(matrix, options, storage.workspace(),
             executor, vector, 2, result, &cancelled) != NpuSpmvStatus::cancelled
