@@ -17,6 +17,17 @@
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
+## v1.19.0 candidate — heterogeneous sparse eigensolver execution
+
+The current release candidate includes the merged complete NPU-backed sparse
+Lanczos solve path, CUDA-resident sparse execution work, and optional
+platform-specific NPU SpMV adapters. NPU Ritz candidates are checked using
+exact CPU residual verification before results are accepted. QNN HTP and
+Ethos-U85 paths remain gated by their supported platform, runtime and hardware;
+CPU-only CI does not establish physical accelerator qualification. The
+candidate is not tagged or published. See [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md)
+and [versioning](docs/VERSIONING.md).
+
 ## v1.17.0 Math Fabric computational subsystem (published 2026-12-06 UTC)
 
 The merged Math Fabric integration adds a direct in-process API and an explicit
