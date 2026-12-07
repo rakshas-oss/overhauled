@@ -125,6 +125,8 @@ def main() -> None:
     parser.add_argument("--max-padded-elements", type=int, default=8_000_000)
     args = parser.parse_args()
 
+    if args.max_padded_elements <= 0 or args.max_padded_elements > 8_000_000:
+        raise ValueError("--max-padded-elements must be in [1, 8000000]")
     rows, columns, offsets, indices, values, max_row = load_csr(args.csr)
     padded = rows * max_row
     if padded > args.max_padded_elements:
