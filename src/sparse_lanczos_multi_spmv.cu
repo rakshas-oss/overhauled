@@ -71,7 +71,7 @@ CudaStatus csr_spmv_multi_cuda(
     for (std::size_t i = 0; i < matrix.columns; ++i)
         if (!std::isfinite(input[i])) return CudaStatus::numeric_overflow;
     if (cancellation && cancellation->load(std::memory_order_relaxed))
-        return CudaStatus::unavailable;
+        return CudaStatus::cancelled;
 
     CudaLanczosRowPartition partitions[kMaxCudaLanczosDevices]{};
     std::size_t partition_count = 0;
@@ -89,7 +89,7 @@ CudaStatus csr_spmv_multi_cuda(
     if (!restore.valid) return CudaStatus::runtime_error;
     for (std::size_t p = 0; p < partition_count; ++p) {
         if (cancellation && cancellation->load(std::memory_order_relaxed))
-            return CudaStatus::unavailable;
+            return CudaStatus::cancelled;
         const auto& part = partitions[p];
         if (cudaSetDevice(part.device_ordinal) != cudaSuccess)
             return CudaStatus::runtime_error;
@@ -142,7 +142,7 @@ CudaStatus csr_spmv_multi_cuda(
                 return CudaStatus::runtime_error;
         }
         if (cancellation && cancellation->load(std::memory_order_relaxed))
-            return CudaStatus::unavailable;
+            return CudaStatus::cancelled;
     }
     // Restore the caller's active device before committing host output.
     if (cudaSetDevice(restore.previous) != cudaSuccess)
