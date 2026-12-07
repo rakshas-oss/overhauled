@@ -21,6 +21,10 @@ int main() {
     if (csr_spmv_multi_cuda(matrix, input, 2, output, 2, topology, 1024)
         != CudaStatus::unavailable) return 4;
     if (output[0] != 9.0 || output[1] != 9.0) return 5;
+    if (csr_spmv_multi_cuda_concurrent(
+            matrix, input, 2, output, 2, topology, 1024, 2048)
+        != CudaStatus::unavailable) return 6;
+    if (output[0] != 9.0 || output[1] != 9.0) return 7;
 #endif
     return 0;
 }
