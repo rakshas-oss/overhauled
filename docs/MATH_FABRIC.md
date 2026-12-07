@@ -532,3 +532,10 @@ cmake -S . -B build-cuda -DBUILD_TESTING=ON -DENABLE_CUDA=ON
 cmake --build build-cuda --target sparse_lanczos_multi_cuda_test --parallel
 ctest --test-dir build-cuda --output-on-failure -R '^sparse_lanczos_multi_cuda_test$'
 ```
+
+
+## Bounded NPU sparse SpMV adapter
+
+The NPU sparse execution extension is documented separately in [NPU sparse Lanczos](NPU_SPARSE_LANCZOS.md). The shared NpuSpmvExecutor contract wraps one CSR SpMV with canonical-structure, finite-value, cancellation and workspace validation. Its staged-output contract ensures a failed adapter call does not partially overwrite caller output; an overload accepts caller-owned scratch for repeated Lanczos iterations.
+
+The optional Qualcomm QNN HTP implementation is a matrix-specific, quantized SpMV adapter, not a generic FP64 sparse engine. It selects the QNN HTP/NPU device explicitly, disables CPU execution-provider fallback, and binds each generated model to a CSR fingerprint and empirical calibration envelope. The host-side Lanczos recurrence, FP64 reductions, reorthogonalization and residual validation remain outside the NPU graph. No complete NPU Lanczos solver, Snapdragon hardware qualification or Ethos-U85 sparse SpMV adapter is claimed.
