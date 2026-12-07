@@ -18,6 +18,26 @@ int main() {
     options.lanczos.tolerance = 1.0e-10;
     options.lanczos.seed = 0x123456789abcdefULL;
 
+    // These argument-validation paths do not require a physical CUDA device.
+    // Keep exercising them on toolkit-only CI runners.
+    CudaLanczosOptions too_small = options;
+    too_small.max_device_bytes = 128;
+    std::array<double, 3> unchanged{{17.0, 17.0, 17.0}};
+    LanczosResult rejected;
+    if (cuda_lanczos_largest_eigenpair(matrix, too_small, unchanged.data(),
+        unchanged.size(), rejected) != CudaStatus::resource_limit) return 7;
+    if (unchanged != std::array<double, 3>{{17.0, 17.0, 17.0}}) return 8;
+
+    const auto matrix_values_before = values;
+    LanczosResult aliased_result;
+    if (cuda_lanczos_largest_eigenpair(matrix, options, values.data(), 3,
+        aliased_result) != CudaStatus::invalid_argument) return 9;
+    if (values != matrix_values_before) return 10;
+
+    // CUDA toolkit compilation does not imply a GPU is attached to the runner.
+    // Skip only the hardware-dependent solve after the host-side checks above.
+    if (!cuda_spmv_available()) return 77;
+
     std::array<double, 3> gpu{{-9.0, -9.0, -9.0}};
     LanczosResult result;
     if (cuda_lanczos_largest_eigenpair(matrix, options, gpu.data(), gpu.size(), result)
@@ -39,26 +59,6 @@ int main() {
     if (repeated_result.iterations != result.iterations
         || repeated_result.eigenvalue != result.eigenvalue
         || repeated != gpu) return 6;
-
-    // The bounded allocator rejects an undersized device budget without
-    // modifying caller output.
-    CudaLanczosOptions too_small = options;
-    too_small.max_device_bytes = 128;
-    std::array<double, 3> unchanged{{17.0, 17.0, 17.0}};
-    LanczosResult rejected;
-    if (cuda_lanczos_largest_eigenpair(matrix, too_small, unchanged.data(),
-        unchanged.size(), rejected) != CudaStatus::resource_limit) return 7;
-    if (unchanged != std::array<double, 3>{{17.0, 17.0, 17.0}}) return 8;
-
-    // Reject output that aliases the caller-owned CSR matrix.
-    const auto matrix_values_before = values;
-    LanczosResult aliased_result;
-    if (cuda_lanczos_largest_eigenpair(matrix, options, values.data(), 3,
-        aliased_result) != CudaStatus::invalid_argument) return 9;
-    if (values != matrix_values_before) return 10;
-
-    // Resource-limit behavior is testable even on toolkit-only runners.
-    if (!cuda_spmv_available()) return 77;
 
     return 0;
 }
