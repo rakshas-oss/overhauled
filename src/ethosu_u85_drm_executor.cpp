@@ -259,6 +259,12 @@ std::size_t EthosU85DrmExecutor::input_elements() const noexcept {
 std::size_t EthosU85DrmExecutor::output_elements() const noexcept {
     return impl_ ? impl_->bundle.output_elements : 0;
 }
+float EthosU85DrmExecutor::input_scale() const noexcept {
+    return impl_ ? impl_->bundle.input_scale : 0.0F;
+}
+std::int32_t EthosU85DrmExecutor::input_zero_point() const noexcept {
+    return impl_ ? impl_->bundle.input_zero : 0;
+}
 std::size_t EthosU85DrmExecutor::bundle_memory_bytes() const noexcept {
     if (!impl_) return 0;
     std::size_t total = impl_->bundle.command_stream.size();
