@@ -61,9 +61,12 @@ the quantized graph's relative L2 SpMV error on those same samples. Its
 fingerprint, records the measured calibration error and maximum absolute
 calibration input, and records the padded graph size. Runtime rejects a
 different matrix, inputs outside that magnitude envelope, a tighter caller
-error tolerance, or a workspace budget too small for the bounded graph and
-host tensors. Use representative calibration data; a calibration measurement
-is not a mathematical worst-case guarantee for unseen input distributions.
+error tolerance, or a workspace budget too small for the bounded padded graph and host tensors.
+The QNN execution provider still owns its internal device allocator; the
+adapter can bound the submitted graph footprint and host tensors, but cannot
+impose a hard cap on opaque provider-internal allocations. Use representative
+calibration data; a calibration measurement is not a mathematical worst-case
+guarantee for unseen input distributions.
 
 Example (run quantization on x64, then deploy the resulting ONNX model and
 manifest to Windows ARM64 with the ONNX Runtime QNN package):
