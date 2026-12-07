@@ -4,19 +4,17 @@
 #include <cuda_runtime.h>
 
 namespace nvlink::math_fabric::sparse {
-
 CudaStatus cuda_lanczos_query_device_topology(
     CudaLanczosDeviceTopology* topology) noexcept {
     if (topology == nullptr) return CudaStatus::invalid_argument;
-
     int count = 0;
-    const cudaError_t count_status = cudaGetDeviceCount(&count);
-    if (count_status == cudaErrorNoDevice || count == 0) {
+    const cudaError_t status = cudaGetDeviceCount(&count);
+    if (status == cudaErrorNoDevice) {
         (void)cudaGetLastError();
         return CudaStatus::unavailable;
     }
-    if (count_status != cudaSuccess || count < 0)
-        return CudaStatus::runtime_error;
+    if (status != cudaSuccess || count < 0) return CudaStatus::runtime_error;
+    if (count == 0) return CudaStatus::unavailable;
     if (static_cast<std::size_t>(count) > kMaxCudaLanczosDevices)
         return CudaStatus::resource_limit;
 
@@ -31,9 +29,7 @@ CudaStatus cuda_lanczos_query_device_topology(
         device.compute_major = properties.major;
         device.compute_minor = properties.minor;
         device.multiprocessors = properties.multiProcessorCount;
-        device.global_memory_bytes =
-            static_cast<std::uint64_t>(properties.totalGlobalMem);
-
+        device.global_memory_bytes = static_cast<std::uint64_t>(properties.totalGlobalMem);
         for (int peer = 0; peer < count; ++peer) {
             if (ordinal == peer) {
                 staged.peer_access[ordinal][peer] = 1;
@@ -45,9 +41,7 @@ CudaStatus cuda_lanczos_query_device_topology(
             staged.peer_access[ordinal][peer] = can_access != 0 ? 1 : 0;
         }
     }
-
     *topology = staged;
     return CudaStatus::ok;
 }
-
 } // namespace nvlink::math_fabric::sparse
