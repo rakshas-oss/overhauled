@@ -92,8 +92,12 @@ public:
         preset.presetCfg.rcParams.rateControlMode = NV_ENC_PARAMS_RC_CBR;
         preset.presetCfg.rcParams.averageBitRate = options_.bitrate_bits_per_second;
         preset.presetCfg.rcParams.maxBitRate = options_.bitrate_bits_per_second;
-        preset.presetCfg.rcParams.vbvBufferSize = std::max<std::uint32_t>(
-            options_.bitrate_bits_per_second / options_.frame_rate_num * options_.frame_rate_den, 1U);
+        const std::uint64_t vbv_bits =
+            static_cast<std::uint64_t>(options_.bitrate_bits_per_second)
+            * options_.frame_rate_den / options_.frame_rate_num;
+        preset.presetCfg.rcParams.vbvBufferSize = static_cast<std::uint32_t>(
+            std::max<std::uint64_t>(1U, std::min<std::uint64_t>(
+                vbv_bits, std::numeric_limits<std::uint32_t>::max())));
         preset.presetCfg.rcParams.vbvInitialDelay = preset.presetCfg.rcParams.vbvBufferSize;
 
         NV_ENC_INITIALIZE_PARAMS init = {};
@@ -198,6 +202,7 @@ public:
         picture.outputBitstream = bitstream_;
         picture.pictureStruct = NV_ENC_PIC_STRUCT_FRAME;
         picture.inputTimeStamp = surface.presentation_time;
+        if (first_frame_) picture.encodePicFlags = NV_ENC_PIC_FLAG_FORCEIDR;
         status = functions_.nvEncEncodePicture(encoder_, &picture);
         if (status == NV_ENC_SUCCESS) {
             NV_ENC_LOCK_BITSTREAM lock = {};
@@ -212,6 +217,7 @@ public:
                     || lock.pictureType == NV_ENC_PIC_TYPE_I;
                 const auto* begin = static_cast<const std::uint8_t*>(lock.bitstreamBufferPtr);
                 output->bytes.assign(begin, begin + lock.bitstreamSizeInBytes);
+                first_frame_ = false;
                 const NVENCSTATUS unlock_status =
                     functions_.nvEncUnlockBitstream(encoder_, bitstream_);
                 ok = unlock_status == NV_ENC_SUCCESS;
@@ -271,6 +277,7 @@ private:
 
     NvencOptions options_;
     std::mutex mutex_;
+    bool first_frame_ = true;
     NV_ENCODE_API_FUNCTION_LIST functions_ = {};
     void* encoder_ = nullptr;
     NV_ENC_OUTPUT_PTR bitstream_ = nullptr;
