@@ -106,8 +106,8 @@ def main():
     if version != 1 or in_count != columns or out_count != rows:
         raise ValueError("Vela bundle input/output tensor shape does not match CSR matrix")
 
-    sidecar = (b"Y85CSR1\0" + struct.pack("<IIIQQdd", 1, rows, columns,
-              len(indices), fingerprint(rows, columns, offsets, indices, values),
+    sidecar = (b"Y85CSR1\0" + struct.pack("<IIIIQdd", 1, rows, columns, len(indices),
+              fingerprint(rows, columns, offsets, indices, values),
               args.max_abs_input, args.calibration_max_relative_error))
     Path(args.output).write_bytes(sidecar)
     print(f"wrote {args.output}: {rows}x{columns}, nnz={len(indices)}, "
