@@ -98,6 +98,13 @@ target_include_directories(media_codec_adapter PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
+if(NOT HAS_CUDA AND BUILD_TESTING)
+    # This verifies the CPU-only stub. In CUDA builds the same API resolves to
+    # the real solver and must be exercised by the CUDA hardware test instead.
+    add_test(NAME sparse_lanczos_multi_lanczos_stub_test
+        COMMAND sparse_lanczos_multi_lanczos_stub_test)
+endif()
+
 if(ENABLE_NVENC)
     if(NOT ENABLE_CUDA)
         message(FATAL_ERROR "ENABLE_NVENC=ON requires ENABLE_CUDA=ON.")
@@ -157,7 +164,6 @@ if(BUILD_TESTING)
 
     add_executable(sparse_lanczos_multi_lanczos_stub_test tests/sparse_lanczos_multi_lanczos_stub_test.cpp)
     target_link_libraries(sparse_lanczos_multi_lanczos_stub_test PRIVATE Overhauled::math_fabric)
-    add_test(NAME sparse_lanczos_multi_lanczos_stub_test COMMAND sparse_lanczos_multi_lanczos_stub_test)
 
     add_executable(sparse_lanczos_partition_test tests/sparse_lanczos_partition_test.cpp)
     target_link_libraries(sparse_lanczos_partition_test PRIVATE Overhauled::math_fabric)
