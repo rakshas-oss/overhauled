@@ -14,7 +14,8 @@ enum class CudaStatus : std::uint8_t {
     size_mismatch,
     resource_limit,
     numeric_overflow,
-    runtime_error
+    runtime_error,
+    cancelled
 };
 
 constexpr std::size_t kMaxCudaSpmvTransferBytes = 512U * 1024U * 1024U;

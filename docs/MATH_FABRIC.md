@@ -357,3 +357,35 @@ cmake -S . -B build-cpu -DBUILD_TESTING=ON -DENABLE_CUDA=OFF
 cmake --build build-cpu --target sparse_lanczos_partition_test --parallel
 ctest --test-dir build-cpu --output-on-failure -R '^sparse_lanczos_partition_test$'
 ```
+
+
+## Opt-in partitioned multi-GPU SpMV
+
+The next execution increment exposes `csr_spmv_multi_cuda` through
+`sparse_lanczos_multi_spmv.h`. It consumes an explicit topology snapshot and
+the bounded row plan, assigns disjoint contiguous CSR rows to the listed
+devices, and computes one output segment per device. Each device receives only
+its local CSR slice plus a copy of the input vector; partial row outputs are
+copied into a private host staging buffer in topology order. The caller's
+output is committed only after every device succeeds and the original CUDA
+device selection has been restored.
+
+The first implementation deliberately serializes device submissions rather
+than creating concurrent streams. This is a correctness/resource-control
+baseline, not a claim of multi-GPU speedup. It avoids peer-access assumptions,
+keeps peak temporary device allocation bounded to one device at a time, and
+makes row ownership and output assembly deterministic. Cancellation is
+cooperative between device stages and returns `CudaStatus::cancelled`; any
+failure leaves caller output unchanged. CPU-only builds return
+`CudaStatus::unavailable`.
+
+The primitive is opt-in and is not wired into Lanczos iteration, crawler
+workers, broker scheduling, or Chaos Engine dispatch. A subsequent increment
+must demonstrate concurrent overlap, cleanup under device loss, and measured
+end-to-end crossover before changing this execution strategy.
+
+On a host with at least two CUDA devices, build and run
+`sparse_lanczos_multi_spmv_cuda_test`. It compares the partitioned result
+against the CPU reference and checks pre-cancelled output preservation. On
+single-device or CPU-only hosts, the hardware test is skipped; CUDA toolkit CI
+proves compilation but cannot prove multi-device runtime correctness.
