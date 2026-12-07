@@ -110,7 +110,7 @@ def main():
     for byte in bundle:
         bundle_hash ^= byte
         bundle_hash = (bundle_hash * 1099511628211) & 0xffffffffffffffff
-    sidecar = (b"Y85CSR1\\0" + struct.pack("<IIIIQQdd", 1, rows, columns, len(indices),
+    sidecar = (b"Y85CSR1\0" + struct.pack("<IIIIQQdd", 1, rows, columns, len(indices),
               fingerprint(rows, columns, offsets, indices, values), bundle_hash,
               args.max_abs_input, args.calibration_max_relative_error))
     Path(args.output).write_bytes(sidecar)
