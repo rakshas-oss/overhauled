@@ -107,8 +107,9 @@ struct EthosU85SparseSpmvExecutor::Impl {
     EthosU85DrmExecutor device;
     std::mutex mutex;
     std::vector<double> input_scratch;
-    Impl(const std::string& bundle, const std::string& sidecar, const std::string& path)
-        : manifest(load_manifest(sidecar)), device(bundle, path),
+    Impl(const std::string& bundle, const std::string& sidecar, const std::string& path,
+         std::size_t max_bundle_bytes)
+        : manifest(load_manifest(sidecar)), device(bundle, path, max_bundle_bytes),
           input_scratch(manifest.columns) {
         if (file_fingerprint(bundle) != manifest.bundle_fingerprint)
             throw std::runtime_error("Ethos-U bundle does not match CSR sidecar");
@@ -120,8 +121,9 @@ struct EthosU85SparseSpmvExecutor::Impl {
 
 EthosU85SparseSpmvExecutor::EthosU85SparseSpmvExecutor(
     const std::string& bundle_path, const std::string& manifest_path,
-    const std::string& device_path)
-    : impl_(std::make_unique<Impl>(bundle_path, manifest_path, device_path)) {}
+    const std::string& device_path, std::size_t max_bundle_bytes)
+    : impl_(std::make_unique<Impl>(bundle_path, manifest_path, device_path,
+                                   max_bundle_bytes)) {}
 EthosU85SparseSpmvExecutor::~EthosU85SparseSpmvExecutor() = default;
 
 bool EthosU85SparseSpmvExecutor::available() const noexcept {
