@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <limits>
 #include <mutex>
 #include <sstream>
@@ -68,6 +69,8 @@ std::size_t parse_size(const std::unordered_map<std::string, std::string>& field
                        const char* key) {
     const auto it = fields.find(key);
     if (it == fields.end()) throw std::runtime_error(std::string("missing manifest field: ") + key);
+    if (it->second.empty() || it->second.front() == '-')
+        throw std::runtime_error(std::string("invalid manifest field: ") + key);
     std::size_t used = 0;
     const auto value = std::stoull(it->second, &used);
     if (used != it->second.size() || value > std::numeric_limits<std::size_t>::max())
