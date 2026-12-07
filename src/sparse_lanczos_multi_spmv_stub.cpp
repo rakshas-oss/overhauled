@@ -15,5 +15,20 @@ CudaStatus csr_spmv_multi_cuda_concurrent(
     const std::atomic_bool*) noexcept {
     return CudaStatus::unavailable;
 }
+CudaStatus cuda_lanczos_multi_spmv_session_create(
+    CsrMatrixView, const CudaLanczosDeviceTopology&, std::size_t,
+    std::size_t, MultiGpuSpmvSession**) noexcept {
+    return CudaStatus::unavailable;
+}
+CudaStatus cuda_lanczos_multi_spmv_session_apply(
+    MultiGpuSpmvSession*, const double*, std::size_t, double*, std::size_t,
+    const std::atomic_bool*) noexcept {
+    return CudaStatus::unavailable;
+}
+CudaStatus cuda_lanczos_multi_spmv_session_destroy(
+    MultiGpuSpmvSession** session) noexcept {
+    if (!session) return CudaStatus::invalid_argument;
+    return *session == nullptr ? CudaStatus::ok : CudaStatus::unavailable;
+}
 } // namespace nvlink::math_fabric::sparse
 #endif
