@@ -98,13 +98,6 @@ target_include_directories(media_codec_adapter PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
-if(NOT HAS_CUDA AND BUILD_TESTING)
-    # This verifies the CPU-only stub. In CUDA builds the same API resolves to
-    # the real solver and must be exercised by the CUDA hardware test instead.
-    add_test(NAME sparse_lanczos_multi_lanczos_stub_test
-        COMMAND sparse_lanczos_multi_lanczos_stub_test)
-endif()
-
 if(ENABLE_NVENC)
     if(NOT ENABLE_CUDA)
         message(FATAL_ERROR "ENABLE_NVENC=ON requires ENABLE_CUDA=ON.")
@@ -261,6 +254,13 @@ if(HAS_CUDA)
             SKIP_RETURN_CODE 77
             LABELS "cuda;sparse;multi-gpu")
     endif()
+endif()
+
+if(NOT HAS_CUDA AND BUILD_TESTING)
+    # This verifies the CPU-only stub. In CUDA builds the same API resolves to
+    # the real solver and must be exercised by the CUDA hardware test instead.
+    add_test(NAME sparse_lanczos_multi_lanczos_stub_test
+        COMMAND sparse_lanczos_multi_lanczos_stub_test)
 endif()
 
 if(ENABLE_NVENC)
