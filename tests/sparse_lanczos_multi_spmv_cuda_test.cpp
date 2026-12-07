@@ -51,33 +51,36 @@ int main() {
 
     MultiGpuSpmvSession* session = nullptr;
     if (cuda_lanczos_multi_spmv_session_create(
+            matrix, topology, 1U << 20, 1, &session)
+        != CudaStatus::resource_limit || session != nullptr) return 11;
+    if (cuda_lanczos_multi_spmv_session_create(
             matrix, topology, 1U << 20, 1U << 22, &session)
-        != CudaStatus::ok || session == nullptr) return 11;
+        != CudaStatus::ok || session == nullptr) return 12;
     double session_output[5] = {-77, -77, -77, -77, -77};
     if (cuda_lanczos_multi_spmv_session_apply(
             session, input, 5, session_output, 5) != CudaStatus::ok)
-        return 12;
+        return 13;
     for (std::size_t i = 0; i < 5; ++i)
         if (std::fabs(session_output[i] - expected[i]) > 1.0e-12)
-            return 13;
+            return 14;
 
     const double second_input[] = {-1.0, 0.25, 2.0, -0.5, 3.0};
     double second_expected[5]{};
     if (csr_spmv(matrix, second_input, 5, second_expected, 5) != Status::ok)
-        return 14;
+        return 15;
     if (cuda_lanczos_multi_spmv_session_apply(
             session, second_input, 5, session_output, 5) != CudaStatus::ok)
-        return 15;
+        return 16;
     for (std::size_t i = 0; i < 5; ++i)
         if (std::fabs(session_output[i] - second_expected[i]) > 1.0e-12)
-            return 16;
+            return 17;
 
     double cancelled_output[5] = {6, 6, 6, 6, 6};
     if (cuda_lanczos_multi_spmv_session_apply(
             session, input, 5, cancelled_output, 5, &cancelled)
-        != CudaStatus::cancelled) return 17;
-    for (double value : cancelled_output) if (value != 6) return 18;
+        != CudaStatus::cancelled) return 18;
+    for (double value : cancelled_output) if (value != 6) return 19;
     if (cuda_lanczos_multi_spmv_session_destroy(&session) != CudaStatus::ok
-        || session != nullptr) return 19;
+        || session != nullptr) return 20;
     return 0;
 }
