@@ -23,19 +23,11 @@ continues to define correctness and deterministic behavior.
   and device allocations are the adapter's responsibility and must honor the
   supplied workspace budget.
 
-## Ethos-U85 first adapter
+## Ethos-U85 status
 
-The first hardware target is the existing opt-in Linux Ethos-U85 DRM executor.
-Its current YU85BND1 path is a fixed signed-int8 tensor graph, not a generic
-FP64 CSR engine. A matrix-specific Vela graph/bundle and explicit input/output
-quantization metadata are required. No implicit conversion of arbitrary CSR
-matrices or silent quantization is permitted.
+The existing opt-in Linux Ethos-U85 DRM executor consumes a fixed signed-int8 YU85BND1 inference bundle. It is not a generic FP64 CSR engine and is not currently wired to NpuSpmvExecutor. A matrix-specific Vela graph/bundle and explicit input/output quantization metadata are still required. No implicit conversion of arbitrary CSR matrices or silent quantization is permitted.
 
-The next adapter milestone must provide a bounded matrix-to-graph/bundle
-compiler path, quantization/error characterization against CPU FP64 SpMV,
-shape/capacity rejection, cancellation and teardown tests, and physical U85
-board validation. The current contract/test does not claim that a hardware
-SpMV adapter or full NPU Lanczos solver is already implemented.
+The remaining Ethos-U85 milestone is a bounded matrix-to-graph/bundle generation path, quantization/error characterization against the CPU FP64 reference, shape/capacity rejection, cancellation and teardown tests, and physical U85 board validation. The shared NPU SpMV contract exists, but there is no Ethos-U85 sparse SpMV adapter or full NPU Lanczos solver yet.
 
 
 ## Qualcomm QNN HTP adapter
@@ -83,8 +75,4 @@ python tools/generate_qnn_sparse_spmv.py `
 Build with `-DENABLE_QNN=ON -DONNXRUNTIME_QNN_ROOT=<package-root>`.
 Construct `QnnHtpSparseSpmvExecutor(model, manifest)` and call it through
 `csr_spmv_npu` with an explicit `NpuSpmvOptions.max_relative_error`.
-The runtime serializes access to its ONNX Runtime session. Cancellation is
-checked before and after `Run`; the current ONNX Runtime provider call is not
-preemptible mid-inference. The adapter does not claim physical Snapdragon
-validation or a full NPU Lanczos solve. Final eigensolver convergence still
-needs an independent CPU FP64 residual check before it can be accepted.
+The runtime serializes access to its ONNX Runtime session. Cancellation is checked before and after Run; the current ONNX Runtime provider call is not preemptible mid-inference. Results are staged and checked for finite values before caller output is modified. Workspace checks include host input/output staging and the bounded padded graph/model footprint, but cannot hard-cap opaque provider-internal allocations. The adapter does not claim physical Snapdragon validation or a full NPU Lanczos solve. Final eigensolver convergence still needs an independent CPU FP64 residual check before it can be accepted.
