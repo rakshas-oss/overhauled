@@ -50,6 +50,9 @@ CudaStatus cuda_lanczos_plan_row_partitions(
         if (device.ordinal < 0 || device.multiprocessors <= 0
             || device.global_memory_bytes == 0)
             return CudaStatus::invalid_argument;
+        for (std::size_t j = 0; j < i; ++j)
+            if (topology.devices[j].ordinal == device.ordinal)
+                return CudaStatus::invalid_argument;
         if (i < count) {
             const auto weight = static_cast<std::uint64_t>(device.multiprocessors);
             if (weight > std::numeric_limits<std::uint64_t>::max() - total_weight)

@@ -35,8 +35,12 @@ int main() {
             partitions, 1, count) != CudaStatus::resource_limit) return 7;
     if (cuda_lanczos_plan_row_partitions(matrix, topology, 1U << 19,
             nullptr, 2, count) != CudaStatus::invalid_argument) return 8;
-    topology.devices[1].multiprocessors = 0;
+    topology.devices[1].ordinal = topology.devices[0].ordinal;
     if (cuda_lanczos_plan_row_partitions(matrix, topology, 1U << 19,
             partitions, 2, count) != CudaStatus::invalid_argument) return 9;
+    topology.devices[1].ordinal = 1;
+    topology.devices[1].multiprocessors = 0;
+    if (cuda_lanczos_plan_row_partitions(matrix, topology, 1U << 19,
+            partitions, 2, count) != CudaStatus::invalid_argument) return 10;
     return 0;
 }

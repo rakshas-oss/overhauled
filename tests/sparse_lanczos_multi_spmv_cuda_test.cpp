@@ -12,6 +12,8 @@ int main() {
     if (cuda_lanczos_query_device_topology(&topology) != CudaStatus::ok)
         return 1;
     if (topology.device_count < 2) return 77;
+    // Keep this runtime test strictly two-device even on larger hosts.
+    topology.device_count = 2;
 
     const std::size_t offsets[] = {0, 2, 5, 8, 11, 13};
     const std::uint32_t columns[] = {0, 1, 0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4};
@@ -28,10 +30,23 @@ int main() {
     for (std::size_t i = 0; i < 5; ++i)
         if (std::fabs(actual[i] - expected[i]) > 1.0e-12) return 4;
 
-    double untouched[5] = {7, 7, 7, 7, 7};
+    double concurrent[5] = {-99, -99, -99, -99, -99};
+    const auto concurrent_status = csr_spmv_multi_cuda_concurrent(
+        matrix, input, 5, concurrent, 5, topology, 1U << 20, 1U << 22);
+    if (concurrent_status != CudaStatus::ok) return 5;
+    for (std::size_t i = 0; i < 5; ++i)
+        if (std::fabs(concurrent[i] - expected[i]) > 1.0e-12) return 6;
+
+    double budget_untouched[5] = {7, 7, 7, 7, 7};
+    if (csr_spmv_multi_cuda_concurrent(matrix, input, 5, budget_untouched, 5,
+            topology, 1U << 20, 1) != CudaStatus::resource_limit) return 7;
+    for (double value : budget_untouched) if (value != 7) return 8;
+
+    double untouched[5] = {8, 8, 8, 8, 8};
     std::atomic_bool cancelled{true};
-    if (csr_spmv_multi_cuda(matrix, input, 5, untouched, 5, topology,
-            1U << 20, &cancelled) != CudaStatus::cancelled) return 5;
-    for (double value : untouched) if (value != 7) return 6;
+    if (csr_spmv_multi_cuda_concurrent(matrix, input, 5, untouched, 5,
+            topology, 1U << 20, 1U << 22, &cancelled)
+        != CudaStatus::cancelled) return 9;
+    for (double value : untouched) if (value != 8) return 10;
     return 0;
 }
