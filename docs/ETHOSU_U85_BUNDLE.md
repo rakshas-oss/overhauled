@@ -71,13 +71,13 @@ region files in the order expected by the command stream and use the tensor
 metadata emitted by the Vela build:
 
 ```sh
-python3 tools/package_ethosu_u85_bundle.py \\
-  --command-stream u85_spmv.cmd \\
-  --region input_region.bin --region output_region.bin \\
-  --output matrix.yu85bnd --sram-size 262144 \\
-  --input-region 0 --output-region 1 \\
-  --input-elements 4096 --output-elements 4096 \\
-  --input-scale 0.0078125 --input-zero-point 0 \\
+python3 tools/package_ethosu_u85_bundle.py \
+  --command-stream u85_spmv.cmd \
+  --region input_region.bin --region output_region.bin \
+  --output matrix.yu85bnd --sram-size 262144 \
+  --input-region 0 --output-region 1 \
+  --input-elements 4096 --output-elements 4096 \
+  --input-scale 0.0078125 --input-zero-point 0 \
   --output-scale 0.015625 --output-zero-point 0
 ```
 
