@@ -188,7 +188,7 @@ else()
 endif()
 
 if(HAS_CUDA)
-    target_sources(math_fabric PRIVATE src/sparse_eigen_cuda.cu src/sparse_lanczos_cuda.cu)
+    target_sources(math_fabric PRIVATE src/sparse_eigen_cuda.cu src/sparse_lanczos_cuda.cu src/sparse_lanczos_multi_cuda.cu)
     target_compile_definitions(math_fabric PUBLIC NVLINK_SPARSE_HAS_CUDA=1)
     target_link_libraries(math_fabric PUBLIC CUDA::cudart)
     set_target_properties(math_fabric PROPERTIES CUDA_SEPARABLE_COMPILATION ON)
