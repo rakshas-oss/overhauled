@@ -642,9 +642,9 @@ path. No hidden copies or runtime device discovery occur in this planning API.
 This planner remains a capability-gated description of multi-device FP64 Lanczos eligibility; it is distinct from both quantized NPU SpMV adapters. The QNN HTP adapter executes a matrix-specialized quantized SpMV graph, and the Ethos-U85 adapter executes a Vela-compiled matrix-specialized int8 graph through Linux DRM. Neither provides FP64 sparse arithmetic or deterministic cross-device reductions, so an NPU without those capabilities remains ineligible for FP64 multi-device Lanczos. Simulated NPU execution is not hardware acceleration. Physical Snapdragon HTP and Ethos-U85 validation, cross-device collectives and measured GPU/NPU crossover remain separate milestones. The CPU reference, crawler hot path, broker protocol and scheduler policy are unchanged.
 
 
-## Bounded NPU sparse SpMV (merged implementation)
+## Bounded NPU sparse SpMV
 
-Math Fabric now exposes the NpuSpmvExecutor contract and csr_spmv_npu dispatch wrapper for one bounded CSR sparse matrix/vector product. The wrapper validates canonical CSR, dimensions, finite values, cancellation and workspace limits, and commits staged output only after successful execution. Callers can provide reusable disjoint staging memory for iterative workloads.
+Math Fabric exposes the merged NpuSpmvExecutor contract and csr_spmv_npu dispatch wrapper for one bounded CSR sparse matrix/vector product. The wrapper validates canonical CSR, dimensions, finite values, cancellation and workspace limits, and commits staged output only after successful execution. Callers can provide reusable disjoint staging memory for iterative workloads.
 
 The optional Qualcomm QNN HTP adapter is enabled only with ENABLE_QNN=ON on Windows ARM64 and the supported ONNX Runtime QNN package. Its offline generator creates a matrix-specific padded CSR graph and a quantized QDQ model with a manifest binding it to the exact matrix and calibration envelope. CPU EP fallback is disabled. The adapter stages and validates results before modifying caller output.
 
