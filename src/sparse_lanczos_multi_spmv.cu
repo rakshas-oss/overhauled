@@ -511,6 +511,9 @@ CudaStatus cuda_lanczos_multi_spmv_session_apply(
             failed = true;
             break;
         }
+        // Count this stream as touched before enqueueing so even a failed
+        // subsequent submission drains any earlier queued copy.
+        submitted = p + 1;
         if (cudaMemcpyAsync(device.input.pointer, session->host_input,
                 session->input_bytes, cudaMemcpyHostToDevice,
                 device.stream) != cudaSuccess) {
@@ -537,7 +540,6 @@ CudaStatus cuda_lanczos_multi_spmv_session_apply(
             failed = true;
             break;
         }
-        ++submitted;
     }
 
     // Drain every submitted stream before returning, including cancellation
