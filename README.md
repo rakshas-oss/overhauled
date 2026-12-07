@@ -1,19 +1,17 @@
-# Overhauled v1.18.0 (next release candidate)
+# Overhauled v1.18.0
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and CPU reference kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. Accelerator adapters retain native memory and queue semantics; CPU-only hosts remain supported.
 
-> **Latest published release:** [v1.17.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0) · Published 2026-12-06 UTC. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
+> **Latest published release:** [v1.18.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.18.0) · Published 2026-12-07 UTC. The GitHub source archive is available; no binary assets are manually attached. External package-manager publication remains separate.
 >
-> **Paired YuKKi-OS release:** [v6.28.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.28.0) · Published 2026-12-06 UTC. The paired release includes replayable caller-owned Chaos Scheduler contexts; the distributed crawler contract remains compatible.
+> **Paired YuKKi-OS release:** [v6.29.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.29.0) · Published 2026-12-07 UTC. The paired release includes replayable caller-owned Chaos Scheduler contexts; the distributed crawler contract remains compatible.
 
-
-> **Latest published release:** v1.17.0 remains the latest immutable GitHub release. The main branch is being prepared as v1.18.0; its version metadata is not a published tag or package upload.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release](https://img.shields.io/badge/Release-v1.17.0-blue)](docs/VERSIONING.md)
+[![Release](https://img.shields.io/badge/Release-v1.18.0-blue)](docs/VERSIONING.md)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
@@ -41,13 +39,12 @@ claim CUDA, TensorRT, QNN, Ethos-U85 or WASM Math Fabric adapters, and does not
 add a broker opcode, protocol field, hidden scheduler, worker pool or
 copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md) and
 [versioning](docs/VERSIONING.md).
-## v1.18.0 candidate: media transport and codec adapter
+## v1.18.0 media transport and codec adapter (published 2026-12-07 UTC)
 
-The v1.18.0 candidate incorporates the main-branch standalone CPU-only
+The published v1.18.0 release includes the standalone CPU-only
 `Overhauled::media_transport` codec for RTP v2 packets, YKRF/1 media-frame
 fragments and compound RTCP sender reports. It is wire-compatible with the
-matching YuKKi-OS RTP envelope. These additions are proposed for v1.18.0 and
-are not part of the immutable v1.17.0 source tag.
+matching YuKKi-OS v6.29.0 RTP envelope.
 
 YKRF/1 is a project-specific dynamic-payload envelope for complete YKMC/MED1
 frames. It does not claim codec-specific H.264, H.265, Opus or AV1 RTP
@@ -146,10 +143,10 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-- **Latest published release:** v1.17.0 (2026-12-06 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0).
-- **Paired YuKKi-OS release:** v6.28.0 (2026-12-06 UTC); [GitHub tag and release](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.28.0). Both source releases include the distributed crawler integration.
-- **Release assets:** v1.17.0 has no manually attached binary assets; GitHub source archives are available.
-- **External package publication:** the v1.16.0 GitHub release does not imply a Conan remote upload, vcpkg registry, Homebrew, Debian/RPM or other package publication.
+- **Latest published release:** v1.18.0 (2026-12-07 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.18.0).
+- **Paired YuKKi-OS release:** v6.29.0 (2026-12-07 UTC); [GitHub tag and release](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.29.0). Both source releases include the media transport integration; the distributed crawler contract remains compatible.
+- **Release assets:** v1.18.0 has no manually attached binary assets; GitHub source archives are available.
+- **External package publication:** the v1.18.0 GitHub release does not imply a Conan remote upload, vcpkg registry, Homebrew, Debian/RPM or other package publication.
 - **Historical tag note:** the older immutable v1.13.0 tag retains 1.12.0 metadata because its metadata synchronization merged after that tag was cut; it has not been rewritten.
 - **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
 
