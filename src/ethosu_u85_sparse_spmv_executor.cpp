@@ -160,8 +160,6 @@ NpuSpmvStatus EthosU85SparseSpmvExecutor::execute(
         bundle_bytes > (std::numeric_limits<std::size_t>::max() - host_bytes) / 2U ||
         host_bytes + 2U * bundle_bytes > max_workspace_bytes)
         return NpuSpmvStatus::resource_limit;
-    if (!available()) return NpuSpmvStatus::unavailable;
-
     const double scale = impl_->device.input_scale();
     const int zero = impl_->device.input_zero_point();
     for (std::size_t i = 0; i < input_size; ++i) {
@@ -173,6 +171,7 @@ NpuSpmvStatus EthosU85SparseSpmvExecutor::execute(
     }
     if (cancellation && cancellation->load(std::memory_order_relaxed))
         return NpuSpmvStatus::cancelled;
+    if (!available()) return NpuSpmvStatus::unavailable;
 
     std::lock_guard<std::mutex> lock(impl_->mutex);
     try {
