@@ -448,3 +448,40 @@ driver/toolkit, CPU, compiler and build flags alongside raw output. Sweep
 multiple matrix sizes and repeat on the target hardware; a single result is not
 a general dispatch threshold. Automatic dispatch remains disabled, and this
 diagnostic is not part of crawler, broker, or Chaos Engine hot paths.
+
+## Persistent multi-GPU SpMV session
+
+The opt-in `MultiGpuSpmvSession` API in `sparse_lanczos_multi_session.h`
+provides the reusable execution resources needed by an iterative multi-GPU
+solver. Session creation validates and partitions the symmetric CSR matrix,
+uploads each device's local CSR slice once, and creates one stream plus
+reusable input/output buffers per device. The source CSR storage is no longer
+needed after successful creation.
+
+Each `cuda_lanczos_multi_spmv_session_apply` copies the current Krylov input
+vector into bounded pinned host staging, submits asynchronous vector transfers,
+partition kernels, and result copies on the existing per-device streams, then
+drains all submitted streams. Results are assembled by their fixed row ranges
+and committed only after finite-value checks and restoration of the caller's
+active CUDA device. Repeated applies reuse the resident matrix, streams, and
+device allocations; they do not re-upload CSR or allocate device buffers per
+iteration.
+
+The session enforces the partition planner's per-device memory ceiling, a
+caller-supplied aggregate device-memory ceiling, and a combined 512 MiB cap for
+pinned host input/output staging. It does not enable peer access or assume
+NVLink. A session supports one active apply at a time; callers must serialize
+access to an individual session. Cancellation drains already submitted work
+before returning and never commits a partial output. Runtime or stream failures
+poison the session; destroy must release all resources and may be retried if
+CUDA reports a cleanup failure.
+
+This is the persistent multi-GPU SpMV execution foundation, **not yet a
+multi-GPU Lanczos solver**. Krylov basis management, deterministic scalar
+reductions, two-pass reorthogonalization, and projected eigensolve integration
+remain in the next solver-layer increment. The CPU reference and existing
+single-GPU solver are unchanged. No automatic dispatch, crawler/broker
+integration, scheduler calls, or Chaos Engine tie-breaking changes are made.
+Hosted CUDA toolkit CI validates compilation and CPU-only fallback; physical
+two-GPU runtime correctness and end-to-end crossover measurements remain
+required before enabling this path by default.
