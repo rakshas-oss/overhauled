@@ -534,3 +534,31 @@ kernels and synchronize scalar results with the host; this is a correctness
 foundation, not a performance claim. Benchmark the complete solve against
 the CPU reference before considering optimized reductions or dispatch. No
 crawler, broker, worker scheduler, or default runtime path is changed.
+
+
+## Multi-GPU and NPU sparse-fabric planning
+
+The optional `sparse_fabric.h` API adds deterministic, bounded row partition
+planning for symmetric CSR Lanczos workloads across up to 16 initialized
+accelerator devices. It can describe CUDA GPUs and NPU devices in the same
+device group, but a device is admitted only when its registered runtime
+explicitly reports FP64 CSR SpMV, deterministic reductions, and the required
+cross-device reduction capability.
+
+Partitions are contiguous CSR row ranges and are weighted by caller-supplied,
+measured relative throughput. The planner validates device identities,
+capability declarations, memory budgets, and the existing 32 MiB Krylov-basis
+limit before publishing any partition. Multi-device data exchange requires
+peer transfer on every device or an explicitly permitted, bounded host-staging
+path. No hidden copies or runtime device discovery occur in this planning API.
+
+This is a capability-gated planning layer, not a claim that a CUDA/NPU
+multi-device execution adapter is already shipped. A typical NPU that lacks
+FP64 sparse arithmetic will be rejected for Lanczos; it can still serve
+supported inference or lower-precision operations through the generic Math
+Fabric backend contract when a real provider is installed. Simulated NPU
+execution is not hardware acceleration. Actual multi-device kernels,
+cross-device collectives, QNN/Ethos-U85 provider integration, and measured
+GPU/NPU crossover remain separate implementation and hardware-validation
+milestones. The CPU reference, crawler hot path, broker protocol, and
+scheduler policy are unchanged.
