@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <mutex>
 #include <sstream>
 #include <utility>
 
@@ -47,7 +48,9 @@ public:
             || (options_.width & 1U) != 0 || (options_.height & 1U) != 0
             || options_.frame_rate_num == 0 || options_.frame_rate_den == 0
             || options_.bitrate_bits_per_second == 0
-            || options_.max_in_flight != 1) {
+            || options_.max_in_flight != 1
+            || (options_.pixel_format != PixelFormat::Nv12
+                && options_.pixel_format != PixelFormat::P010)) {
             if (error) *error = "NVENC requires a CUDA context, even bounded 4:2:0 dimensions, valid rate/bitrate and max_in_flight=1";
             return false;
         }
@@ -115,13 +118,14 @@ public:
         status = functions_.nvEncCreateBitstreamBuffer(encoder_, &bitstream);
         if (status != NV_ENC_SUCCESS) return fail(error, "nvEncCreateBitstreamBuffer", status);
         bitstream_ = bitstream.bitstreamBuffer;
+        pop_context(error);
         return true;
     }
 
     const char* name() const noexcept override { return "nvenc"; }
 
     BackendCapabilities capabilities() const noexcept override {
-        return {options_.codec, MemoryDomain::CudaDevice, PixelFormat::Nv12, true, false};
+        return {options_.codec, MemoryDomain::CudaDevice, options_.pixel_format, true, false};
     }
 
     bool available(std::string* reason) const override {
@@ -134,6 +138,7 @@ public:
 
     bool encode(const VideoSurface& surface, EncodedAccessUnit* output,
                 std::string* error) override {
+        std::lock_guard<std::mutex> guard(mutex_);
         if (error) error->clear();
         if (output == nullptr) {
             if (error) *error = "NVENC output access unit is null";
@@ -142,7 +147,7 @@ public:
         if (encoder_ == nullptr || surface.memory != MemoryDomain::CudaDevice
             || surface.handle == 0 || surface.width != options_.width
             || surface.height != options_.height
-            || (surface.format != PixelFormat::Nv12 && surface.format != PixelFormat::P010)
+            || surface.format != options_.pixel_format
             || surface.pitch < surface.width * (surface.format == PixelFormat::P010 ? 2U : 1U)) {
             if (error) *error = "NVENC input must be a matching CUDA-device NV12/P010 surface with a valid pitch";
             return false;
@@ -153,6 +158,8 @@ public:
             if (error) *error = "could not activate CUDA context for NVENC submission";
             return false;
         }
+        context_pushed_ = true;
+        output->bytes.clear();
 
         bool ok = false;
         NV_ENC_REGISTER_RESOURCE registration = {};
@@ -263,6 +270,7 @@ private:
     }
 
     NvencOptions options_;
+    std::mutex mutex_;
     NV_ENCODE_API_FUNCTION_LIST functions_ = {};
     void* encoder_ = nullptr;
     NV_ENC_OUTPUT_PTR bitstream_ = nullptr;
