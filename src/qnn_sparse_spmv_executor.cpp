@@ -13,6 +13,7 @@
 #include <iterator>
 #include <limits>
 #include <mutex>
+#include <new>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -125,8 +126,10 @@ Manifest load_manifest(const std::string& path) {
     if (used != input_bound->second.size() || !std::isfinite(m.max_abs_input)
         || m.max_abs_input <= 0.0)
         throw std::runtime_error("invalid QNN calibration input bound");
-    if (m.rows == 0 || m.columns == 0 || m.padded_elements < m.nonzeros
-        || m.padded_elements > 8000000U)
+    if (m.rows == 0 || m.columns == 0
+        || m.rows > static_cast<std::size_t>(std::numeric_limits<std::int64_t>::max())
+        || m.columns > static_cast<std::size_t>(std::numeric_limits<std::int64_t>::max())
+        || m.padded_elements < m.nonzeros || m.padded_elements > 8000000U)
         throw std::runtime_error("invalid QNN matrix dimensions in manifest");
     return m;
 }
@@ -269,6 +272,7 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
                                             &tensor, 1, output_names, 1);
         if (cancellation && cancellation->load(std::memory_order_relaxed))
             return NpuSpmvStatus::cancelled;
+        if (results.size() != 1) return NpuSpmvStatus::execution_error;
         const auto info = results.front().GetTensorTypeAndShapeInfo();
         if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT
             || info.GetElementCount() != output_size)
@@ -279,6 +283,8 @@ NpuSpmvStatus QnnHtpSparseSpmvExecutor::execute(
             output[i] = static_cast<double>(data[i]);
         }
         return NpuSpmvStatus::ok;
+    } catch (const std::bad_alloc&) {
+        return NpuSpmvStatus::resource_limit;
     } catch (...) {
         return NpuSpmvStatus::execution_error;
     }
