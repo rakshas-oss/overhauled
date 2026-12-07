@@ -68,8 +68,9 @@ impose a hard cap on opaque provider-internal allocations. Use representative
 calibration data; a calibration measurement is not a mathematical worst-case
 guarantee for unseen input distributions.
 
-Example (run quantization on x64, then deploy the resulting ONNX model and
-manifest to Windows ARM64 with the ONNX Runtime QNN package):
+Install the x64 tooling first (`python -m pip install numpy onnx onnxruntime`);
+then run quantization on x64 and deploy the resulting ONNX model and manifest
+to Windows ARM64 with the ONNX Runtime QNN package:
 
 ```powershell
 python tools/generate_qnn_sparse_spmv.py `
