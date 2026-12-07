@@ -14,11 +14,14 @@
 
 The main branch version metadata is advanced to 1.18.0 in preparation for a
 feature release; the latest published GitHub tag remains v1.17.0 until a new
-tag and release are explicitly created. The candidate includes the optional
-RTP/RTCP packet transport and the validated media codec adapter contract.
-Neither addition changes BRK1/BRK2 framing or introduces a broker scheduling
-hop. The adapter defines capability matching only; no concrete NVENC, VAAPI,
-D3D11 or CPU encoder backend is claimed by this candidate.
+tag and release are explicitly created. The candidate includes optional
+RTP/RTCP packet transport, the validated media codec adapter contract and an
+optional NVENC backend. NVENC currently supports H.264/H.265 encoding from
+caller-owned CUDA-device NV12/P010 surfaces with synchronous single-frame
+submission; the encoded access unit is copied to host output storage. It
+requires CUDA and the NVIDIA Video Codec SDK. AV1, D3D11-native input,
+asynchronous multi-frame submission and codec-specific RTP packetizers are
+not included. No BRK1/BRK2 framing or broker scheduling path changes.
 
 External Conan, vcpkg registry, Homebrew and package-server publication remain
 separate actions. The independently maintained vcpkg/Homebrew 1.6.0 baseline
