@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <mutex>
 #include <stdexcept>
@@ -33,7 +34,7 @@ std::uint64_t read_u64(std::istream& in) {
 }
 struct Manifest {
     std::uint32_t rows = 0, columns = 0, nonzeros = 0;
-    std::uint64_t fingerprint = 0;
+    std::uint64_t fingerprint = 0, bundle_fingerprint = 0;
     double max_abs_input = 0.0;
     double calibration_error = 0.0;
 };
@@ -59,7 +60,7 @@ Manifest load_manifest(const std::string& path) {
         throw 1;
     return m;
 }
-void hash_byte(std::uint64_t& h, std::uint8_t b) noexcept {
+std::uint64_t file_fingerprint(const std::string& path) {\n    std::ifstream in(path, std::ios::binary);\n    if (!in) throw std::runtime_error("cannot read Ethos-U bundle for manifest binding");\n    std::uint64_t h = 14695981039346656037ULL;\n    char buffer[8192];\n    while (in) {\n        in.read(buffer, sizeof(buffer));\n        const auto count = in.gcount();\n        for (std::streamsize i = 0; i < count; ++i) {\n            h ^= static_cast<std::uint8_t>(buffer[i]);\n            h *= 1099511628211ULL;\n        }\n    }\n    return h;\n}\nvoid hash_byte(std::uint64_t& h, std::uint8_t b) noexcept {
     h ^= b; h *= 1099511628211ULL;
 }
 template<class T> void hash_le(std::uint64_t& h, T value) noexcept {
