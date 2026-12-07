@@ -43,3 +43,54 @@ This implementation requires a kernel exposing the mainline Ethos-U DRM UAPI
 and a command stream compiled for the attached U85. The broker CI can compile
 and test the bundle parser without physical hardware; successful compilation
 is not evidence of a board-level inference run.
+
+
+## Matrix-specialized CSR SpMV bundle
+
+The sparse Lanczos adapter is a separate, opt-in Math Fabric path. It reuses
+the DRM executor but requires a Vela command stream whose input tensor is the
+dense Krylov vector (length = CSR columns) and whose output tensor is the
+SpMV result (length = CSR rows). The command stream must implement the exact
+matrix operation \(y=Ax\); the runtime does not upload CSR values or build a
+graph dynamically. The matrix is compiled into the Vela graph.
+
+A sidecar file binds the bundle to one canonical CSR matrix:
+
+| Field | Encoding | Meaning |
+|---|---:|---|
+| Magic | 8 bytes | `Y85CSR1\0` |
+| Version | u32 | 1 |
+| Rows, columns, nonzeros | 3 × u32 | Exact CSR shape |
+| Matrix fingerprint | u64 | FNV-1a over dimensions, row offsets, indices and IEEE-754 values |
+| Bundle fingerprint | u64 | FNV-1a over the complete `YU85BND1` file |
+| Maximum absolute input | f64 | Calibration input envelope |
+| Calibration relative error | f64 | Measured relative L2 error versus CPU FP64 |
+
+Generate the sidecar only after a matching Vela bundle has been built and
+measured on the target board:
+
+```sh
+python3 tools/generate_ethosu_sparse_spmv_manifest.py \
+  --matrix matrix.mtx \
+  --bundle matrix.yu85bnd \
+  --output matrix.y85csr \
+  --max-abs-input 1.0 \
+  --calibration-max-relative-error 0.002
+```
+
+The error and input-envelope arguments are measurements supplied by the
+operator; the script does not perform hardware calibration or compile a
+TFLite/Vela graph. The sidecar is bound to the exact bundle bytes and exact
+canonical CSR values. Runtime rejects a different matrix or bundle, a caller
+tolerance tighter than the recorded calibration result, inputs outside the
+calibration envelope, int8 input saturation, and insufficient host/device
+workspace budget.
+
+The adapter serializes access to its DRM executor and reuses the host input
+buffer. The DRM backend currently checks cancellation before submission and
+after completion; an in-flight kernel is not preemptible through this API.
+Workspace accounting conservatively includes host scratch and two copies of
+the command/region footprint (host bundle plus DRM mappings). Opaque kernel
+driver allocations remain outside userspace's hard control. This is an
+SpMV backend only: Lanczos reductions, reorthogonalization and convergence
+remain FP64 on the host, and final residual validation remains mandatory.
