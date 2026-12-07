@@ -2,7 +2,7 @@ name: CUDA Resident Lanczos
 
 on:
   push:
-    branches: [ "feat/cuda-resident-lanczos" ]
+    branches: [ "feat/cuda-resident-lanczos", "feat/heterogeneous-multidevice-fabric" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   cuda-compile-and-test:
-    name: CUDA toolkit compile and Lanczos tests
+    name: CUDA toolkit compile and sparse fabric tests
     runs-on: ubuntu-latest
     timeout-minutes: 35
     container:
@@ -51,25 +51,16 @@ jobs:
             -DBUILD_EXAMPLES=OFF \
             -DBUILD_TESTING=ON
 
-      - name: Build CPU reference and CUDA sparse targets
+      - name: Build CPU reference, fabric planner, and CUDA sparse targets
         run: |
           cmake --build build-cuda --parallel 2 --target \
-            sparse_eigen_test sparse_lanczos_test sparse_eigen_cuda_test \
-            sparse_lanczos_cuda_test
+            sparse_eigen_test sparse_lanczos_test sparse_fabric_test \
+            sparse_eigen_cuda_test sparse_lanczos_cuda_test
 
       - name: Run sparse tests
         run: |
           ctest --test-dir build-cuda --output-on-failure --timeout 90 \
-            -R '^sparse_(eigen|lanczos|fabric)(_cuda)?_test
-
-      - name: Report CUDA hardware availability
-        run: |
-          if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi; then
-            echo "A CUDA device is visible to this runner."
-          else
-            echo "No CUDA device is exposed; compile validation still ran and CUDA hardware tests may be skipped."
-          fi
-
+            -R '^sparse_(eigen|lanczos|fabric)(_cuda)?_test$'
 
       - name: Report CUDA hardware availability
         run: |
