@@ -11,6 +11,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ENABLE_CUDA "Enable CUDA acceleration when a CUDA compiler/toolkit is available" ON)
+option(ENABLE_NVENC "Enable the optional NVIDIA NVENC media encoder backend" OFF)
+set(NV_CODEC_SDK_ROOT "" CACHE PATH "NVIDIA Video Codec SDK root (contains Interface/nvEncodeAPI.h)")
 option(ENABLE_NVLINK_HARDWARE_TESTS "Build opt-in tests that require real CUDA GPUs connected by NVLink" OFF)
 option(ENABLE_NUMA_HARDWARE_TESTS "Build strict tests that require Linux NUMA policy and page-residency verification" OFF)
 option(ENABLE_TENSORRT "Enable TensorRT runtime server" OFF)
@@ -95,6 +97,13 @@ add_library(Overhauled::media_codec_adapter ALIAS media_codec_adapter)
 target_include_directories(media_codec_adapter PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
+if(ENABLE_NVENC)
+    if(NOT ENABLE_CUDA)
+        message(FATAL_ERROR "ENABLE_NVENC=ON requires ENABLE_CUDA=ON.")
+    endif()
+    # Resolve the SDK only after CUDA discovery; the default build stays vendor-free.
+endif()
 
 # Math Fabric is an in-process, CPU-first computational library. It reuses the
 # established stream-statistics component and does not add a broker or scheduler.
@@ -226,6 +235,22 @@ if(HAS_CUDA)
             SKIP_RETURN_CODE 77
             LABELS "cuda;sparse;multi-gpu")
     endif()
+endif()
+
+if(ENABLE_NVENC)
+    if(NOT HAS_CUDA)
+        message(FATAL_ERROR "ENABLE_NVENC=ON requires a discovered CUDA compiler and toolkit.")
+    endif()
+    find_path(NVENC_INCLUDE_DIR nvEncodeAPI.h
+        HINTS "${NV_CODEC_SDK_ROOT}/Interface" "${NV_CODEC_SDK_ROOT}/include"
+        ENV NV_CODEC_SDK_ROOT PATH_SUFFIXES Interface include REQUIRED)
+    find_library(NVENC_LIBRARY NAMES nvidia-encode nvencodeapi nvencodeapi64
+        HINTS "${NV_CODEC_SDK_ROOT}/Lib/linux/stubs/x86_64" "${NV_CODEC_SDK_ROOT}/Lib/linux/x86_64" "${NV_CODEC_SDK_ROOT}/Lib/Windows/x64"
+        REQUIRED)
+    target_sources(media_codec_adapter PRIVATE src/nvenc_backend.cpp)
+    target_include_directories(media_codec_adapter PRIVATE "${NVENC_INCLUDE_DIR}")
+    target_compile_definitions(media_codec_adapter PUBLIC OVERHAULED_HAS_NVENC=1)
+    target_link_libraries(media_codec_adapter PRIVATE CUDA::cuda_driver "${NVENC_LIBRARY}")
 endif()
 
 set(HAS_TENSORRT OFF)
@@ -561,4 +586,4 @@ if(UNIX AND NOT APPLE)
 endif()
 include(CPack)
 
-message(STATUS "Build summary: HAS_CUDA=${HAS_CUDA}, HAS_CUBLAS=${HAS_CUBLAS}, HAS_TENSORRT=${HAS_TENSORRT}, BUILD_BROKER=${BUILD_BROKER}, ENABLE_CRAWL_FRONTIER_HTTP=${ENABLE_CRAWL_FRONTIER_HTTP}")
+message(STATUS "Build summary: HAS_CUDA=${HAS_CUDA}, HAS_CUBLAS=${HAS_CUBLAS}, HAS_TENSORRT=${HAS_TENSORRT}, ENABLE_NVENC=${ENABLE_NVENC}, BUILD_BROKER=${BUILD_BROKER}, ENABLE_CRAWL_FRONTIER_HTTP=${ENABLE_CRAWL_FRONTIER_HTTP}")
