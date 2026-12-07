@@ -21,7 +21,7 @@ CudaStatus cuda_lanczos_multi_spmv_session_create(
     return CudaStatus::unavailable;
 }
 CudaStatus cuda_lanczos_multi_spmv_session_apply(
-    MultiGpuSpmvSession*, const double*, std::size_t, double*, std::size_t,
+    MultiGpuSpmvSession* session, const double*, std::size_t, double*, std::size_t,
     const std::atomic_bool*) noexcept {
     return session == nullptr ? CudaStatus::invalid_argument
                               : CudaStatus::unavailable;
