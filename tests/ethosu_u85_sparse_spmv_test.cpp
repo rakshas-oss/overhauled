@@ -120,9 +120,7 @@ int main() {
     } catch (...) { result = 9; }
 
     ::unlink(bundle_path); ::unlink(manifest_path);
-    if (result != 0) std::cerr << "Ethos-U sparse SpMV test failed: " << result << "
-";
-    else std::cout << "Ethos-U sparse SpMV adapter conformance passed (no device required)
-";
+    if (result != 0) std::cerr << "Ethos-U sparse SpMV test failed: " << result << "\\n";
+    else std::cout << "Ethos-U sparse SpMV adapter conformance passed (no device required)\\n";
     return result;
 }
