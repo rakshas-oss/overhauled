@@ -43,10 +43,14 @@ def load_csr(path: Path):
         values = np.asarray(data["values"], dtype=np.float64)
         rows = int(np.asarray(data["rows"]).item())
         columns = int(np.asarray(data["columns"]).item())
-    if rows <= 0 or columns <= 0 or offsets.shape != (rows + 1,):
-        raise ValueError("invalid CSR dimensions")
+    if rows <= 0 or rows > (1 << 20) or columns <= 0 or columns > (1 << 32):
+        raise ValueError("CSR dimensions exceed Math Fabric limits")
+    if offsets.shape != (rows + 1,):
+        raise ValueError("invalid CSR row-offset shape")
     if indices.ndim != 1 or values.shape != indices.shape:
         raise ValueError("CSR index/value arrays must be equal-length vectors")
+    if len(indices) > (1 << 26):
+        raise ValueError("CSR nonzero count exceeds Math Fabric limit")
     if offsets[0] != 0 or offsets[-1] != len(indices):
         raise ValueError("invalid CSR endpoint offsets")
     if np.any(offsets[1:] < offsets[:-1]) or np.any(offsets < 0):
@@ -134,6 +138,7 @@ def main() -> None:
         raise ValueError("calibration samples must be finite")
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.manifest.parent.mkdir(parents=True, exist_ok=True)
     fp32_model = args.output.with_suffix(".fp32.onnx")
     padded_count = make_model(fp32_model, rows, columns, offsets, indices,
                               values, max_row)
