@@ -35,6 +35,7 @@ int main() {
     if (partitions[0].nonzero_begin != 0
         || partitions[0].nonzero_end != partitions[1].nonzero_begin
         || partitions[1].nonzero_end != matrix.nonzeros) return 4;
+    if (partitions[0].row_end != 2 || partitions[1].row_end != 6) return 15;
     if (partitions[0].kind != DeviceKind::cuda_gpu
         || partitions[1].kind != DeviceKind::npu) return 5;
 
