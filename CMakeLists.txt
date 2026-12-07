@@ -237,6 +237,22 @@ if(HAS_CUDA)
     endif()
 endif()
 
+if(ENABLE_NVENC)
+    if(NOT HAS_CUDA)
+        message(FATAL_ERROR "ENABLE_NVENC=ON requires a discovered CUDA compiler and toolkit.")
+    endif()
+    find_path(NVENC_INCLUDE_DIR nvEncodeAPI.h
+        HINTS "${NV_CODEC_SDK_ROOT}/Interface" "${NV_CODEC_SDK_ROOT}/include"
+        ENV NV_CODEC_SDK_ROOT PATH_SUFFIXES Interface include REQUIRED)
+    find_library(NVENC_LIBRARY NAMES nvidia-encode nvencodeapi nvencodeapi64
+        HINTS "${NV_CODEC_SDK_ROOT}/Lib/linux/x86_64" "${NV_CODEC_SDK_ROOT}/Lib/Windows/x64"
+        REQUIRED)
+    target_sources(media_codec_adapter PRIVATE src/nvenc_backend.cpp)
+    target_include_directories(media_codec_adapter PRIVATE "${NVENC_INCLUDE_DIR}")
+    target_compile_definitions(media_codec_adapter PUBLIC OVERHAULED_HAS_NVENC=1)
+    target_link_libraries(media_codec_adapter PRIVATE CUDA::cuda_driver "${NVENC_LIBRARY}")
+endif()
+
 set(HAS_TENSORRT OFF)
 if(ENABLE_TENSORRT)
     if(NOT HAS_CUDA)
