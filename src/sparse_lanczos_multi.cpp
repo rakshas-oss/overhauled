@@ -135,18 +135,18 @@ CudaStatus cuda_lanczos_multi_largest_eigenpair(
     if (cancellation && cancellation->load(std::memory_order_relaxed))
         return CudaStatus::cancelled;
 
-    std::size_t basis_elements = 0, basis_bytes = 0, vector_bytes = 0;
+    std::size_t basis_elements = 0, vector_bytes = 0, offsets_bytes = 0;
+    std::size_t columns_bytes = 0, values_bytes = 0;
     if (!product(matrix.rows, lanczos.max_iterations, basis_elements)
         || basis_elements > kMaxLanczosBasisElements
-        || !product(basis_elements, sizeof(double), basis_bytes)
-        || !product(matrix.rows, sizeof(double), vector_bytes))
+        || !product(matrix.rows, sizeof(double), vector_bytes)
+        || !product(matrix.rows + 1, sizeof(std::size_t), offsets_bytes)
+        || !product(matrix.nonzeros, sizeof(std::uint32_t), columns_bytes)
+        || !product(matrix.nonzeros, sizeof(double), values_bytes))
         return CudaStatus::resource_limit;
-    if (overlaps(eigenvector, vector_bytes, matrix.row_offsets,
-                 (matrix.rows + 1) * sizeof(std::size_t))
-        || overlaps(eigenvector, vector_bytes, matrix.column_indices,
-                    matrix.nonzeros * sizeof(std::uint32_t))
-        || overlaps(eigenvector, vector_bytes, matrix.values,
-                    matrix.nonzeros * sizeof(double)))
+    if (overlaps(eigenvector, vector_bytes, matrix.row_offsets, offsets_bytes)
+        || overlaps(eigenvector, vector_bytes, matrix.column_indices, columns_bytes)
+        || overlaps(eigenvector, vector_bytes, matrix.values, values_bytes))
         return CudaStatus::invalid_argument;
 
     std::unique_ptr<double[]> basis(new (std::nothrow) double[basis_elements]);
