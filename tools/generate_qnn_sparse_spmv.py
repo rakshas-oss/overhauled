@@ -65,8 +65,9 @@ def load_csr(path: Path):
         raise ValueError("invalid CSR endpoint offsets")
     if np.any(offsets[1:] < offsets[:-1]) or np.any(offsets < 0):
         raise ValueError("CSR row offsets must be monotonic")
-    if np.any(indices >= columns) or not np.all(np.isfinite(values)):
-        raise ValueError("CSR columns or values are invalid")
+    if (np.any(indices >= columns) or not np.all(np.isfinite(values))
+            or np.any(np.abs(values) > np.finfo(np.float32).max)):
+        raise ValueError("CSR columns or values are invalid for the float32 QNN graph")
     max_row = 0
     for row in range(rows):
         lo, hi = int(offsets[row]), int(offsets[row + 1])
