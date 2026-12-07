@@ -54,10 +54,15 @@ frames. It does not claim codec-specific H.264, H.265, Opus or AV1 RTP
 packetization. SRTP, RTSP, feedback-driven congestion control and HLS/DASH/CMAF
 muxing are not included. The codec is opt-in and does not add a broker opcode or scheduler hop. The
 separate `Overhauled::media_codec_adapter` target defines validated video
-surface and encoder-backend contracts with deterministic capability matching;
-it does not itself ship a concrete NVENC, VAAPI, D3D11 or CPU encoder. No
-implicit device-to-host copy is performed. See
-[media transport documentation](docs/MEDIA_TRANSPORT.md).
+surface and encoder-backend contracts with deterministic capability matching.
+An optional `ENABLE_NVENC=ON` backend supports H.264/H.265 encoding from
+caller-owned CUDA-device NV12/P010 surfaces; it uses bounded synchronous
+single-frame submission and copies the encoded access unit to host output
+storage without staging the input frame through host memory. It requires the
+CUDA toolkit/driver and NVIDIA Video Codec SDK. AV1, D3D11-native input,
+asynchronous multi-frame submission and codec-specific RTP packetizers remain
+out of scope. See [media transport](docs/MEDIA_TRANSPORT.md),
+[codec adapter](docs/MEDIA_CODEC_ADAPTER.md) and [NVENC backend](docs/NVENC_BACKEND.md).
 ## v1.16.0 distributed crawler coordination release
 
 The merged crawler-frontier implementation adds an opt-in Overhauled coordinator for YuKKi-OS workers:
