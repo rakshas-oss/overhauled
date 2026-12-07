@@ -107,10 +107,9 @@ struct EthosU85SparseSpmvExecutor::Impl {
     EthosU85DrmExecutor device;
     std::mutex mutex;
     std::vector<double> input_scratch;
-    std::vector<double> output_scratch;
     Impl(const std::string& bundle, const std::string& sidecar, const std::string& path)
         : manifest(load_manifest(sidecar)), device(bundle, path),
-          input_scratch(manifest.columns), output_scratch(manifest.rows) {
+          input_scratch(manifest.columns) {
         if (file_fingerprint(bundle) != manifest.bundle_fingerprint)
             throw std::runtime_error("Ethos-U bundle does not match CSR sidecar");
         if (device.input_elements() != manifest.columns ||
@@ -150,7 +149,7 @@ NpuSpmvStatus EthosU85SparseSpmvExecutor::execute(
         matrix.columns > std::numeric_limits<std::size_t>::max() -
                              (2U * matrix.rows))
         return NpuSpmvStatus::resource_limit;
-    const std::size_t host_elements = matrix.columns + 2U * matrix.rows;
+    const std::size_t host_elements = matrix.columns + matrix.rows;
     if (host_elements > std::numeric_limits<std::size_t>::max() / sizeof(double))
         return NpuSpmvStatus::resource_limit;
     const std::size_t host_bytes = host_elements * sizeof(double);
