@@ -1,0 +1,64 @@
+name: NVENC SDK Build Validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_nvenc_validation:
+        description: Set to "run" to use the dedicated self-hosted NVIDIA runner
+        required: true
+        type: choice
+        options:
+          - no
+          - run
+        default: no
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvenc-sdk-build-validation
+  cancel-in-progress: false
+
+jobs:
+  nvenc-sdk-build:
+    if: ${{ inputs.confirm_nvenc_validation == 'run' }}
+    name: Compile optional NVENC backend against NVIDIA SDK
+    runs-on: [self-hosted, linux, x64, nvenc]
+    timeout-minutes: 30
+    env:
+      NV_CODEC_SDK_ROOT: ${{ vars.NV_CODEC_SDK_ROOT }}
+    steps:
+      - name: Checkout Overhauled
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verify CUDA and Video Codec SDK installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v nvidia-smi
+          command -v nvcc
+          nvidia-smi
+          nvcc --version
+          test -n "$NV_CODEC_SDK_ROOT"
+          test -f "$NV_CODEC_SDK_ROOT/Interface/nvEncodeAPI.h" \\
+            || test -f "$NV_CODEC_SDK_ROOT/include/nvEncodeAPI.h"
+          echo "NVIDIA Video Codec SDK headers found under $NV_CODEC_SDK_ROOT"
+
+      - name: Configure with NVENC enabled
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-nvenc \\
+            -DCMAKE_BUILD_TYPE=Release \\
+            -DENABLE_CUDA=ON \\
+            -DENABLE_NVENC=ON \\
+            -DNV_CODEC_SDK_ROOT="$NV_CODEC_SDK_ROOT" \\
+            -DENABLE_TENSORRT=OFF \\
+            -DENABLE_NVLINK_HARDWARE_TESTS=OFF \\
+            -DBUILD_BROKER=OFF \\
+            -DBUILD_EXAMPLES=OFF \\
+            -DBUILD_TESTING=OFF
+
+      - name: Compile NVENC-enabled media adapter
+        run: cmake --build build-nvenc --target media_codec_adapter --parallel 2
