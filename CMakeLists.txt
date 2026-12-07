@@ -405,8 +405,16 @@ if(BUILD_BROKER)
     install(TARGETS broker_server RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
     if(ENABLE_ETHOSU_DRM)
-        target_sources(broker_service PRIVATE src/ethosu_u85_drm_executor.cpp)
+        target_sources(broker_service PRIVATE
+            src/ethosu_u85_drm_executor.cpp
+            src/ethosu_u85_sparse_spmv_executor.cpp)
+        target_link_libraries(broker_service PUBLIC Overhauled::math_fabric)
         target_compile_definitions(broker_server PRIVATE OVERHAULED_HAS_ETHOSU_DRM=1)
+        if(BUILD_TESTING)
+            add_executable(ethosu_u85_sparse_spmv_test tests/ethosu_u85_sparse_spmv_test.cpp)
+            target_link_libraries(ethosu_u85_sparse_spmv_test PRIVATE broker_service)
+            add_test(NAME ethosu_u85_sparse_spmv_test COMMAND ethosu_u85_sparse_spmv_test)
+        endif()
     endif()
 
     if(ENABLE_QNN)
