@@ -245,7 +245,7 @@ if(ENABLE_NVENC)
         HINTS "${NV_CODEC_SDK_ROOT}/Interface" "${NV_CODEC_SDK_ROOT}/include"
         ENV NV_CODEC_SDK_ROOT PATH_SUFFIXES Interface include REQUIRED)
     find_library(NVENC_LIBRARY NAMES nvidia-encode nvencodeapi nvencodeapi64
-        HINTS "${NV_CODEC_SDK_ROOT}/Lib/linux/x86_64" "${NV_CODEC_SDK_ROOT}/Lib/Windows/x64"
+        HINTS "${NV_CODEC_SDK_ROOT}/Lib/linux/stubs/x86_64" "${NV_CODEC_SDK_ROOT}/Lib/linux/x86_64" "${NV_CODEC_SDK_ROOT}/Lib/Windows/x64"
         REQUIRED)
     target_sources(media_codec_adapter PRIVATE src/nvenc_backend.cpp)
     target_include_directories(media_codec_adapter PRIVATE "${NVENC_INCLUDE_DIR}")
