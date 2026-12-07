@@ -49,6 +49,16 @@ struct NpuSpmvOptions {
 // output so caller memory is unchanged unless the executor succeeds.
 // This is an SpMV primitive, not yet a complete NPU Lanczos iteration: host
 // FP64 reductions, reorthogonalization and convergence remain authoritative.
+// Reusable-scratch overload for iterative solvers. The caller supplies
+// rows doubles of staging storage, disjoint from input, output and matrix
+// storage. This avoids a host allocation on every Lanczos iteration.
+NpuSpmvStatus csr_spmv_npu(
+    CsrMatrixView matrix, const double* input, std::size_t input_size,
+    double* output, std::size_t output_size,
+    double* staging, std::size_t staging_size,
+    NpuSpmvExecutor& executor, const NpuSpmvOptions& options = {},
+    const std::atomic_bool* cancellation = nullptr) noexcept;
+
 NpuSpmvStatus csr_spmv_npu(
     CsrMatrixView matrix, const double* input, std::size_t input_size,
     double* output, std::size_t output_size,
