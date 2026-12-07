@@ -186,7 +186,7 @@ def main() -> None:
         f"nonzeros={len(indices)}",
         f"padded_elements={padded_count}",
         f"fingerprint={fingerprint(rows, columns, offsets, indices, values)}",
-        f"validated_max_relative_error={max_error:.17g}",
+        f"calibration_max_relative_error={max_error:.17g}",
         f"max_abs_input={max_abs_input:.17g}",
     ]
     args.manifest.write_text("\n".join(manifest) + "\n", encoding="ascii")
