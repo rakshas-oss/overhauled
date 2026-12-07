@@ -60,7 +60,16 @@ jobs:
       - name: Run sparse tests
         run: |
           ctest --test-dir build-cuda --output-on-failure --timeout 90 \
-            -R '^sparse_(eigen|lanczos)(_cuda)?_test$'
+            -R '^sparse_(eigen|lanczos|fabric)(_cuda)?_test
+
+      - name: Report CUDA hardware availability
+        run: |
+          if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi; then
+            echo "A CUDA device is visible to this runner."
+          else
+            echo "No CUDA device is exposed; compile validation still ran and CUDA hardware tests may be skipped."
+          fi
+
 
       - name: Report CUDA hardware availability
         run: |
