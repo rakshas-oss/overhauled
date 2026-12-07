@@ -39,7 +39,7 @@ def fingerprint(rows: int, columns: int, offsets: np.ndarray,
 
 def load_csr(path: Path):
     with np.load(path, allow_pickle=False) as data:
-        offsets = np.asarray(data["row_offsets"], dtype=np.int64)
+        offsets = np.asarray(data["row_offsets"], dtype=np.int32)
         indices = np.asarray(data["column_indices"], dtype=np.uint32)
         values = np.asarray(data["values"], dtype=np.float64)
         rows = int(np.asarray(data["rows"]).item())
