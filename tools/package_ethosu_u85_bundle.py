@@ -31,8 +31,17 @@ def main():
     p.add_argument("--max-bundle-bytes", type=int, default=32 * 1024 * 1024)
     a = p.parse_args()
 
-    command = Path(a.command_stream).read_bytes()
-    regions = [Path(path).read_bytes() for path in a.region]
+    if a.max_bundle_bytes <= 0:
+        raise ValueError("--max-bundle-bytes must be positive")
+    command_path = Path(a.command_stream)
+    if command_path.stat().st_size > MAX_COMMAND_BYTES:
+        raise ValueError("command stream exceeds 64 MiB")
+    region_paths = [Path(path) for path in a.region]
+    if any(path.stat().st_size == 0 or path.stat().st_size > MAX_REGION_BYTES
+           for path in region_paths):
+        raise ValueError("region files must be nonempty and at most 256 MiB")
+    command = command_path.read_bytes()
+    regions = [path.read_bytes() for path in region_paths]
     if not command or len(command) > MAX_COMMAND_BYTES:
         raise ValueError("command stream must be nonempty and at most 64 MiB")
     if not 1 <= len(regions) <= MAX_REGIONS or any(
