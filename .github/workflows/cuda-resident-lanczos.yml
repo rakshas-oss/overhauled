@@ -49,7 +49,8 @@ jobs:
             -DENABLE_NVLINK_HARDWARE_TESTS=OFF \
             -DBUILD_BROKER=OFF \
             -DBUILD_EXAMPLES=OFF \
-            -DBUILD_TESTING=ON \\\n            -DBUILD_BENCHMARKS=ON
+            -DBUILD_TESTING=ON \\
+            -DBUILD_BENCHMARKS=ON
 
       - name: Build CPU reference and CUDA sparse targets
         run: |
