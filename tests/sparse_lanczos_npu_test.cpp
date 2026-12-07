@@ -36,18 +36,28 @@ int main() {
     double output[] = {-7.0, -7.0};
     const CsrMatrixView matrix{offsets, columns, values, 2, 2, 4};
     FakeNpu executor;
-    if (csr_spmv_npu(matrix, input, 2, output, 2, executor) != NpuSpmvStatus::ok
+    double staging[] = {0.0, 0.0};
+    if (csr_spmv_npu(matrix, input, 2, output, 2, staging, 2, executor)
+            != NpuSpmvStatus::ok
         || output[0] != 13.0 || output[1] != 19.0) return 1;
+
+    output[0] = output[1] = -7.0;
+    if (csr_spmv_npu(matrix, input, 2, output, 2, staging, 1, executor)
+            != NpuSpmvStatus::invalid_argument
+        || output[0] != -7.0 || output[1] != -7.0) return 2;
+
+    if (csr_spmv_npu(matrix, input, 2, staging, 2, staging, 2, executor)
+            != NpuSpmvStatus::invalid_argument) return 3;
 
     output[0] = output[1] = -7.0;
     executor.fail = true;
     if (csr_spmv_npu(matrix, input, 2, output, 2, executor) != NpuSpmvStatus::execution_error
-        || output[0] != -7.0 || output[1] != -7.0) return 2;
+        || output[0] != -7.0 || output[1] != -7.0) return 4;
 
     executor.fail = false;
     executor.enabled = false;
     if (csr_spmv_npu(matrix, input, 2, output, 2, executor) != NpuSpmvStatus::unavailable)
-        return 3;
+        return 5;
     std::cout << "sparse_lanczos_npu_test passed\n";
     return 0;
 }
