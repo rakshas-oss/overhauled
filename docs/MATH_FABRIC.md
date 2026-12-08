@@ -562,3 +562,34 @@ extraction, remote frontier execution, broker job submission, or accelerator
 execution. CUDA and multi-GPU solver benchmarks remain separate until a
 hardware-enabled workflow can verify physical devices and report actual
 backend telemetry. No automatic dispatch policy is introduced.
+
+
+## Crawler subsystem boundary
+
+Overhauled interoperates with three distinct YuKKi-OS systems without owning
+or merging their crawler lifecycles:
+
+- The **NUMA-aware crawler** owns crawler-side locality advice and page-buffer
+  placement evidence. Overhauled's broker payload-arena placement is a
+  separate allocation domain and does not attest to YuKKi page buffers,
+  Tokio tasks, WASM linear memory, datasets or accelerator memory.
+- The **production network-asset WASM HTTP crawler** owns URL policy, DNS
+  validation/pinning, robots enforcement, HTTP fetching, extraction and
+  worker-local optional WASM processing. Overhauled's opt-in
+  `crawl-fabric/1` service coordinates bounded URL metadata and leases only;
+  it does not fetch URLs or receive page bodies.
+- The **Chaos Crawler** owns structured observation meaning, Chaos scheduling
+  semantics and sparse workload preparation in YuKKi-OS. Overhauled Math
+  Fabric owns the supported numerical kernels and solver backends for
+  explicitly submitted, validated workloads.
+
+Do not route ordinary crawler fetching through the broker, use URL leases as
+numerical partition leases, or infer accelerator execution from a compiled
+target or requested backend. The hermetic Chaos Crawler benchmark currently
+validates the observation-to-CPU-eigenpair boundary; it does not claim live
+HTTP ingestion, remote numerical execution or physical GPU/NPU qualification.
+
+The detailed contract, ownership table, prohibited coupling, test strategy and
+recommended evolution sequence are maintained in
+[YuKKi crawler interoperability](YUKKI_CRAWLER_INTEROPERABILITY.md) and the
+[YuKKi-OS crawler systems boundary guide](https://github.com/rakshas-oss/YuKKi-OS/blob/main/docs/CRAWLER_SYSTEMS_BOUNDARIES.md).
