@@ -56,6 +56,11 @@ capability-described backend seam:
   `BUILD_BENCHMARKS=ON`.
 
 The CPU kernels are a synchronous host reference path. The v1.17.0 release established the CPU API and capability-described adapter seam; subsequent merged work adds opt-in CUDA sparse Lanczos and a bounded NPU SpMV execution contract with a Qualcomm QNN HTP adapter. These additions do not add a broker opcode, protocol field, hidden scheduler, worker pool or copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md), [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md) and [versioning](docs/VERSIONING.md).
+
+For the exact division between YuKKi-OS's NUMA-aware crawler, production
+network-asset WASM HTTP crawler and Chaos Crawler—and the limits of
+Overhauled's crawl-frontier and numerical roles—see [YuKKi crawler
+interoperability](docs/YUKKI_CRAWLER_INTEROPERABILITY.md).
 ## v1.18.0 media transport and codec adapter (published 2026-12-07 UTC)
 
 The published v1.18.0 release includes the standalone CPU-only
