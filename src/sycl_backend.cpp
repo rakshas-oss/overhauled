@@ -8,6 +8,13 @@
 #include <utility>
 
 namespace nvlink::math_fabric {
+namespace {
+bool supports_math_fabric_fp64(const sycl::device& device) noexcept {
+    return device.has(sycl::aspect::fp64)
+        && device.has(sycl::aspect::usm_device_allocations);
+}
+} // namespace
+
 namespace detail {
 struct SyclState {
     sycl::device device;
@@ -79,9 +86,13 @@ std::unique_ptr<SyclBackend> SyclBackend::create(int device_ordinal,
     if (device_ordinal < 0) return nullptr;
     try {
         const auto devices = sycl::device::get_devices(sycl::info::device_type::gpu);
-        if (static_cast<std::size_t>(device_ordinal) >= devices.size()) return nullptr;
+        std::vector<sycl::device> supported;
+        for (const auto& device : devices) {
+            if (supports_math_fabric_fp64(device)) supported.push_back(device);
+        }
+        if (static_cast<std::size_t>(device_ordinal) >= supported.size()) return nullptr;
         auto state = std::make_shared<detail::SyclState>(
-            devices[static_cast<std::size_t>(device_ordinal)], device_ordinal);
+            supported[static_cast<std::size_t>(device_ordinal)], device_ordinal);
         auto backend = std::unique_ptr<SyclBackend>(new SyclBackend(std::move(state)));
         status = Status::ok;
         return backend;
