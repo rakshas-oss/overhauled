@@ -84,6 +84,10 @@ SyclBackend& SyclBackend::operator=(SyclBackend&&) noexcept = default;
 
 std::unique_ptr<SyclBackend> SyclBackend::create(int device_ordinal,
                                                    Status& status) noexcept {
+    if (device_ordinal < 0) {
+        status = Status::backend_unavailable;
+        return nullptr;
+    }
     SyclPlacementRequest request;
     request.preferred_device_ordinal = device_ordinal;
     SyclPlacementResult result;
