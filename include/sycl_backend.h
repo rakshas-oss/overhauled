@@ -55,8 +55,8 @@ private:
     std::size_t bytes_{0};
 };
 
-// Optional DPC++/SYCL adapter. Device ordinals follow SYCL's all-device
-// enumeration and are local to this process. It deliberately exposes no
+// Optional DPC++/SYCL adapter. Device ordinals follow the filtered enumeration
+// of supported SYCL GPU devices and are local to this process. It deliberately exposes no
 // vendor-specific device assumptions or implicit host/device copies.
 class SyclBackend final : public Backend {
 public:
