@@ -221,5 +221,27 @@ int main() {
     assert(select_backend(backends, 2, request, selected) == Status::ok);
     assert(selected == &cpu);
 
+    // SYCL has a distinct backend identity but uses the generic accelerator
+    // memory domain. Selection remains capability-only and fails closed.
+    FakeBackend sycl({BackendKind::sycl, operation_bit(Operation::vector_add),
+                      scalar_type_bit(ScalarType::f64),
+                      memory_domain_bit(MemoryDomain::accelerator_device),
+                      1, false, true, false, false});
+    Backend* sycl_backends[] = {&cpu, &sycl};
+    BackendRequest sycl_request;
+    sycl_request.operation = Operation::vector_add;
+    sycl_request.scalar_type = ScalarType::f64;
+    sycl_request.required_memory_domains =
+        memory_domain_bit(MemoryDomain::accelerator_device);
+    sycl_request.prefer_kind = true;
+    sycl_request.preferred_kind = BackendKind::sycl;
+    sycl_request.require_preferred_kind = true;
+    assert(select_backend(sycl_backends, 2, sycl_request, selected) == Status::ok);
+    assert(selected == &sycl);
+    assert(selected->descriptor().kind == BackendKind::sycl);
+    sycl_request.required_memory_domains = memory_domain_bit(MemoryDomain::cuda_device);
+    assert(select_backend(sycl_backends, 2, sycl_request, selected) == Status::backend_unavailable);
+    assert(selected == nullptr); // CUDA memory is never reinterpreted as SYCL memory
+
     return 0;
 }
