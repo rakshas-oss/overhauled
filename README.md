@@ -698,3 +698,11 @@ The optional Qualcomm QNN HTP adapter is enabled only with ENABLE_QNN=ON on Wind
 The opt-in Linux Ethos-U85 adapter is implemented in `ethosu_u85_sparse_spmv_executor.h/.cpp`. It executes a Vela-compiled, matrix-specialized int8 SpMV graph through the mainline DRM backend and binds the graph to the exact canonical CSR matrix and bundle with a Y85CSR1 sidecar. The bounded bundle packer and manifest generator package artifacts and record operator-supplied calibration measurements; they do not compile the Vela graph or perform board calibration. The DRM-enabled Linux build and software-side conformance tests pass. Physical U85 execution, graph correctness, calibration quality and performance still require target-board validation.
 
 A full opt-in NPU-backed Lanczos solver is proposed in [PR #154](https://github.com/rakshas-oss/overhauled/pull/154). It routes each CSR SpMV through the selected NPU adapter while retaining deterministic initialization, FP64 alpha/beta reductions, two-pass reorthogonalization and the projected eigensolve on the host. It reuses caller-owned workspaces and recomputes the final Rayleigh quotient and residual with the CPU FP64 reference before reporting convergence. This final check prevents empirical quantization calibration from becoming the correctness authority. Physical U85/HTP execution and performance validation remain outstanding. See [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md) and [Ethos-U85 bundle format](docs/ETHOSU_U85_BUNDLE.md).
+
+
+The SYCL adapter also accepts YuKKi-OS placement hints for preferred device
+selection and minimum device-memory capacity. It reports device preference
+and NUMA placement separately; portable SYCL cannot verify host NUMA affinity,
+so advisory NUMA requests fall back and mandatory ones fail closed. This adds
+no broker or wire-protocol layer. See the
+[SYCL placement contract](docs/MATH_FABRIC.md#yukki-os-placement-hints-for-sycl).
