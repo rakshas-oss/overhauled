@@ -25,8 +25,8 @@ SyclBuffer::SyclBuffer(std::shared_ptr<detail::SyclState> state,
                        std::size_t bytes)
     : state_(std::move(state)), bytes_(bytes) {
     if (bytes_ != 0) {
-        data_ = static_cast<double*>(sycl::malloc_device(
-            bytes_, alignof(double), state_->device, state_->context));
+        data_ = static_cast<double*>(sycl::aligned_alloc_device(
+            alignof(double), bytes_, state_->device, state_->context));
         if (data_ == nullptr) throw std::bad_alloc();
     }
 }
@@ -97,7 +97,7 @@ std::unique_ptr<SyclBackend> SyclBackend::create(int device_ordinal,
     status = Status::backend_unavailable;
     if (device_ordinal < 0) return nullptr;
     try {
-        const auto devices = sycl::device::get_devices(sycl::info::device_type::all);
+        const auto devices = sycl::device::get_devices(sycl::info::device_type::gpu);
         if (static_cast<std::size_t>(device_ordinal) >= devices.size()) return nullptr;
         auto state = std::make_shared<detail::SyclState>(
             devices[static_cast<std::size_t>(device_ordinal)], device_ordinal);
