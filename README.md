@@ -55,6 +55,14 @@ capability-described backend seam:
   An opt-in standalone CPU microbenchmark is built only with
   `BUILD_BENCHMARKS=ON`.
 
+The Math Fabric backend contract now reserves a distinct **SYCL** backend
+identity for architecture-agnostic heterogeneous execution. SYCL does not
+replace CUDA or the independent QNN/Ethos-U85 adapters. This is contract and
+selection coverage only; it does not claim a compiled SYCL runtime adapter or
+physical device support. YuKKi-OS remains responsible for topology- and
+workload-aware placement hints, while Overhauled validates capabilities and
+executes locally. See [the SYCL integration boundary](docs/MATH_FABRIC.md#architecture-neutral-sycl-integration-boundary).
+
 The CPU kernels are a synchronous host reference path. The v1.17.0 release established the CPU API and capability-described adapter seam; subsequent merged work adds opt-in CUDA sparse Lanczos and a bounded NPU SpMV execution contract with a Qualcomm QNN HTP adapter. These additions do not add a broker opcode, protocol field, hidden scheduler, worker pool or copy-first data path. See [Math Fabric](docs/MATH_FABRIC.md), [NPU sparse Lanczos](docs/NPU_SPARSE_LANCZOS.md) and [versioning](docs/VERSIONING.md).
 
 For the exact division between YuKKi-OS's NUMA-aware crawler, production
