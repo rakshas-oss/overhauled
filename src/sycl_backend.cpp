@@ -4,8 +4,8 @@
 #include <sycl/sycl.hpp>
 
 #include <limits>
+#include <new>
 #include <utility>
-#include <vector>
 
 namespace nvlink::math_fabric {
 namespace detail {
@@ -35,25 +35,6 @@ SyclBuffer::~SyclBuffer() {
     if (data_ != nullptr && state_) {
         try { sycl::free(data_, state_->context); } catch (...) {}
     }
-}
-
-SyclBuffer::SyclBuffer(SyclBuffer&& other) noexcept
-    : state_(std::move(other.state_)), data_(other.data_), bytes_(other.bytes_) {
-    other.data_ = nullptr;
-    other.bytes_ = 0;
-}
-
-SyclBuffer& SyclBuffer::operator=(SyclBuffer&& other) noexcept {
-    if (this == &other) return *this;
-    if (data_ != nullptr && state_) {
-        try { sycl::free(data_, state_->context); } catch (...) {}
-    }
-    state_ = std::move(other.state_);
-    data_ = other.data_;
-    bytes_ = other.bytes_;
-    other.data_ = nullptr;
-    other.bytes_ = 0;
-    return *this;
 }
 
 BufferView SyclBuffer::view() noexcept {
@@ -169,6 +150,19 @@ Status SyclBackend::execute(const Invocation& invocation) noexcept {
     const auto* lhs = reinterpret_cast<const double*>(invocation.inputs[0].native_handle);
     const auto* rhs = reinterpret_cast<const double*>(invocation.inputs[1].native_handle);
     auto* output = reinterpret_cast<double*>(invocation.output->native_handle);
+    const auto out_address = reinterpret_cast<std::uintptr_t>(output);
+    const auto lhs_address = reinterpret_cast<std::uintptr_t>(lhs);
+    const auto rhs_address = reinterpret_cast<std::uintptr_t>(rhs);
+    if (required > std::numeric_limits<std::uintptr_t>::max() - out_address
+        || required > std::numeric_limits<std::uintptr_t>::max() - lhs_address
+        || required > std::numeric_limits<std::uintptr_t>::max() - rhs_address)
+        return Status::invalid_argument;
+    const auto overlaps = [required](std::uintptr_t a, std::uintptr_t b) {
+        return a < b + required && b < a + required;
+    };
+    if ((output != lhs && overlaps(out_address, lhs_address))
+        || (output != rhs && overlaps(out_address, rhs_address)))
+        return Status::invalid_argument;
     if (count == 0) return Status::ok;
     try {
         state_->queue.submit([&](sycl::handler& handler) {
