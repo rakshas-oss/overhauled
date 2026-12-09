@@ -36,6 +36,34 @@ must honor the descriptors' lifetime and memory-domain contracts. Mixed
 host/device or peer-memory operations are advertised explicitly rather than
 assumed.
 
+### Architecture-neutral SYCL integration boundary
+
+SYCL is represented as a distinct backend identity in the capability contract.
+It is not a vendor identity: an initialized SYCL adapter must report the
+operations, scalar types, memory domains, alignment, asynchronous behavior and
+peer-memory features it can actually execute on its selected device. Device
+selection and queue/context construction belong to that adapter's initialization
+path, not to the generic backend selector.
+
+The initial contract reuses the generic `accelerator_device` memory domain.
+A SYCL USM allocation must not be treated as CUDA device memory, and a CUDA
+allocation must not be treated as SYCL memory. Adapters must reject unsupported
+native handles and domains. The generic selector does not infer interoperability
+from a shared physical device or vendor.
+
+YuKKi-OS remains the source of system-level placement context: device inventory,
+NUMA topology, workload locality, memory policy and queue-pressure hints.
+Overhauled validates those hints against its local SYCL device capabilities and
+executes directly on the selected backend. Placement hints are advisory unless
+the platform adapter can verify enforcement; telemetry must distinguish
+honored, rejected and fallback placement. This boundary adds no broker hop,
+wire-protocol field, or scheduler inside Math Fabric.
+
+This contract addition does not itself provide a SYCL runtime adapter or claim
+that a SYCL device is available. Hardware execution is only claimed once an
+optional adapter, its runtime initialization, and device-backed conformance
+tests are integrated. CUDA, QNN HTP and Ethos-U85 paths remain independent.
+
 The backend interface is an extension seam in this change, not a claim that
 CUDA, TensorRT, QNN, Ethos-U85, or WASM adapters are already implemented.
 Only register adapters that exist, are initialized, and can truthfully report

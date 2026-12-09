@@ -36,7 +36,8 @@ struct MatrixView {
 // These descriptors are non-owning. lifetime_owner documents the object that
 // keeps storage alive; native_handle is opaque to Math Fabric. No mapping,
 // staging, allocation, or copy is implied by describing a buffer.
-enum class BackendKind : std::uint8_t { cpu, cuda, tensorrt, qnn, ethos_u85, wasm, custom };
+// SYCL is a distinct execution backend; vendor/device identity remains a runtime capability.
+enum class BackendKind : std::uint8_t { cpu, cuda, sycl, tensorrt, qnn, ethos_u85, wasm, custom };
 enum class Operation : std::uint8_t {
     vector_add, vector_subtract, hadamard, vector_scale, dot, norm_l2, matmul, custom
 };
