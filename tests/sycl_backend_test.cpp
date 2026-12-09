@@ -55,6 +55,29 @@ int main() {
     for (std::size_t i = 0; i < count; ++i)
         assert(std::fabs(actual[i] - expected[i]) < 1e-12);
 
+    // YuKKi-OS NUMA intent must be reported as fallback, never honored,
+    // because portable SYCL does not expose a standard device-to-NUMA map.
+    nvlink::math_fabric::SyclPlacementRequest placement;
+    placement.preferred_device_ordinal = backend->device_ordinal();
+    placement.preferred_numa_node = 0;
+    nvlink::math_fabric::SyclPlacementResult placement_result;
+    auto placed = SyclBackend::create_for_placement(
+        placement, placement_result, status);
+    assert(placed && status == Status::ok);
+    assert(placement_result.device_preference
+           == nvlink::math_fabric::PlacementOutcome::honored);
+    assert(placement_result.numa_placement
+           == nvlink::math_fabric::PlacementOutcome::fallback);
+    assert(placement_result.selected_device_ordinal == backend->device_ordinal());
+
+    placement.require_numa_node = true;
+    auto rejected = SyclBackend::create_for_placement(
+        placement, placement_result, status);
+    assert(!rejected);
+    assert(status == Status::backend_unavailable);
+    assert(placement_result.numa_placement
+           == nvlink::math_fabric::PlacementOutcome::rejected);
+
     // A buffer from another device ordinal must not be accepted.
     result.device_ordinal = backend->device_ordinal() + 1;
     assert(backend->execute(invocation) == Status::invalid_argument);
