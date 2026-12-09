@@ -16,8 +16,8 @@ namespace detail { struct SyclState; }
 class SyclBuffer final {
 public:
     ~SyclBuffer();
-    SyclBuffer(SyclBuffer&&) noexcept;
-    SyclBuffer& operator=(SyclBuffer&&) noexcept;
+    SyclBuffer(SyclBuffer&&) = delete;
+    SyclBuffer& operator=(SyclBuffer&&) = delete;
     SyclBuffer(const SyclBuffer&) = delete;
     SyclBuffer& operator=(const SyclBuffer&) = delete;
 
