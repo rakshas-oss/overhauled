@@ -648,8 +648,52 @@ ctest --test-dir build-sycl -R '^sycl_backend_test$' --output-on-failure
 
 The device test skips with code 77 when no SYCL GPU is present. A passing test
 validates execution on the discovered device, not cross-vendor coverage or
-performance parity. CSR SpMV, reductions, Lanczos integration, CPU SYCL
-devices, oneMath, and YuKKi-OS placement-hint consumption are not claimed by
-this first adapter. YuKKi-OS remains the authority for system topology and
-workload placement; that integration follows only after the runtime's device
-and memory contracts are stable.
+performance parity. CSR SpMV, reductions, Lanczos integration, CPU SYCL devices and oneMath
+are not claimed by this first adapter. The local YuKKi-OS placement-hint
+contract is described below; it does not automatically connect a remote
+scheduler or broker to this backend.
+
+
+## YuKKi-OS placement hints for SYCL
+
+The SYCL adapter accepts a local `SyclPlacementRequest` so YuKKi-OS can pass
+an optional preferred SYCL device ordinal, a preferred host NUMA node, and a
+minimum total device-memory capacity requirement. The adapter filters to
+devices that support the FP64 vector kernel and device USM, then checks the
+reported total device-memory capacity before selecting a device. This is a
+capacity check, not a claim about currently free VRAM.
+
+Device preference reports `honored` only when the requested ordinal is
+eligible and selected; otherwise the adapter reports `fallback`. A missing
+preference is not represented as honored. The selected ordinal and reported
+total memory are returned as telemetry.
+
+Portable SYCL does not standardize mapping an accelerator to a host NUMA node
+or enforcing host-memory affinity. Therefore a preferred NUMA node is always
+reported as `fallback` by this adapter, and a mandatory NUMA request is
+rejected with `backend_unavailable`. YuKKi-OS must preserve these outcomes;
+it must not translate a successful device selection into an honored NUMA
+placement. A future platform-specific extension may improve this only when it
+can verify the actual device/host-memory relationship.
+
+This is a direct local API, not a broker hop, scheduler, or wire-protocol
+extension. It does not add hidden queue-pressure estimates or claim free-memory
+telemetry. The existing CUDA and NPU paths are unaffected.
+
+
+## Separation from brokered WASM execution
+
+The optional SYCL backend does not replace, intercept, or become a dependency
+of brokered WASM execution. `broker_service` continues to own the authenticated
+WASM handoff receiver, bounded handoff executor, Wasmtime composition runtime,
+and worker supervision when their respective build options are enabled.
+`math_fabric` owns the optional SYCL device backend. The SYCL placement API is
+a local backend-selection contract; it does not add SYCL types to the WASM
+ABI, alter WSM1/BRK2 framing, route guest linear memory into device USM, or
+change broker worker admission.
+
+A WASM module therefore continues to execute through its existing Wasmtime
+runtime and broker supervision path regardless of whether SYCL is disabled.
+A future WASM-to-SYCL compute bridge would require an explicit guest ABI,
+buffer ownership/lifetime rules, cancellation and quota integration, and
+conformance tests; it is not implied by enabling `ENABLE_SYCL`.
