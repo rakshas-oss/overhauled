@@ -233,6 +233,7 @@ int main() {
     sycl_request.scalar_type = ScalarType::f64;
     sycl_request.required_memory_domains =
         memory_domain_bit(MemoryDomain::accelerator_device);
+    sycl_request.provided_alignment = alignof(double);
     sycl_request.prefer_kind = true;
     sycl_request.preferred_kind = BackendKind::sycl;
     sycl_request.require_preferred_kind = true;
