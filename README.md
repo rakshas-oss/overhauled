@@ -55,6 +55,13 @@ capability-described backend seam:
   An opt-in standalone CPU microbenchmark is built only with
   `BUILD_BENCHMARKS=ON`.
 
+The optional DPC++/SYCL runtime adapter now provides vendor-neutral SYCL GPU
+discovery, context-local device USM buffers and an FP64 vector-add execution
+slice. It is disabled by default and does not replace native CUDA or independent
+QNN/Ethos-U85 adapters. The first device test validates actual SYCL execution
+when a compatible GPU is available; CSR SpMV and YuKKi-OS placement integration
+remain follow-up work.
+
 The Math Fabric backend contract now reserves a distinct **SYCL** backend
 identity for architecture-agnostic heterogeneous execution. SYCL does not
 replace CUDA or the independent QNN/Ethos-U85 adapters. This is contract and
