@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <memory>
 
+#if defined(OVERHAULED_HAS_SYCL)
+
 namespace nvlink::math_fabric {
 
 namespace detail { struct SyclState; }
@@ -60,3 +62,5 @@ private:
 };
 
 } // namespace nvlink::math_fabric
+
+#endif // OVERHAULED_HAS_SYCL
