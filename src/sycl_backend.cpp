@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: MIT
+#include "sycl_backend.h"
+
+#include <sycl/sycl.hpp>
+
+#include <limits>
+#include <utility>
+#include <vector>
+
+namespace nvlink::math_fabric {
+namespace detail {
+struct SyclState {
+    sycl::device device;
+    sycl::context context;
+    sycl::queue queue;
+    int ordinal;
+
+    SyclState(sycl::device selected, int index)
+        : device(std::move(selected)), context(device), queue(context, device),
+          ordinal(index) {}
+};
+} // namespace detail
+
+SyclBuffer::SyclBuffer(std::shared_ptr<detail::SyclState> state,
+                       std::size_t bytes)
+    : state_(std::move(state)), bytes_(bytes) {
+    if (bytes_ != 0) {
+        data_ = static_cast<double*>(sycl::malloc_device(
+            bytes_, alignof(double), state_->device, state_->context));
+        if (data_ == nullptr) throw std::bad_alloc();
+    }
+}
+
+SyclBuffer::~SyclBuffer() {
+    if (data_ != nullptr && state_) {
+        try { sycl::free(data_, state_->context); } catch (...) {}
+    }
+}
+
+SyclBuffer::SyclBuffer(SyclBuffer&& other) noexcept
+    : state_(std::move(other.state_)), data_(other.data_), bytes_(other.bytes_) {
+    other.data_ = nullptr;
+    other.bytes_ = 0;
+}
+
+SyclBuffer& SyclBuffer::operator=(SyclBuffer&& other) noexcept {
+    if (this == &other) return *this;
+    if (data_ != nullptr && state_) {
+        try { sycl::free(data_, state_->context); } catch (...) {}
+    }
+    state_ = std::move(other.state_);
+    data_ = other.data_;
+    bytes_ = other.bytes_;
+    other.data_ = nullptr;
+    other.bytes_ = 0;
+    return *this;
+}
+
+BufferView SyclBuffer::view() noexcept {
+    return {nullptr, reinterpret_cast<std::uintptr_t>(data_), bytes_,
+            alignof(double), MemoryDomain::accelerator_device,
+            state_ ? state_->ordinal : -1, this};
+}
+
+Status SyclBuffer::write(const void* source, std::size_t bytes) noexcept {
+    if (!state_ || (bytes != 0 && source == nullptr) || bytes > bytes_)
+        return Status::invalid_argument;
+    try {
+        if (bytes != 0) state_->queue.memcpy(data_, source, bytes).wait_and_throw();
+        return Status::ok;
+    } catch (...) {
+        return Status::backend_unavailable;
+    }
+}
+
+Status SyclBuffer::read(void* destination, std::size_t bytes) noexcept {
+    if (!state_ || (bytes != 0 && destination == nullptr) || bytes > bytes_)
+        return Status::invalid_argument;
+    try {
+        if (bytes != 0) state_->queue.memcpy(destination, data_, bytes).wait_and_throw();
+        return Status::ok;
+    } catch (...) {
+        return Status::backend_unavailable;
+    }
+}
+
+std::size_t SyclBuffer::size_bytes() const noexcept { return bytes_; }
+
+SyclBackend::SyclBackend(std::shared_ptr<detail::SyclState> state)
+    : state_(std::move(state)) {}
+SyclBackend::~SyclBackend() = default;
+SyclBackend::SyclBackend(SyclBackend&&) noexcept = default;
+SyclBackend& SyclBackend::operator=(SyclBackend&&) noexcept = default;
+
+std::unique_ptr<SyclBackend> SyclBackend::create(int device_ordinal,
+                                                   Status& status) noexcept {
+    status = Status::backend_unavailable;
+    if (device_ordinal < 0) return nullptr;
+    try {
+        const auto devices = sycl::device::get_devices(sycl::info::device_type::all);
+        if (static_cast<std::size_t>(device_ordinal) >= devices.size()) return nullptr;
+        auto state = std::make_shared<detail::SyclState>(
+            devices[static_cast<std::size_t>(device_ordinal)], device_ordinal);
+        auto backend = std::unique_ptr<SyclBackend>(new SyclBackend(std::move(state)));
+        status = Status::ok;
+        return backend;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+int SyclBackend::device_count() noexcept {
+    try {
+        const auto count = sycl::device::get_devices(sycl::info::device_type::all).size();
+        return count > static_cast<std::size_t>(std::numeric_limits<int>::max())
+            ? std::numeric_limits<int>::max() : static_cast<int>(count);
+    } catch (...) {
+        return 0;
+    }
+}
+
+BackendDescriptor SyclBackend::descriptor() const noexcept {
+    return {BackendKind::sycl, operation_bit(Operation::vector_add),
+            scalar_type_bit(ScalarType::f64),
+            memory_domain_bit(MemoryDomain::accelerator_device),
+            alignof(double), false, false, false, false};
+}
+
+std::unique_ptr<SyclBuffer> SyclBackend::allocate(std::size_t bytes) noexcept {
+    if (!state_ || bytes == 0 || bytes % sizeof(double) != 0) return nullptr;
+    try { return std::unique_ptr<SyclBuffer>(new SyclBuffer(state_, bytes)); }
+    catch (...) { return nullptr; }
+}
+
+int SyclBackend::device_ordinal() const noexcept {
+    return state_ ? state_->ordinal : -1;
+}
+
+Status SyclBackend::execute(const Invocation& invocation) noexcept {
+    if (!state_ || invocation.operation != Operation::vector_add
+        || invocation.scalar_type != ScalarType::f64
+        || invocation.input_count != 2 || invocation.inputs == nullptr
+        || invocation.output == nullptr || invocation.dimensions == nullptr
+        || invocation.dimension_count != 1)
+        return Status::invalid_argument;
+
+    const std::size_t count = invocation.dimensions[0];
+    if (count > std::numeric_limits<std::size_t>::max() / sizeof(double))
+        return Status::invalid_argument;
+    const std::size_t required = count * sizeof(double);
+    const auto valid = [this, required](const BufferView& view) {
+        if (view.domain != MemoryDomain::accelerator_device
+            || view.device_ordinal != state_->ordinal
+            || view.native_handle == 0 || view.bytes < required
+            || view.alignment < alignof(double)
+            || view.native_handle % alignof(double) != 0)
+            return false;
+        try {
+            const auto* pointer = reinterpret_cast<const void*>(view.native_handle);
+            return sycl::get_pointer_type(pointer, state_->context)
+                == sycl::usm::alloc::device;
+        } catch (...) { return false; }
+    };
+
+    if (!valid(invocation.inputs[0]) || !valid(invocation.inputs[1])
+        || !valid(*invocation.output))
+        return Status::invalid_argument;
+
+    const auto* lhs = reinterpret_cast<const double*>(invocation.inputs[0].native_handle);
+    const auto* rhs = reinterpret_cast<const double*>(invocation.inputs[1].native_handle);
+    auto* output = reinterpret_cast<double*>(invocation.output->native_handle);
+    if (count == 0) return Status::ok;
+    try {
+        state_->queue.submit([&](sycl::handler& handler) {
+            handler.parallel_for(sycl::range<1>(count), [=](sycl::id<1> index) {
+                const auto i = index[0];
+                output[i] = lhs[i] + rhs[i];
+            });
+        }).wait_and_throw();
+        return Status::ok;
+    } catch (...) {
+        return Status::backend_unavailable;
+    }
+}
+
+} // namespace nvlink::math_fabric
