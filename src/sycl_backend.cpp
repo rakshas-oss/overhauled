@@ -132,7 +132,8 @@ Status SyclBackend::execute(const Invocation& invocation) noexcept {
     const auto valid = [this, required](const BufferView& view) {
         if (view.domain != MemoryDomain::accelerator_device
             || view.device_ordinal != state_->ordinal
-            || view.native_handle == 0 || view.bytes < required
+            || view.native_handle == 0 || view.lifetime_owner == nullptr
+            || view.bytes < required
             || view.alignment < alignof(double)
             || view.native_handle % alignof(double) != 0)
             return false;
