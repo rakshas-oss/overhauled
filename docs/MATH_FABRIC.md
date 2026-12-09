@@ -653,3 +653,30 @@ devices, oneMath, and YuKKi-OS placement-hint consumption are not claimed by
 this first adapter. YuKKi-OS remains the authority for system topology and
 workload placement; that integration follows only after the runtime's device
 and memory contracts are stable.
+
+
+## YuKKi-OS placement hints for SYCL
+
+The SYCL adapter accepts a local `SyclPlacementRequest` so YuKKi-OS can pass
+an optional preferred SYCL device ordinal, a preferred host NUMA node, and a
+minimum total device-memory capacity requirement. The adapter filters to
+devices that support the FP64 vector kernel and device USM, then checks the
+reported total device-memory capacity before selecting a device. This is a
+capacity check, not a claim about currently free VRAM.
+
+Device preference reports `honored` only when the requested ordinal is
+eligible and selected; otherwise the adapter reports `fallback`. A missing
+preference is not represented as honored. The selected ordinal and reported
+total memory are returned as telemetry.
+
+Portable SYCL does not standardize mapping an accelerator to a host NUMA node
+or enforcing host-memory affinity. Therefore a preferred NUMA node is always
+reported as `fallback` by this adapter, and a mandatory NUMA request is
+rejected with `backend_unavailable`. YuKKi-OS must preserve these outcomes;
+it must not translate a successful device selection into an honored NUMA
+placement. A future platform-specific extension may improve this only when it
+can verify the actual device/host-memory relationship.
+
+This is a direct local API, not a broker hop, scheduler, or wire-protocol
+extension. It does not add hidden queue-pressure estimates or claim free-memory
+telemetry. The existing CUDA and NPU paths are unaffected.
