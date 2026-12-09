@@ -3,6 +3,7 @@
 
 #include <sycl/sycl.hpp>
 
+#include <algorithm>
 #include <limits>
 #include <new>
 #include <utility>
@@ -83,18 +84,70 @@ SyclBackend& SyclBackend::operator=(SyclBackend&&) noexcept = default;
 
 std::unique_ptr<SyclBackend> SyclBackend::create(int device_ordinal,
                                                    Status& status) noexcept {
+    SyclPlacementRequest request;
+    request.preferred_device_ordinal = device_ordinal;
+    SyclPlacementResult result;
+    return create_for_placement(request, result, status);
+}
+
+std::unique_ptr<SyclBackend> SyclBackend::create_for_placement(
+    const SyclPlacementRequest& request, SyclPlacementResult& result,
+    Status& status) noexcept {
+    result = {};
     status = Status::backend_unavailable;
-    if (device_ordinal < 0) return nullptr;
+    if (request.preferred_device_ordinal < -1
+        || request.preferred_numa_node < -1) {
+        status = Status::invalid_argument;
+        result.device_preference = PlacementOutcome::rejected;
+        result.numa_placement = PlacementOutcome::rejected;
+        return nullptr;
+    }
+    // The portable SYCL API exposes no standard mapping from a device to a
+    // host NUMA node. Do not turn an advisory hint into a false guarantee.
+    if (request.preferred_numa_node >= 0) {
+        result.numa_placement = request.require_numa_node
+            ? PlacementOutcome::rejected : PlacementOutcome::fallback;
+        if (request.require_numa_node) {
+            status = Status::backend_unavailable;
+            return nullptr;
+        }
+    } else {
+        result.numa_placement = PlacementOutcome::fallback;
+    }
     try {
         const auto devices = sycl::device::get_devices(sycl::info::device_type::gpu);
         std::vector<sycl::device> supported;
         for (const auto& device : devices) {
             if (supports_math_fabric_fp64(device)) supported.push_back(device);
         }
-        if (static_cast<std::size_t>(device_ordinal) >= supported.size()) return nullptr;
+        std::vector<std::size_t> eligible;
+        for (std::size_t i = 0; i < supported.size(); ++i) {
+            const auto memory = supported[i].get_info<sycl::info::device::global_mem_size>();
+            if (memory >= request.minimum_total_device_memory_bytes)
+                eligible.push_back(i);
+        }
+        if (eligible.empty()) return nullptr;
+
+        std::size_t selected = eligible.front();
+        if (request.preferred_device_ordinal >= 0) {
+            const auto preferred = static_cast<std::size_t>(request.preferred_device_ordinal);
+            const auto found = std::find(eligible.begin(), eligible.end(), preferred);
+            if (found != eligible.end()) {
+                selected = preferred;
+                result.device_preference = PlacementOutcome::honored;
+            } else {
+                result.device_preference = PlacementOutcome::fallback;
+            }
+        } else {
+            result.device_preference = PlacementOutcome::fallback;
+        }
         auto state = std::make_shared<detail::SyclState>(
-            supported[static_cast<std::size_t>(device_ordinal)], device_ordinal);
-        auto backend = std::unique_ptr<SyclBackend>(new SyclBackend(std::move(state)));
+            supported[selected], static_cast<int>(selected));
+        result.selected_device_ordinal = static_cast<int>(selected);
+        result.selected_device_total_memory_bytes =
+            supported[selected].get_info<sycl::info::device::global_mem_size>();
+        auto backend = std::unique_ptr<SyclBackend>(
+            new SyclBackend(std::move(state)));
         status = Status::ok;
         return backend;
     } catch (...) {
@@ -104,7 +157,10 @@ std::unique_ptr<SyclBackend> SyclBackend::create(int device_ordinal,
 
 int SyclBackend::device_count() noexcept {
     try {
-        const auto count = sycl::device::get_devices(sycl::info::device_type::all).size();
+        const auto devices = sycl::device::get_devices(sycl::info::device_type::gpu);
+        std::size_t count = 0;
+        for (const auto& device : devices)
+            if (supports_math_fabric_fp64(device)) ++count;
         return count > static_cast<std::size_t>(std::numeric_limits<int>::max())
             ? std::numeric_limits<int>::max() : static_cast<int>(count);
     } catch (...) {
