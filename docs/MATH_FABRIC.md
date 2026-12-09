@@ -621,3 +621,35 @@ The detailed contract, ownership table, prohibited coupling, test strategy and
 recommended evolution sequence are maintained in
 [YuKKi crawler interoperability](YUKKI_CRAWLER_INTEROPERABILITY.md) and the
 [YuKKi-OS crawler systems boundary guide](https://github.com/rakshas-oss/YuKKi-OS/blob/main/docs/CRAWLER_SYSTEMS_BOUNDARIES.md).
+
+
+## Optional SYCL runtime adapter
+
+The optional DPC++/SYCL adapter is enabled with `-DENABLE_SYCL=ON` using a
+C++ compiler/linker that supports `-fsycl` (for example Intel oneAPI DPC++).
+It is off by default and is not required by CPU-only, CUDA, QNN HTP or
+Ethos-U85 builds.
+
+The first runtime slice enumerates SYCL GPU devices without vendor matching,
+creates a context-local queue, allocates device USM through an owning
+`SyclBuffer`, and implements FP64 vector addition. Buffers expose opaque
+native handles and an explicit owner token; callers must keep each buffer
+alive through execution. Transfers are explicit through the buffer's
+`write` and `read` methods. The invocation path does not stage host pointers,
+create a broker hop, or silently reinterpret CUDA allocations as SYCL USM.
+
+Build and test with:
+
+```sh
+cmake -S . -B build-sycl -DENABLE_SYCL=ON -DENABLE_CUDA=OFF -DBUILD_TESTING=ON
+cmake --build build-sycl --target sycl_backend_test
+ctest --test-dir build-sycl -R '^sycl_backend_test$' --output-on-failure
+```
+
+The device test skips with code 77 when no SYCL GPU is present. A passing test
+validates execution on the discovered device, not cross-vendor coverage or
+performance parity. CSR SpMV, reductions, Lanczos integration, CPU SYCL
+devices, oneMath, and YuKKi-OS placement-hint consumption are not claimed by
+this first adapter. YuKKi-OS remains the authority for system topology and
+workload placement; that integration follows only after the runtime's device
+and memory contracts are stable.

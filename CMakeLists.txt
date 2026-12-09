@@ -11,6 +11,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ENABLE_CUDA "Enable CUDA acceleration when a CUDA compiler/toolkit is available" ON)
+option(ENABLE_SYCL "Enable the optional DPC++/SYCL Math Fabric backend" OFF)
 option(ENABLE_NVENC "Enable the optional NVIDIA NVENC media encoder backend" OFF)
 set(NV_CODEC_SDK_ROOT "" CACHE PATH "NVIDIA Video Codec SDK root (contains Interface/nvEncodeAPI.h)")
 option(ENABLE_NVLINK_HARDWARE_TESTS "Build opt-in tests that require real CUDA GPUs connected by NVLink" OFF)
@@ -114,6 +115,22 @@ target_include_directories(math_fabric PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(math_fabric PUBLIC multivariate_stats)
 
+if(ENABLE_SYCL)
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag("-fsycl" HAS_DPCPP_SYCL_FLAG)
+    if(NOT HAS_DPCPP_SYCL_FLAG)
+        message(FATAL_ERROR
+            "ENABLE_SYCL=ON requires a C++ compiler and linker supporting -fsycl (for example Intel oneAPI DPC++).")
+    endif()
+    target_sources(math_fabric PRIVATE src/sycl_backend.cpp)
+    target_compile_options(math_fabric PRIVATE -fsycl)
+    target_link_options(math_fabric PUBLIC -fsycl)
+    target_compile_definitions(math_fabric PUBLIC OVERHAULED_HAS_SYCL=1)
+    message(STATUS "Optional DPC++/SYCL Math Fabric backend enabled")
+else()
+    message(STATUS "SYCL support disabled; CPU/CUDA/NPU backend configuration is unchanged")
+endif()
+
 if(ENABLE_QNN)
     target_sources(math_fabric PRIVATE src/qnn_sparse_spmv_executor.cpp)
     target_include_directories(math_fabric PRIVATE ${ONNXRUNTIME_QNN_INCLUDE_DIR})
@@ -149,6 +166,16 @@ if(BUILD_TESTING)
     add_executable(math_fabric_test tests/math_fabric_test.cpp)
     target_link_libraries(math_fabric_test PRIVATE Overhauled::math_fabric)
     add_test(NAME math_fabric_test COMMAND math_fabric_test)
+
+    if(ENABLE_SYCL)
+        add_executable(sycl_backend_test tests/sycl_backend_test.cpp)
+        target_link_libraries(sycl_backend_test PRIVATE Overhauled::math_fabric)
+        add_test(NAME sycl_backend_test COMMAND sycl_backend_test)
+        set_tests_properties(sycl_backend_test PROPERTIES
+            SKIP_RETURN_CODE 77
+            LABELS "sycl;accelerator"
+            TIMEOUT 30)
+    endif()
 
     add_executable(sparse_eigen_test tests/sparse_eigen_test.cpp)
     target_link_libraries(sparse_eigen_test PRIVATE Overhauled::math_fabric)
@@ -642,4 +669,4 @@ if(UNIX AND NOT APPLE)
 endif()
 include(CPack)
 
-message(STATUS "Build summary: HAS_CUDA=${HAS_CUDA}, HAS_CUBLAS=${HAS_CUBLAS}, HAS_TENSORRT=${HAS_TENSORRT}, ENABLE_NVENC=${ENABLE_NVENC}, BUILD_BROKER=${BUILD_BROKER}, ENABLE_CRAWL_FRONTIER_HTTP=${ENABLE_CRAWL_FRONTIER_HTTP}")
+message(STATUS "Build summary: HAS_CUDA=${HAS_CUDA}, HAS_CUBLAS=${HAS_CUBLAS}, HAS_TENSORRT=${HAS_TENSORRT}, ENABLE_NVENC=${ENABLE_NVENC}, ENABLE_SYCL=${ENABLE_SYCL}, BUILD_BROKER=${BUILD_BROKER}, ENABLE_CRAWL_FRONTIER_HTTP=${ENABLE_CRAWL_FRONTIER_HTTP}")
