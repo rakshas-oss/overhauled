@@ -6,6 +6,7 @@
 #include <limits>
 #include <mutex>
 #include <string>
+#include <stdexcept>
 
 namespace nvlink::wasm {
 namespace {
@@ -83,8 +84,8 @@ bool WasmEdgeRuntime::validate_module(
         if (error) *error = "failed to create WasmEdge VM";
         return false;
     }
-    auto status = WasmEdge_VMLoadWasmFromBuffer(
-        vm.get(), wasm.data(), static_cast<std::uint32_t>(wasm.size()));
+    auto status = WasmEdge_VMLoadWasmFromBytes(
+        vm.get(), WasmEdge_BytesWrap(wasm.data(), static_cast<std::uint32_t>(wasm.size())));
     if (!WasmEdge_ResultOK(status)) {
         if (error) *error = "WasmEdge load failed: " + result_message(status);
         return false;
@@ -118,15 +119,15 @@ bool WasmEdgeRuntime::invoke_i32(
     }
     const WasmEdge_String function = WasmEdge_StringCreateByCString(export_name.c_str());
     WasmEdge_Value returned{};
-    const auto status = WasmEdge_VMRunWasmFromBuffer(
-        vm.get(), wasm.data(), static_cast<std::uint32_t>(wasm.size()),
+    const auto status = WasmEdge_VMRunWasmFromBytes(
+        vm.get(), WasmEdge_BytesWrap(wasm.data(), static_cast<std::uint32_t>(wasm.size())),
         function, nullptr, 0, &returned, 1);
     WasmEdge_StringDelete(function);
     if (!WasmEdge_ResultOK(status)) {
         if (error) *error = "WasmEdge execution failed: " + result_message(status);
         return false;
     }
-    if (WasmEdge_ValueGetType(returned) != WasmEdge_ValType_I32) {
+    if (!WasmEdge_ValTypeIsI32(returned.Type)) {
         if (error) *error = "export result is not i32: " + export_name;
         return false;
     }
