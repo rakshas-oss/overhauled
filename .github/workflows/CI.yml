@@ -103,6 +103,80 @@ jobs:
           LD_LIBRARY_PATH: ${{ runner.temp }}/wasmtime/lib:${{ env.LD_LIBRARY_PATH }}
         run: ctest --test-dir build-wasm --output-on-failure --timeout 180 -R 'wasm_(composition|handoff_runtime_bridge|handoff_http_server|handoff_http_live)_test'
 
+
+  wasmedge-runtime:
+    name: WasmEdge optional core-Wasm adapter
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential curl
+
+      - name: Install pinned WasmEdge C API
+        run: |
+          curl -sSf https://raw.githubusercontent.com/WasmEdge/WasmEdge/master/utils/install.sh | bash -s -- -v 0.18.1
+          echo "$HOME/.wasmedge/lib" >> "$GITHUB_PATH"
+          echo "WASMEDGE_ROOT=$HOME/.wasmedge" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$HOME/.wasmedge/lib:${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+          test -f "$HOME/.wasmedge/include/wasmedge/wasmedge.h"
+
+      - name: Configure optional WasmEdge adapter
+        run: |
+          cmake -S . -B build-wasmedge \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_CUDA=OFF \
+            -DENABLE_TENSORRT=OFF \
+            -DBUILD_BROKER=ON \
+            -DBUILD_TESTING=ON \
+            -DBUILD_EXAMPLES=OFF \
+            -DENABLE_WASMEDGE_RUNTIME=ON \
+            -DWASMEDGE_ROOT="$WASMEDGE_ROOT"
+
+      - name: Build WasmEdge adapter
+        run: cmake --build build-wasmedge --parallel 2
+
+      - name: Run WasmEdge adapter conformance test
+        run: ctest --test-dir build-wasmedge --output-on-failure --timeout 60 -R '^wasmedge_runtime_test    name: OpenSSL-enabled authenticated WASM handoff
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build build-essential libssl-dev
+
+      - name: Configure authenticated WASM handoff feature
+        run: |
+          cmake -S . -B build-handoff -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_CUDA=OFF \
+            -DENABLE_NVLINK_HARDWARE_TESTS=OFF \
+            -DENABLE_TENSORRT=OFF \
+            -DBUILD_BROKER=ON \
+            -DBUILD_TESTING=ON \
+            -DBUILD_EXAMPLES=OFF \
+            -DENABLE_WASM_RUNTIME=OFF \
+            -DENABLE_WASM_HANDOFF=ON
+
+      - name: Build handoff-enabled broker
+        run: cmake --build build-handoff --parallel 2
+
+      - name: Run handoff receiver and broker tests
+        run: ctest --test-dir build-handoff --output-on-failure --timeout 180
+
+
   wasm-handoff-receiver:
     name: OpenSSL-enabled authenticated WASM handoff
     runs-on: ubuntu-latest
