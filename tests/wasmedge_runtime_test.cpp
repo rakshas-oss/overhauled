@@ -8,7 +8,7 @@
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
-        std::cerr << "CHECK failed: " #condition << " at " << __FILE__ << ':' << __LINE__ << "\\n"; \
+        std::cerr << "CHECK failed: " #condition << " at " << __FILE__ << ':' << __LINE__ << "\n"; \
         std::exit(EXIT_FAILURE); \
     } \
 } while (false)
@@ -38,6 +38,6 @@ int main() {
     nvlink::wasm::WasmEdgeRuntime bounded(limits);
     CHECK(!bounded.validate_module(module, &error));
 
-    std::cout << "WasmEdge runtime test passed\\n";
+    std::cout << "WasmEdge runtime test passed\n";
     return EXIT_SUCCESS;
 }
