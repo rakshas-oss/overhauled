@@ -122,7 +122,7 @@ jobs:
       - name: Install pinned WasmEdge C API
         run: |
           curl -sSf https://raw.githubusercontent.com/WasmEdge/WasmEdge/master/utils/install.sh | bash -s -- -v 0.18.1
-          echo "$HOME/.wasmedge/lib" >> "$GITHUB_PATH"
+          echo "$HOME/.wasmedge/bin" >> "$GITHUB_PATH"
           echo "WASMEDGE_ROOT=$HOME/.wasmedge" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$HOME/.wasmedge/lib:${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
           test -f "$HOME/.wasmedge/include/wasmedge/wasmedge.h"
