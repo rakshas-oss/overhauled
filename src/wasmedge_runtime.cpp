@@ -24,13 +24,13 @@ std::string result_message(const WasmEdge_Result& result) {
 class VmHandle {
 public:
     explicit VmHandle(const WasmEdgeRuntime::Limits& limits) {
-        const auto pages = (limits.max_memory_bytes + 65535ULL) / 65536ULL;
-        if (pages == 0 || pages > std::numeric_limits<std::uint32_t>::max()) {
+        const auto pages = limits.max_memory_bytes / 65536ULL;
+        if (pages == 0) {
             return;
         }
         WasmEdge_ConfigureContext* config = WasmEdge_ConfigureCreate();
         if (!config) return;
-        WasmEdge_ConfigureSetMaxMemoryPage(config, static_cast<std::uint32_t>(pages));
+        WasmEdge_ConfigureSetMaxMemoryPage(config, pages);
         WasmEdge_ConfigureSetMaxStackSize(config, limits.max_stack_bytes);
         {
             std::lock_guard<std::mutex> lock(vm_creation_mutex());
