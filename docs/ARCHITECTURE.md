@@ -61,7 +61,7 @@ deadlines and advisory locality hints. See
 
 ## 1. System boundary
 
-Overhauled is the broker execution plane. It accepts bounded binary broker frames, validates optional YuKKi worker directives, admits requests into nested CPU-group/NUMA worker-class queue shards, applies process-cpuset-bounded CPU-group affinity where supported, optionally borrows bounded elastic worker capacity for eligible classes, selects an execution backend, and returns structured results and telemetry. YuKKi-OS owns workload semantics, class selection, spatial resolution, logical affinity keys, deadlines, and advisory preferred-NUMA hints; Overhauled owns local queue shards, dedicated and elastic worker admission, Linux process-allowed CPU discovery/worker affinity, GPU topology, accelerator placement, and execution. This repository does not embed YuKKi-OS. It can optionally link the Wasmtime C API when the native runtime feature is enabled; that runtime remains an independent broker-side component.
+Overhauled is the broker execution plane. It accepts bounded binary broker frames, validates optional YuKKi worker directives, admits requests into nested CPU-group/NUMA worker-class queue shards, applies process-cpuset-bounded CPU-group affinity where supported, optionally borrows bounded elastic worker capacity for eligible classes, selects an execution backend, and returns structured results and telemetry. YuKKi-OS owns workload semantics, class selection, spatial resolution, logical affinity keys, deadlines, and advisory preferred-NUMA hints; Overhauled owns local queue shards, dedicated and elastic worker admission, Linux process-allowed CPU discovery/worker affinity, GPU topology, accelerator placement, and execution. This repository does not embed YuKKi-OS. It can optionally link the Wasmtime C API (`ENABLE_WASM_RUNTIME`) or WasmEdge C API (`ENABLE_WASMEDGE_RUNTIME`); these are independent, opt-in broker-side runtime components, and Wasmtime remains the existing composition and handoff implementation.
 
 ```text
 YuKKi-OS / external client
@@ -315,6 +315,7 @@ RealtimeSpatial uses isolated worker capacity and cooperative EDF ordering withi
 | `ENABLE_TENSORRT` | OFF | Builds `gpu_runtime_server`; requires CUDA and TensorRT |
 | `ENABLE_ETHOSU_DRM` | OFF | Compiles the Linux Ethos-U DRM executor; Linux only |
 | `ENABLE_WASM_RUNTIME` | OFF | Embeds the optional native Wasmtime C API composition runtime; requires `BUILD_BROKER=ON` and a Wasmtime C API installation (CI pins v51.0.1) |
+| `ENABLE_WASMEDGE_RUNTIME` | OFF | Builds the optional WasmEdge core-Wasm validation/invocation adapter; requires `BUILD_BROKER=ON` and a WasmEdge C API installation (CI pins v0.18.1) |
 | `ENABLE_INTEROP_ENCRYPTION` | OFF | Requests an optional source file that must exist in the checkout; verify availability before enabling |
 | `BUILD_EXAMPLES` | ON | Builds example binaries |
 
