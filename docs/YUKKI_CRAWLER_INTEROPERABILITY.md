@@ -97,3 +97,20 @@ A broker placement result does not attest to memory outside the broker-owned all
 | Cross-repository compatibility and boundary regression tests | Both repositories, with each side testing its own contract |
 
 See the [YuKKi-OS crawler systems boundary guide](https://github.com/rakshas-oss/YuKKi-OS/blob/main/docs/CRAWLER_SYSTEMS_BOUNDARIES.md), [Overhauled crawl-fabric contract](CRAWL_FABRIC_V1.md), and [Math Fabric](MATH_FABRIC.md).
+
+
+## 4A. Chaos runtime observation contract
+
+The shared `chaos-runtime-observation/v1` document reports the backend actually
+used, execution outcome, bounded capability flags, qualified placement evidence,
+and normalized measured costs. Overhauled owns the truthfulness of execution
+observations; YuKKi-OS owns hard candidate eligibility and Chaos scheduling.
+The schema and conformance fixture live at
+[`protocol/chaos-runtime-observation-v1.schema.json`](../protocol/chaos-runtime-observation-v1.schema.json)
+and [`tests/fixtures/interop/chaos-runtime-observation-v1.json`](../tests/fixtures/interop/chaos-runtime-observation-v1.json).
+
+A reported NUMA node is accepted only with verified worker-affinity evidence.
+Page-residency and residency-only observations are distinct and do not imply
+worker affinity. Failed, fallback and rejected executions are not ranking
+samples. The contract is not a BRK1/BRK2 extension and does not authorize an
+automatic accelerator dispatch threshold. See [Chaos runtime telemetry](CHAOS_RUNTIME_TELEMETRY.md).
