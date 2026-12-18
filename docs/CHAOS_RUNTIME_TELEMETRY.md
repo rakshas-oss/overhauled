@@ -1,8 +1,8 @@
 # Chaos runtime observation contract v1
 
-**Status:** Shared contract and YuKKi-OS parser/adapter foundation. A production
-Overhauled benchmark emitter and live scheduler integration are follow-on work;
-this document does not claim either is already wired.
+**Status:** Shared v1 contract, YuKKi-OS parser foundation, and additive Overhauled
+CPU/GPU/NPU execution-observation adapter. This does not claim a production
+benchmark emitter or live scheduler integration is wired.
 
 ## Ownership
 
