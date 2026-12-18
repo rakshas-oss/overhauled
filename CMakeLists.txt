@@ -81,6 +81,13 @@ if(ENABLE_CRAWL_FRONTIER_HTTP)
     endif()
 endif()
 
+# Shared, advisory telemetry adapter for YuKKi-OS Chaos scheduling.
+add_library(chaos_runtime_observation_adapter src/chaos_runtime_observation_adapter.cpp)
+add_library(Overhauled::chaos_runtime_observation_adapter ALIAS chaos_runtime_observation_adapter)
+target_include_directories(chaos_runtime_observation_adapter PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
 add_library(crawler_metrics src/crawler_metrics.cpp)
 add_library(Overhauled::crawler_metrics ALIAS crawler_metrics)
 
@@ -157,6 +164,12 @@ target_include_directories(crawler_metrics PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
 if(BUILD_TESTING)
+    add_executable(chaos_runtime_observation_adapter_test tests/chaos_runtime_observation_adapter_test.cpp)
+    target_link_libraries(chaos_runtime_observation_adapter_test PRIVATE
+        Overhauled::chaos_runtime_observation_adapter)
+    add_test(NAME chaos_runtime_observation_adapter_test
+        COMMAND chaos_runtime_observation_adapter_test)
+
     add_executable(crawler_metrics_test tests/crawler_metrics_test.cpp)
     target_link_libraries(crawler_metrics_test PRIVATE crawler_metrics)
     add_test(NAME crawler_metrics_test COMMAND crawler_metrics_test)
@@ -376,7 +389,7 @@ if(HAS_CUBLAS)
     target_link_libraries(adi_server PUBLIC CUDA::cublas)
 endif()
 
-set(OVERHAULED_INSTALL_TARGETS crawler_metrics multivariate_stats math_fabric media_transport media_codec_adapter crawl_fabric nvlink_placement adi_server)
+set(OVERHAULED_INSTALL_TARGETS chaos_runtime_observation_adapter crawler_metrics multivariate_stats math_fabric media_transport media_codec_adapter crawl_fabric nvlink_placement adi_server)
 if(ENABLE_CRAWL_FRONTIER_HTTP)
     list(APPEND OVERHAULED_INSTALL_TARGETS crawl_frontier)
 endif()
