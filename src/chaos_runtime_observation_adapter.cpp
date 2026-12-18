@@ -33,7 +33,7 @@ AdapterResult make_runtime_observation(
     uint64_t candidate_id,
     const nvlink::broker::BrokerResponse& response,
     RuntimeCapabilities capabilities,
-    NormalizedCosts costs) noexcept {
+    NormalizedCosts costs) {
     AdapterResult result;
     if (!valid_cost(costs.baseline) || !valid_cost(costs.latency) ||
         !valid_cost(costs.throughput)) {
