@@ -116,6 +116,8 @@ The v1.12.0 tag and GitHub Release were published on 2026-12-01. No binary asset
 7. For a future external-registry/formula update, calculate checksums from the immutable v1.12.0 source archive and validate downstream consumers before changing the separately maintained registry/formula files.
 
 ## Published release history
+- v1.19.0 — published 2026-12-07; heterogeneous sparse eigensolver release with CUDA and supported NPU execution paths.
+- v1.18.0 — published 2026-12-07; RTP/RTCP media transport, YKRF/1 framing, codec adapter contract and optional NVENC backend.
 
 - v1.17.0 — published 2026-12-06; in-process Math Fabric API, prepared matrix-tile execution, adversarial validation and opt-in CPU microbenchmark. No manually attached binary assets; external package publication remains separate.
 - v1.16.0 — published 2026-12-05; opt-in bounded distributed crawler frontier coordinator, TLS 1.3 mTLS service and prepared-work dispatch adapter.
