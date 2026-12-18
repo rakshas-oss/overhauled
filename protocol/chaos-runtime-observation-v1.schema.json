@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rakshas-oss/overhauled/blob/main/protocol/chaos-runtime-observation-v1.schema.json",
+  "title": "Chaos Runtime Observation v1",
+  "description": "Evidence emitted for a completed Overhauled execution attempt. This document never grants scheduler eligibility.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "candidate_id", "outcome", "backend", "capabilities", "placement", "costs"],
+  "properties": {
+    "schema": { "const": "chaos-runtime-observation/v1" },
+    "candidate_id": { "type": "integer", "minimum": 0 },
+    "outcome": { "enum": ["completed", "failed", "fallback", "rejected"] },
+    "backend": { "enum": ["cpu", "gpu", "npu"], "description": "Backend actually used, not requested." },
+    "capabilities": {
+      "type": "object", "additionalProperties": false,
+      "required": ["memory_bandwidth", "parallel"],
+      "properties": {
+        "memory_bandwidth": { "type": "boolean" },
+        "parallel": { "type": "boolean" }
+      }
+    },
+    "placement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["numa_node", "evidence"],
+      "properties": {
+        "numa_node": { "type": ["integer", "null"], "minimum": 0 },
+        "evidence": { "enum": ["unknown", "worker_affinity_applied", "page_residency_verified", "residency_only"] }
+      },
+      "allOf": [{
+        "if": { "properties": { "numa_node": { "type": "integer" } }, "required": ["numa_node"] },
+        "then": { "properties": { "evidence": { "const": "worker_affinity_applied" } } }
+      }]
+    },
+    "costs": {
+      "type": "object", "additionalProperties": false,
+      "required": ["baseline", "latency", "throughput"],
+      "properties": {
+        "baseline": { "type": "number", "minimum": 0, "maximum": 1 },
+        "latency": { "type": "number", "minimum": 0, "maximum": 1 },
+        "throughput": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  }
+}
