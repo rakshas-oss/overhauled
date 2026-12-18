@@ -52,7 +52,7 @@ AdapterResult make_runtime_observation(
     uint64_t candidate_id,
     const nvlink::broker::BrokerResponse& response,
     RuntimeCapabilities capabilities,
-    NormalizedCosts costs) noexcept;
+    NormalizedCosts costs);
 
 // Serialize the validated observation as a compact JSON object matching
 // protocol/chaos-runtime-observation-v1.schema.json. Returns false on invalid
