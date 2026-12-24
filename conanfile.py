@@ -8,7 +8,7 @@ from conan.tools.files import copy
 
 class NVLinkPlacementConan(ConanFile):
     name = "nvlink_placement"
-    version = "1.19.1"
+    version = "1.20.0"
     package_type = "library"
     description = "NVLink-aware GPU task placement and broker runtime"
     author = "rakshas-oss"

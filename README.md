@@ -1,9 +1,11 @@
-# Overhauled v1.19.0
+# Overhauled v1.20.0 (unreleased candidate)
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and CPU reference kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. Accelerator adapters retain native memory and queue semantics; CPU-only hosts remain supported.
 
+> **Development candidate:** v1.20.0 · Not tagged or published. Includes opt-in SYCL/DPC++, WasmEdge, Chaos runtime telemetry, and the [Unity SDK 0.3.0](integrations/unity/package/README.md). Paired development candidates: YuKKi-OS v6.31.0 and Stovecoil v0.2.0; their published releases remain independent.
+>
 > **Latest published release:** [v1.19.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.19.0) · Published 2026-12-07 UTC. The GitHub source archive is available; no binary assets are manually attached. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
 >
 > **Paired YuKKi-OS release:** [v6.30.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.30.0) · Published 2026-12-07 UTC. The paired release includes bounded multi-node eigensolver coordination while preserving the replayable caller-owned Chaos Scheduler contract.
@@ -17,11 +19,11 @@
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
-## v1.19.1 patch candidate (not yet tagged or published)
+## v1.20.0 candidate (not yet tagged or published)
 
-The current main-branch candidate adds an opt-in CMake benchmark runner for the canonical YCSR1 CSR artifact emitted by YuKKi-OS. It exercises the production CPU Lanczos solver, validates CSR structure and symmetry, checks convergence and normalized eigenvector/residual quality, and emits a machine-readable report. CI compiles the target and pairs it with the YuKKi-OS fixture pipeline.
+The v1.20.0 candidate includes the YCSR1 CPU Lanczos benchmark from the superseded, untagged 1.19.1 patch candidate; opt-in SYCL/DPC++ backend and YuKKi-OS placement hints ([#158](https://github.com/rakshas-oss/overhauled/pull/158), [#159](https://github.com/rakshas-oss/overhauled/pull/159), [#160](https://github.com/rakshas-oss/overhauled/pull/160)); optional WasmEdge runtime ([#161](https://github.com/rakshas-oss/overhauled/pull/161)); and shared Chaos runtime telemetry contracts/adapters ([#163](https://github.com/rakshas-oss/overhauled/pull/163), [#165](https://github.com/rakshas-oss/overhauled/pull/165)). The Unity package `com.rakshas.overhauled` 0.3.0 ([#167](https://github.com/rakshas-oss/overhauled/pull/167)) adds the native CPU Math Fabric bridge, Unity Job System integration, and optional bounded SYCL device-USM simulation sessions with explicit buffer transfers and completion tickets. This is not automatic accelerator selection, Unity graphics-resource sharing, or proof of hardware or Unity Editor/player qualification. Existing CPU defaults, broker policy and protocol identities remain unchanged.
 
-This is CPU benchmark and validation tooling. It does not imply physical CUDA/NPU execution or live crawler transport. CMake, Conan and the root vcpkg manifest are aligned at 1.19.1; the separately maintained vcpkg registry/Homebrew 1.6.0 baseline is unchanged. The candidate is not tagged or published.
+CMake, Conan and the root vcpkg manifest are aligned at 1.20.0; the independent vcpkg registry/Homebrew 1.6.0 archive baseline is unchanged. See [release notes](docs/RELEASE_NOTES.md) and [versioning](docs/VERSIONING.md).
 
 ## v1.19.0 heterogeneous sparse eigensolver release (published 2026-12-07 UTC)
 
@@ -722,4 +724,4 @@ See [docs/RESEARCH_PUBLICATION.md](docs/RESEARCH_PUBLICATION.md) for the project
 
 ## Unity SDK (preview)
 
-Native CPU Math Fabric bridge for Unity double-precision vectors. See [installation, usage, and validation instructions](integrations/unity/package/README.md). This optional package does not introduce a Unity dependency into the core runtime.
+The independently versioned Unity 2022.3+ package `com.rakshas.overhauled` 0.3.0 provides native CPU Math Fabric vectors, the Unity Job System bridge and opt-in SYCL device-USM sessions. See [installation, usage, and validation instructions](integrations/unity/package/README.md). Explicit transfers and completion ownership remain required; this is neither shared Unity graphics memory nor a core Unity dependency.
