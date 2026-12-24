@@ -23,12 +23,17 @@ namespace Rakshas.Overhauled
             if (lhs == null || rhs == null || lhs.Length != rhs.Length ||
                 lhs.Length == 0 || lhs.Length > MaxElements)
                 throw new ArgumentException("Expected equal vectors of 1..65536 elements.");
+            ValidateNativeAbi();
+            return (uint)lhs.Length;
+        }
+
+        internal static void ValidateNativeAbi()
+        {
 #if !(UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX || UNITY_STANDALONE_OSX || UNITY_EDITOR)
             throw new PlatformNotSupportedException("Native desktop bridge required.");
 #else
             if (oh_unity_abi_version() != 1)
                 throw new InvalidOperationException("Unsupported Overhauled Unity ABI.");
-            return (uint)lhs.Length;
 #endif
         }
 

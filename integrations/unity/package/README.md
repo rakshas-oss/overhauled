@@ -31,3 +31,29 @@ These are synchronous, bounded CPU operations. Avoid repeated heavy calls on the
 ## Tests
 
 Run CTest as above. With the plugin imported, enable `"testables": ["com.rakshas.overhauled"]` and Unity Test Framework in the project manifest, then run EditMode tests. Without the native binary, exclude RequiresNativePlugin. Validate Mono/IL2CPP player builds for your target before deployment.
+
+## Unity Job System
+
+For caller-owned NativeArray<double> buffers, schedule bounded native CPU kernels via
+`MathFabricJobs.ScheduleAdd(lhs, rhs, output, status, dependency)` or
+`MathFabricJobs.ScheduleDot(lhs, rhs, scalar, status, dependency)`.
+Each status is a separate NativeArray<uint> of length one (zero is success).
+Use distinct non-overlapping output/status buffers and keep all buffers alive until completion.
+These calls use the C ABI synchronously inside an IJob without managed array marshalling.
+They do not use Burst or GPU device memory.
+
+```csharp
+// Schedule early in a frame; all arrays use TempJob or Persistent.
+var handle = Rakshas.Overhauled.MathFabricJobs.ScheduleAdd(lhs, rhs, output, status);
+// Later, before reading any output or disposing arrays:
+handle.Complete();
+if (status[0] == 0u) { /* output is ready */ }
+```
+
+Dependencies are supported, but completion alone is not numerical success. Inspect status
+before consuming results or submitting dependent computations requiring valid output.
+Never resize, dispose, unload the plugin, or reuse buffers while jobs are pending.
+The Unity Job System controls worker scheduling; no backend placement is implied.
+For policy-controlled GPU/NPU inference, use the YuKKi-OS Unity intent/VCF bridge and
+the existing Overhauled BRK2 service; its operation is model-dependent, not equivalent
+to the local Add or Dot kernels. No implicit offload or remote retry is performed.

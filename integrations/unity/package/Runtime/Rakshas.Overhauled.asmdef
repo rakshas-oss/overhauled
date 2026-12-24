@@ -1,5 +1,6 @@
 {
   "name": "Rakshas.Overhauled",
   "rootNamespace": "Rakshas.Overhauled",
-  "autoReferenced": true
+  "autoReferenced": true,
+  "allowUnsafeCode": true
 }

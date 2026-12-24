@@ -1,6 +1,6 @@
 {
   "name": "com.rakshas.overhauled",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Overhauled Unity SDK",
   "description": "Native CPU Math Fabric bridge for Unity double-precision vectors.",
   "unity": "2022.3",
