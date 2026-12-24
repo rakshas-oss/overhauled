@@ -3,18 +3,22 @@
 ## Release state
 
 - **Latest published GitHub release:** [v1.19.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.19.0) (published 2026-12-07). The source release has no manually attached binary assets.
-- **CMake project version:** 1.19.1 (patch candidate; not tagged).
-- **Conan recipe version:** 1.19.1 (patch candidate); no remote upload is claimed.
-- **Root vcpkg manifest:** 1.19.1 (patch candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
+- **CMake project version:** 1.20.0 (minor candidate; not tagged).
+- **Conan recipe version:** 1.20.0 (minor candidate); no remote upload is claimed.
+- **Root vcpkg manifest:** 1.20.0 (minor candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
 - **Immutable-tag caveat:** v1.19.0 is published and immutable. Registry, formula and package-server publication are separate actions.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
 
-## v1.19.1 patch candidate scope
+## v1.20.0 candidate — optional runtime backends and Unity SDK (unreleased, 2026-12-24)
 
-The patch candidate adds an opt-in CMake benchmark runner that consumes the canonical YCSR1 CSR artifact emitted by YuKKi-OS and exercises the production CPU Lanczos solver. It validates CSR structure and symmetry, checks convergence and normalized eigenvector/residual quality, and emits a machine-readable report. CI compiles the target and pairs it with the YuKKi-OS fixture pipeline.
+Development baseline: [`eae28e7f`](https://github.com/rakshas-oss/Overhauled/commit/eae28e7f9f380c69b148f7e566973982fa4c1e03).
 
-This is CPU benchmark and validation tooling; it does not imply physical CUDA/NPU execution or live crawler transport. CMake, Conan and the root vcpkg manifest are aligned at 1.19.1. The independently maintained vcpkg/Homebrew 1.6.0 baseline is unchanged. The candidate is not tagged or published.
+The v1.20.0 candidate includes the YCSR1 CPU Lanczos benchmark from the superseded, untagged 1.19.1 patch candidate; opt-in SYCL/DPC++ backend and YuKKi-OS placement hints ([#158](https://github.com/rakshas-oss/overhauled/pull/158), [#159](https://github.com/rakshas-oss/overhauled/pull/159), [#160](https://github.com/rakshas-oss/overhauled/pull/160)); optional WasmEdge runtime ([#161](https://github.com/rakshas-oss/overhauled/pull/161)); and shared Chaos runtime telemetry contracts/adapters ([#163](https://github.com/rakshas-oss/overhauled/pull/163), [#165](https://github.com/rakshas-oss/overhauled/pull/165)). The Unity package `com.rakshas.overhauled` 0.3.0 ([#167](https://github.com/rakshas-oss/overhauled/pull/167)) adds the native CPU Math Fabric bridge, Unity Job System integration, and optional bounded SYCL device-USM simulation sessions with explicit buffer transfers and completion tickets. This is not automatic accelerator selection, Unity graphics-resource sharing, or proof of hardware or Unity Editor/player qualification. Existing CPU defaults, broker policy and protocol identities remain unchanged.
+
+CMake, Conan and the root vcpkg manifest are aligned at 1.20.0. The independent vcpkg/Homebrew 1.6.0 archive baseline is unchanged; there is no new tag or external package upload. The paired YuKKi-OS v6.31.0 and Stovecoil v0.2.0 candidates are independently versioned; the UPM package remains 0.3.0.
+
+---
 
 ## v1.19.0 published release assessment
 

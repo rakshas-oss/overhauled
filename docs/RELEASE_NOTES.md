@@ -1,11 +1,10 @@
-## v1.19.1 patch candidate — Chaos Crawler CPU solver benchmark
+## v1.20.0 candidate — optional runtime backends and Unity SDK (unreleased, 2026-12-24)
 
-- Add an opt-in CMake benchmark executable that reads the bounded canonical YCSR1 CSR artifact produced by YuKKi-OS and runs the production CPU Lanczos solver.
-- Validate CSR structure, symmetry, convergence, normalized eigenvector/residual quality and emit a machine-readable result report.
-- Compile the benchmark target in CI while keeping normal builds opt-in and preserving CPU reference behavior, broker defaults and BRK1/BRK2 identities.
-- CI compilation is not a claim of physical CUDA/NPU execution or live crawler network throughput.
+Development baseline: [`eae28e7f`](https://github.com/rakshas-oss/Overhauled/commit/eae28e7f9f380c69b148f7e566973982fa4c1e03).
 
-The v1.19.1 patch candidate is not tagged or published. CMake, Conan and the root vcpkg manifest are aligned at 1.19.1; the independent vcpkg/Homebrew 1.6.0 baseline is unchanged.
+The v1.20.0 candidate includes the YCSR1 CPU Lanczos benchmark from the superseded, untagged 1.19.1 patch candidate; opt-in SYCL/DPC++ backend and YuKKi-OS placement hints ([#158](https://github.com/rakshas-oss/overhauled/pull/158), [#159](https://github.com/rakshas-oss/overhauled/pull/159), [#160](https://github.com/rakshas-oss/overhauled/pull/160)); optional WasmEdge runtime ([#161](https://github.com/rakshas-oss/overhauled/pull/161)); and shared Chaos runtime telemetry contracts/adapters ([#163](https://github.com/rakshas-oss/overhauled/pull/163), [#165](https://github.com/rakshas-oss/overhauled/pull/165)). The Unity package `com.rakshas.overhauled` 0.3.0 ([#167](https://github.com/rakshas-oss/overhauled/pull/167)) adds the native CPU Math Fabric bridge, Unity Job System integration, and optional bounded SYCL device-USM simulation sessions with explicit buffer transfers and completion tickets. This is not automatic accelerator selection, Unity graphics-resource sharing, or proof of hardware or Unity Editor/player qualification. Existing CPU defaults, broker policy and protocol identities remain unchanged.
+
+CMake, Conan and the root vcpkg manifest are aligned at 1.20.0. The independent vcpkg/Homebrew 1.6.0 archive baseline is unchanged; there is no new tag or external package upload. The paired YuKKi-OS v6.31.0 and Stovecoil v0.2.0 candidates are independently versioned; the UPM package remains 0.3.0.
 
 ---
 

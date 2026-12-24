@@ -1,4 +1,6 @@
-# Overhauled Unity SDK (preview)
+# Overhauled Unity SDK 0.3.0 (preview)
+
+Included in the Overhauled v1.20.0 unreleased candidate. The v1.19.0 published release predates this integration; build the C ABI plug-in from the same reviewed revision as the package. The Unity package version is independent of the native runtime.
 
 Unity 2022.3+ C# facade over the real Overhauled Math Fabric CPU reference kernels. The separately built C ABI plug-in exposes versioned vector addition and dot product. It does not automatically select GPUs, share Unity graphics resources, or bypass broker/sandbox policy.
 
