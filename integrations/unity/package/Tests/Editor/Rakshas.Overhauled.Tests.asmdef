@@ -1,0 +1,14 @@
+{
+  "name": "Rakshas.Overhauled.Tests",
+  "rootNamespace": "Rakshas.Overhauled.Tests",
+  "references": [
+    "Rakshas.Overhauled"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

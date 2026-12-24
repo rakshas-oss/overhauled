@@ -1,0 +1,25 @@
+name: Unity native bridge
+on:
+  pull_request:
+    paths:
+      - 'integrations/unity/native/**'
+      - 'src/math_fabric.cpp'
+      - 'include/math_fabric.h'
+      - 'include/multivariate_stats.h'
+      - '.github/workflows/unity-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S integrations/unity/native -B build-unity -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-unity --config Release
+      - run: ctest --test-dir build-unity -C Release --output-on-failure
