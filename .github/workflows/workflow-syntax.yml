@@ -1,0 +1,48 @@
+name: Workflow syntax validation
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actionlint.yaml"
+      - "tools/check_workflow_syntax.sh"
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actionlint.yaml"
+      - "tools/check_workflow_syntax.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    name: Validate GitHub Actions and shell syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pinned actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=1.7.10
+          checksum=f4c76b71db5755a713e6055cbb0857ed07e103e028bda117817660ebadb4386f
+          archive="actionlint_${version}_linux_amd64.tar.gz"
+          install_dir="$(mktemp -d "$RUNNER_TEMP/actionlint.XXXXXX")"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/rhysd/actionlint/releases/download/v${version}/${archive}" \
+            --output "$install_dir/$archive"
+          printf '%s  %s\n' "$checksum" "$install_dir/$archive" | sha256sum --check
+          tar -xzf "$install_dir/$archive" -C "$install_dir" actionlint
+          printf '%s\n' "$install_dir" >> "$GITHUB_PATH"
+
+      - name: Validate all workflow files
+        run: bash tools/check_workflow_syntax.sh
