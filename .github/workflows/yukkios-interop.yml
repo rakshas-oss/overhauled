@@ -94,7 +94,7 @@ jobs:
           ../overhauled/build/broker_server 19090 --cpu-only > /tmp/overhauled-broker.log 2>&1 &
           broker_pid=$!
           trap 'kill "$broker_pid" 2>/dev/null || true; wait "$broker_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             if (echo > /dev/tcp/127.0.0.1/19090) >/dev/null 2>&1; then break; fi
             if ! kill -0 "$broker_pid" 2>/dev/null; then cat /tmp/overhauled-broker.log; exit 1; fi
             sleep 0.25
