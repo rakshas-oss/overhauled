@@ -74,6 +74,33 @@ Status SyclBuffer::read(void* destination, std::size_t bytes) noexcept {
     }
 }
 
+Status SyclBuffer::validate_finite() noexcept {
+    if (!state_ || !data_ || bytes_ == 0 || bytes_ % sizeof(double) != 0)
+        return Status::invalid_argument;
+    try {
+        std::uint32_t invalid = 0;
+        const auto* data = data_;
+        const auto count = bytes_ / sizeof(double);
+        {
+            // The flag is the only host-visible transfer. The vector stays
+            // device-resident, including on a numerical validation failure.
+            sycl::buffer<std::uint32_t, 1> flag(&invalid, sycl::range<1>(1));
+            state_->queue.submit([&](sycl::handler& handler) {
+                auto result = flag.get_access<sycl::access::mode::read_write>(handler);
+                handler.parallel_for(sycl::range<1>(count), [=](sycl::id<1> i) {
+                    if (!sycl::isfinite(data[i[0]])) {
+                        sycl::atomic_ref<std::uint32_t, sycl::memory_order::relaxed,
+                            sycl::memory_scope::device,
+                            sycl::access::address_space::global_space> atomic(result[0]);
+                        atomic.store(1u);
+                    }
+                });
+            }).wait_and_throw();
+        }
+        return invalid == 0 ? Status::ok : Status::numeric_overflow;
+    } catch (...) { return Status::backend_unavailable; }
+}
+
 std::size_t SyclBuffer::size_bytes() const noexcept { return bytes_; }
 
 SyclBackend::SyclBackend(std::shared_ptr<detail::SyclState> state)
