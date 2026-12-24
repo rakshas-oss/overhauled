@@ -1,0 +1,11 @@
+{
+  "name": "com.rakshas.overhauled",
+  "version": "0.3.0",
+  "displayName": "Overhauled Unity SDK",
+  "description": "Native Math Fabric jobs and optional SYCL device-resident simulation sessions.",
+  "unity": "2022.3",
+  "license": "MIT",
+  "author": {
+    "name": "Rakshas-OSS"
+  }
+}

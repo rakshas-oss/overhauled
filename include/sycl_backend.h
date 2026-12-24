@@ -45,6 +45,8 @@ public:
     BufferView view() noexcept;
     Status write(const void* source, std::size_t bytes) noexcept;
     Status read(void* destination, std::size_t bytes) noexcept;
+    // Explicit opt-in numerical validation; transfers only a scalar flag.
+    Status validate_finite() noexcept;
     std::size_t size_bytes() const noexcept;
 
 private:
