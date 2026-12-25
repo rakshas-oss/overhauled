@@ -1,27 +1,27 @@
-# Overhauled v1.20.0 (unreleased candidate)
+# Overhauled v1.20.0
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
 > Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and CPU reference kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. Accelerator adapters retain native memory and queue semantics; CPU-only hosts remain supported.
 
-> **Development candidate:** v1.20.0 · Not tagged or published. Includes opt-in SYCL/DPC++, WasmEdge, Chaos runtime telemetry, and the [Unity SDK 0.3.0](integrations/unity/package/README.md). Paired development candidates: YuKKi-OS v6.31.0 and Stovecoil v0.2.0; their published releases remain independent.
+> **Current release branch:** [`release/v1.20.0`](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) starts at the published tag. Includes opt-in SYCL/DPC++, WasmEdge, Chaos runtime telemetry, and [Unity SDK 0.3.0](integrations/unity/package/README.md). See [working factors and qualification boundaries](docs/VERSIONING.md#v1200-published-scope). The post-tag workflow syntax repair is on `main`, not in the immutable release.
 >
-> **Latest published release:** [v1.19.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.19.0) · Published 2026-12-07 UTC. The GitHub source archive is available; no binary assets are manually attached. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
+> **Latest published release:** [v1.20.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.20.0) · Published 2026-12-24 UTC. The GitHub source archive is available; no binary assets are manually attached. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
 >
-> **Paired YuKKi-OS release:** [v6.30.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.30.0) · Published 2026-12-07 UTC. The paired release includes bounded multi-node eigensolver coordination while preserving the replayable caller-owned Chaos Scheduler contract.
+> **Paired releases:** [YuKKi-OS v6.31.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.31.0) owns workload coordination and context-aware scheduling; [Stovecoil v0.2.0](https://github.com/rakshas-oss/Stovecoil/releases/tag/v0.2.0) handles independent evidence intake.
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Release](https://img.shields.io/badge/Release-v1.19.0-blue)](docs/VERSIONING.md)
+[![Release](https://img.shields.io/badge/Release-v1.20.0-blue)](docs/VERSIONING.md)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
-## v1.20.0 candidate (not yet tagged or published)
+## v1.20.0 published scope
 
-The v1.20.0 candidate includes the YCSR1 CPU Lanczos benchmark from the superseded, untagged 1.19.1 patch candidate; opt-in SYCL/DPC++ backend and YuKKi-OS placement hints ([#158](https://github.com/rakshas-oss/overhauled/pull/158), [#159](https://github.com/rakshas-oss/overhauled/pull/159), [#160](https://github.com/rakshas-oss/overhauled/pull/160)); optional WasmEdge runtime ([#161](https://github.com/rakshas-oss/overhauled/pull/161)); and shared Chaos runtime telemetry contracts/adapters ([#163](https://github.com/rakshas-oss/overhauled/pull/163), [#165](https://github.com/rakshas-oss/overhauled/pull/165)). The Unity package `com.rakshas.overhauled` 0.3.0 ([#167](https://github.com/rakshas-oss/overhauled/pull/167)) adds the native CPU Math Fabric bridge, Unity Job System integration, and optional bounded SYCL device-USM simulation sessions with explicit buffer transfers and completion tickets. This is not automatic accelerator selection, Unity graphics-resource sharing, or proof of hardware or Unity Editor/player qualification. Existing CPU defaults, broker policy and protocol identities remain unchanged.
+The v1.20.0 release includes the YCSR1 CPU Lanczos benchmark from the superseded, untagged 1.19.1 patch candidate; opt-in SYCL/DPC++ backend and YuKKi-OS placement hints ([#158](https://github.com/rakshas-oss/overhauled/pull/158), [#159](https://github.com/rakshas-oss/overhauled/pull/159), [#160](https://github.com/rakshas-oss/overhauled/pull/160)); optional WasmEdge runtime ([#161](https://github.com/rakshas-oss/overhauled/pull/161)); and shared Chaos runtime telemetry contracts/adapters ([#163](https://github.com/rakshas-oss/overhauled/pull/163), [#165](https://github.com/rakshas-oss/overhauled/pull/165)). The Unity package `com.rakshas.overhauled` 0.3.0 ([#167](https://github.com/rakshas-oss/overhauled/pull/167)) adds the native CPU Math Fabric bridge, Unity Job System integration, and optional bounded SYCL device-USM simulation sessions with explicit buffer transfers and completion tickets. This is not automatic accelerator selection, Unity graphics-resource sharing, or proof of hardware or Unity Editor/player qualification. Existing CPU defaults, broker policy and protocol identities remain unchanged.
 
 CMake, Conan and the root vcpkg manifest are aligned at 1.20.0; the independent vcpkg registry/Homebrew 1.6.0 archive baseline is unchanged. See [release notes](docs/RELEASE_NOTES.md) and [versioning](docs/VERSIONING.md).
 
