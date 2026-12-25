@@ -1,5 +1,7 @@
 # Native mTLS HTTPS ingress for authenticated WASM handoff
 
+> **Plain-language guide:** WebAssembly is portable executable code, and mTLS authenticates both connection endpoints. A trusted connection or signed artifact still has separate authorization requirements. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 This opt-in adapter exposes the existing `HandoffReceiver` state machine to YuKKi-OS `MtlsHandoffTransport` through the three v1 POST routes: `/v1/wasm-handoff/prepare`, `/v1/wasm-handoff/chunks`, and `/v1/wasm-handoff/activate`.
 
 Enable with `-DENABLE_WASM_HANDOFF=ON -DENABLE_WASM_HANDOFF_HTTP=ON`. It uses Boost.Beast for HTTP framing, Boost.JSON for parsing, and OpenSSL for TLS 1.3 and certificate verification. No custom JSON parser is introduced.

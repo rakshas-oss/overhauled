@@ -1,5 +1,7 @@
 # NPU sparse Lanczos execution boundary
 
+> **Plain-language guide:** An NPU is a specialized processor. Lanczos is a mathematical algorithm, SpMV is sparse matrix-vector multiplication, and FP64 means 64-bit floating point. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 The NPU eigensolver work starts with a deliberately narrow operation:
 one bounded CSR sparse matrix/vector product (SpMV). Lanczos basis generation,
 FP64 dot products, two-pass reorthogonalization, projected eigensolve and

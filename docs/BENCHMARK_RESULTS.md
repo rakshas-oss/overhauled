@@ -1,5 +1,7 @@
 # Benchmark Results & Analysis
 
+> **Plain-language guide:** A benchmark is a measurement for a stated workload. ops/s is operations per second; p95 and p99 describe the slow end of a latency distribution. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 This document contains historical benchmark results from an NVLink-aware placement evaluation.
 
 > **Scope and evidence boundary:** These figures describe the recorded placement workload and must not be presented as Math Fabric CPU-kernel results, proof of an implemented GPU/NPU Math Fabric adapter, or a universal performance guarantee. They are not results for the v1.17.0 Math Fabric CPU microbenchmark and do not serve as its performance baseline; the release's opt-in CPU benchmark procedure is documented in `benchmarks/README.md`. For new comparisons, use the repeatable protocols in `benchmarks/README.md` and preserve raw reports, hardware/topology, compiler, build flags and repeated-trial dispersion. Treat modeled energy-per-operation figures as estimates, not measured power or OPEX.

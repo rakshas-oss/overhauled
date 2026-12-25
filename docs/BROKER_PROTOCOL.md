@@ -1,5 +1,7 @@
 # Broker Protocol (v1)
 
+> **Plain-language guide:** A wire format defines how programs understand bytes they exchange. BRK1 and BRK2 identify versions of that format; neither is an authentication method. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 This repository exposes a broker-facing interoperability boundary for YuKKi-OS control-plane dispatch.
 
 ## Architecture Boundary

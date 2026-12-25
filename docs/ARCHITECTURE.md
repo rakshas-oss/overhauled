@@ -1,5 +1,7 @@
 # Architecture and Runtime Decision Model
 
+> **Plain-language guide:** The broker manages incoming jobs, while a backend is the processor-specific implementation that runs supported work. CPU/GPU/NPU and NUMA are explained in the glossary. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 ## Distributed crawler frontier
 
 The optional crawl-fabric/1 component provides a separate bounded URL

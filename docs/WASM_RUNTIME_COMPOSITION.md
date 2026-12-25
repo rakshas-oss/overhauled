@@ -1,5 +1,7 @@
 # Native Wasmtime runtime composition
 
+> **Plain-language guide:** A runtime executes programs; composition joins supported pieces. WASM is WebAssembly, and ABI describes how compiled components exchange values. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 Overhauled has an **optional native Wasmtime C API integration** for deployments
 that need to compile and compose core-Wasm modules inside the broker process.
 This is separate from the WSM1 task/lifecycle protocol. It does not change the
