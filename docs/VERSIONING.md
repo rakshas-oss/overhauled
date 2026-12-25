@@ -5,9 +5,9 @@
 ## Release state
 
 - **Latest published GitHub release:** [v1.20.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.20.0) (published 2026-12-24). The source release has no manually attached binary assets.
-- **CMake project version:** 1.20.0 (published).
-- **Conan recipe version:** 1.20.0 (published); no remote upload is claimed.
-- **Root vcpkg manifest:** 1.20.0 (published). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
+- **CMake project version:** 1.21.0 (unreleased candidate; v1.20.0 published).
+- **Conan recipe version:** 1.21.0 (candidate); no remote upload is claimed.
+- **Root vcpkg manifest:** 1.21.0 (candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
 - **Immutable-tag caveat:** v1.20.0 and earlier published tags remain immutable. Registry, formula and package-server publication are separate actions.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
@@ -36,13 +36,15 @@ CMake, Conan and the root vcpkg manifest are aligned at 1.20.0. The independent 
 
 ---
 
-## Post-release numerical worker preview
+## v1.21.0 candidate scope
 
-**Development status (2026-12-25 UTC):** this worker is proposed in [Overhauled PR #173](https://github.com/rakshas-oss/overhauled/pull/173), not shipped in v1.20.0. The matching YuKKi-OS coordinator [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) has merged into `main`; its [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) builds and tests the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0).
+Development baseline: [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac) (merged worker PR #173).
+
+**Development status (2026-12-25 UTC):** the worker [PR #173](https://github.com/rakshas-oss/overhauled/pull/173) merged at [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac). The matching YuKKi-OS [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) is merged; the prior [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) tested the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0). The proposed v1.21.0 / v6.32.0 source candidates include the reference, while published v1.20.0 / v6.31.0 do not.
 
 The reference implementation uses a central coordinator to send full vectors and row-local compressed sparse row (CSR) shards sequentially to mutually authenticated TLS 1.3 CPU workers. It gathers complete rounds, performs global reductions and Lanczos iteration, verifies the final residual against the original matrix locally, and supports cooperative cancellation, absolute deadlines and fresh-attempt restart. It does not remotely preempt admitted CPU work or implement durable checkpoints, reassignment, persistent device-resident shards or peer halo exchange.
 
-[Worker conformance CI](https://github.com/rakshas-oss/overhauled/actions/runs/51740597201) and the [paired coordinator test](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) passed for the pinned revisions. See [YSP1 worker guide](NUMERICAL_SPMV_TRANSPORT.md). The v1.20.0 tag and package metadata remain unchanged; this is not production, hardware or external package qualification.
+[Worker conformance CI](https://github.com/rakshas-oss/overhauled/actions/runs/51740597201) and the [paired coordinator test](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) passed for the pinned revisions. See [YSP1 worker guide](NUMERICAL_SPMV_TRANSPORT.md). The v1.20.0 tag remains unchanged; CMake, Conan and root vcpkg are prepared at 1.21.0, with independent Unity UPM 0.3.0 and registry/formula baseline 1.6.0 unchanged; this is not production, hardware or external package qualification.
 
 ## v1.19.0 published release assessment
 
