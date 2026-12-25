@@ -21,7 +21,10 @@ def openssl(directory, *args):
 def certificates(directory):
     openssl(directory, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
             "-keyout", "ca.key", "-out", "ca.pem", "-days", "2",
-            "-subj", "/CN=YSP1 ephemeral test CA")
+            "-subj", "/CN=YSP1 ephemeral test CA",
+            "-addext", "basicConstraints=critical,CA:TRUE",
+            "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+            "-addext", "subjectKeyIdentifier=hash")
     for name, extensions in (
         ("server", "subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n"),
         ("client", "extendedKeyUsage=clientAuth\n"),
@@ -29,10 +32,18 @@ def certificates(directory):
     ):
         openssl(directory, "req", "-new", "-newkey", "rsa:2048", "-nodes",
                 "-keyout", f"{name}.key", "-out", f"{name}.csr", "-subj", f"/CN={name}")
-        (directory / f"{name}.ext").write_text(extensions)
+        (directory / f"{name}.ext").write_text(
+            "basicConstraints=critical,CA:FALSE\n"
+            "keyUsage=critical,digitalSignature\n"
+            "subjectKeyIdentifier=hash\n"
+            "authorityKeyIdentifier=keyid,issuer\n" + extensions
+        )
         openssl(directory, "x509", "-req", "-in", f"{name}.csr", "-CA", "ca.pem",
                 "-CAkey", "ca.key", "-CAcreateserial", "-days", "2",
                 "-extfile", f"{name}.ext", "-out", f"{name}.pem")
+    openssl(directory, "verify", "-x509_strict", "-purpose", "sslserver", "-CAfile", "ca.pem", "server.pem")
+    for name in ("client", "wrong"):
+        openssl(directory, "verify", "-x509_strict", "-purpose", "sslclient", "-CAfile", "ca.pem", f"{name}.pem")
     (directory / "client-identity.pem").write_bytes(
         (directory / "client.pem").read_bytes() + (directory / "client.key").read_bytes()
     )
