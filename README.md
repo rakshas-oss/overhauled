@@ -1,4 +1,4 @@
-# Overhauled v1.21.0 (unreleased candidate)
+# Overhauled v1.21.0
 
 > **Plain-language guide:** Think of the broker as the desk that receives work and assigns it to an appropriate processor. The glossary explains the CPU, GPU, NPU, memory placement, numerical calculations and named accelerator interfaces, without assuming a device is available. See the [glossary of abbreviations and terms](docs/GLOSSARY.md).
 
@@ -6,18 +6,16 @@
 >
 > Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and central processing unit (CPU) reference calculations with bounded worker scheduling and supervised WebAssembly (WASM) integration. Optional graphics processing units (GPUs) and neural processing units (NPUs) can perform supported workloads. Accelerator adapters retain their own memory and queue rules; CPU-only hosts remain supported.
 
-> **Development candidate:** v1.21.0 adds the opt-in authenticated YSP1 numerical worker paired with YuKKi-OS v6.32.0. CMake, Conan and root vcpkg metadata are synchronized; candidate CI and tag/release publication remain separate. See [candidate scope](docs/VERSIONING.md#v1210-candidate-scope).
+> **Latest published release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) · Published 2026-12-25 UTC · [source commit `d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea). Includes the opt-in authenticated numerical worker. GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
 >
-> **Current published release branch:** [`release/v1.20.0`](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) starts at the published tag. Includes opt-in SYCL (a cross-platform C++ programming standard) / Data Parallel C++ (DPC++), WasmEdge, Chaos runtime telemetry, and [Unity software development kit (SDK) 0.3.0](integrations/unity/package/README.md). See [working factors and qualification boundaries](docs/VERSIONING.md#v1200-published-scope). The post-tag workflow syntax repair is on `main`, not in the immutable release.
+> **Release scope:** [working factors and qualification boundaries](docs/VERSIONING.md#v1210-published-scope). Use the immutable tag; the earlier [release/v1.20.0](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) maintenance branch remains separate.
 >
-> **Latest published release:** [v1.20.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.20.0) · Published 2026-12-24 UTC. The GitHub source archive is available; no binary assets are manually attached. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
->
-> **Paired releases:** [YuKKi-OS v6.31.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.31.0) owns workload coordination and context-aware scheduling; [Stovecoil v0.2.0](https://github.com/rakshas-oss/Stovecoil/releases/tag/v0.2.0) handles independent evidence intake.
+> **Paired releases:** [YuKKi-OS v6.32.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.32.0) owns workload coordination and context-aware scheduling; [Stovecoil v0.2.0](https://github.com/rakshas-oss/Stovecoil/releases/tag/v0.2.0) handles independent evidence intake.
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Published release](https://img.shields.io/badge/Release-v1.20.0-blue)](docs/VERSIONING.md)
+[![Published release](https://img.shields.io/badge/Release-v1.21.0-blue)](docs/VERSIONING.md)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
@@ -27,7 +25,7 @@
 
 The v1.20.0 release includes the YCSR1 CPU Lanczos benchmark from the superseded, untagged 1.19.1 patch candidate; opt-in SYCL/DPC++ backend and YuKKi-OS placement hints ([#158](https://github.com/rakshas-oss/overhauled/pull/158), [#159](https://github.com/rakshas-oss/overhauled/pull/159), [#160](https://github.com/rakshas-oss/overhauled/pull/160)); optional WasmEdge runtime ([#161](https://github.com/rakshas-oss/overhauled/pull/161)); and shared Chaos runtime telemetry contracts/adapters ([#163](https://github.com/rakshas-oss/overhauled/pull/163), [#165](https://github.com/rakshas-oss/overhauled/pull/165)). The Unity package `com.rakshas.overhauled` 0.3.0 ([#167](https://github.com/rakshas-oss/overhauled/pull/167)) adds the native CPU Math Fabric bridge, Unity Job System integration, and optional bounded SYCL device-USM simulation sessions with explicit buffer transfers and completion tickets. This is not automatic accelerator selection, Unity graphics-resource sharing, or proof of hardware or Unity Editor/player qualification. Existing CPU defaults, broker policy and protocol identities remain unchanged.
 
-The published tag aligns CMake, Conan and root vcpkg at 1.20.0; candidate metadata is 1.21.0; the independent vcpkg registry/Homebrew 1.6.0 archive baseline is unchanged. See [release notes](docs/RELEASE_NOTES.md) and [versioning](docs/VERSIONING.md).
+The v1.20.0 tag aligns CMake, Conan and root vcpkg at 1.20.0; the v1.21.0 tag aligns them at 1.21.0; the independent vcpkg registry/Homebrew 1.6.0 archive baseline is unchanged. See [release notes](docs/RELEASE_NOTES.md) and [versioning](docs/VERSIONING.md).
 
 ## v1.19.0 heterogeneous sparse eigensolver release (published 2026-12-07 UTC)
 
@@ -732,9 +730,9 @@ These are open-access research publications, not software-release DOIs, peer-rev
 
 See [docs/RESEARCH_PUBLICATION.md](docs/RESEARCH_PUBLICATION.md) for the project-specific research relationship, scope, and citation guidance. Cite the work using the repository's [CITATION.cff](CITATION.cff).
 
-## Authenticated numerical SpMV worker (reference preview)
+## v1.21.0 authenticated numerical SpMV worker (reference preview)
 
-**Development status (2026-12-25 UTC):** the worker [PR #173](https://github.com/rakshas-oss/overhauled/pull/173) merged at [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac). The matching YuKKi-OS [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) is merged; the prior [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) tested the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0). The proposed v1.21.0 / v6.32.0 source candidates include the reference, while published v1.20.0 / v6.31.0 do not.
+**Published release pair (2026-12-25 UTC):** [YuKKi-OS v6.32.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.32.0) ([`5ec10b38579e`](https://github.com/rakshas-oss/YuKKi-OS/commit/5ec10b38579eb5c47c83b79db16fee99f3a75d2b)) and [Overhauled v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) ([`d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea)) include the opt-in YSP1 CPU numerical reference from [YuKKi-OS #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) and [Overhauled #173](https://github.com/rakshas-oss/overhauled/pull/173). Earlier paired conformance tested Overhauled revision [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0); the v6.32.0 workflow pins merged worker revision [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac). Source publication does not imply full CI or physical multi-host/accelerator qualification.
 
 The opt-in Linux [YSP1 numerical transport](docs/NUMERICAL_SPMV_TRANSPORT.md) executes bounded row-local CPU sparse matrix-vector multiplication (SpMV) over TLS 1.3 mutual authentication. The YuKKi-OS coordinator owns matrix validation, full-vector aggregation, Lanczos iteration and independent residual checking. This service is separate from the broker and all crawler listeners; GPU/NPU placement, remote preemption, physical multi-node qualification and durable recovery are not implied. [Worker conformance CI](https://github.com/rakshas-oss/overhauled/actions/runs/51740597201) and [paired two-worker process test](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) passed. These are not distributed performance measurements.
 
