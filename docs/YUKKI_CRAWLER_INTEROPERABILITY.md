@@ -50,6 +50,13 @@ A handoff should contain a validated, bounded CSR representation (or an explicit
 
 The current YuKKi-OS/Overhauled Chaos benchmark validates a hermetic admitted-observation fixture through CSR construction and the Overhauled CPU Lanczos solver. It does not demonstrate live HTTP crawling, remote frontier execution, numerical partition transport, or physical GPU/NPU execution. CUDA compilation or a skipped hardware test must not be described as physical accelerator qualification.
 
+The separately validated [YSP1 numerical worker](NUMERICAL_SPMV_TRANSPORT.md)
+is an opt-in CPU reference, not an extension of the URL frontier. **Development status (2026-12-25 UTC):** this worker is proposed in [Overhauled PR #173](https://github.com/rakshas-oss/overhauled/pull/173), not shipped in v1.20.0. The matching YuKKi-OS coordinator [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) has merged into `main`; its [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) builds and tests the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0).
+The [paired numerical test](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) runs a real coordinator and two TLS worker
+processes on loopback. It verifies an eigenpair independently but does not
+demonstrate live source crawling, physical multi-host scaling or GPU/NPU
+execution. No crawler invokes this service by default.
+
 ## 4. NUMA and accelerator placement are separate concerns
 
 YuKKi-OS may express workload intent through existing bounded worker directives and optional NUMA hints. Overhauled reports only the placement/backend outcomes its own allocator and execution path can verify.
@@ -71,7 +78,7 @@ A broker placement result does not attest to memory outside the broker-owned all
 4. Let Chaos Crawler consume only explicit, validated structured datasets; do not silently convert arbitrary page bodies to matrices.
 5. Submit numerical workloads through the existing Math Fabric APIs only when the caller explicitly chooses that path. Do not introduce a hidden broker hop into crawler hot paths.
 6. Preserve CPU reference behavior and explicit no-fallback semantics. Accelerator selection must be evidence-based and report the backend actually used.
-7. If future multi-node numerical execution is introduced, specify a separate authenticated numerical-work protocol. It must define immutable input identity, bounded CSR/vector transfer, worker admission, reductions, cancellation, retry/idempotency, node/device loss and teardown. Do not extend URL leases by analogy.
+7. Use the separate opt-in YSP1 numerical reference for bounded CSR/vector transfer, authenticated identity, coordinator-owned reductions and fresh-attempt restart. Production admission, persistent shards, remote preemption, device loss, reassignment and durable recovery require independent qualification; do not extend URL leases by analogy.
 8. Add contract tests before implementation changes: URL metadata must not carry page bodies; numerical jobs must not carry URL lease state; placement telemetry must not overclaim memory domains; and the three crawler lifecycles must remain independently testable.
 
 ## 6. Performance and safety guardrails

@@ -219,9 +219,9 @@ CUDA, QNN, TensorRT, Ethos-U85, or WASM Math Fabric adapters.
 
 ### Chaos-based computation and distributed eigensolvers
 
-This direction connects deterministic Chaos Engine scheduling and workload decomposition with sparse numerical workloads, including distributed eigensolver experiments and Lanczos-based methods. Overhauled supplies the bounded CPU CSR/Lanczos reference, optional CUDA single- and multi-GPU sparse Lanczos paths, and a reusable NPU SpMV contract. The Qualcomm QNN HTP adapter implements that SpMV contract for matrix-specialized, quantized ONNX graphs. Lanczos basis management, FP64 reductions, reorthogonalization, projected eigensolve and convergence decisions remain host-side for the NPU path; a complete NPU Lanczos solver is not claimed.
+This direction connects deterministic Chaos Engine scheduling and workload decomposition with sparse numerical workloads, including distributed eigensolver experiments and Lanczos-based methods. Overhauled supplies the bounded CPU CSR/Lanczos reference, optional CUDA single- and multi-GPU sparse Lanczos paths, and a reusable NPU SpMV contract. The Qualcomm QNN HTP adapter implements that SpMV contract for matrix-specialized, quantized ONNX graphs. The merged opt-in NPU-backed Lanczos orchestration ([PR #154](https://github.com/rakshas-oss/overhauled/pull/154)) uses those sparse multiply adapters while Lanczos basis management, FP64 reductions, reorthogonalization, projected eigensolve and convergence decisions remain host-side. CPU residual verification is required.
 
-Acceleration is workload-sensitive: sparse structure, synchronization, communication, memory movement, quantization error and available accelerators all affect whether distribution or offload is beneficial. CPU remains the correctness reference. The QNN adapter is opt-in, requires an explicit error budget and calibrated input envelope, and has not been physically validated on Snapdragon HTP hardware. Ethos-U85 sparse SpMV integration remains future work; the existing Ethos-U85 inference executor is not a generic CSR engine.
+Acceleration is workload-sensitive: sparse structure, synchronization, communication, memory movement, quantization error and available accelerators all affect whether distribution or offload is beneficial. CPU remains the correctness reference. The QNN adapter is opt-in, requires an explicit error budget and calibrated input envelope, and has not been physically validated on Snapdragon HTP hardware. The opt-in Ethos-U85 sparse SpMV adapter ([PR #153](https://github.com/rakshas-oss/overhauled/pull/153)) requires a matrix-specific compiled bundle and calibration; physical board qualification remains outstanding. The inference executor is not a generic CSR engine.
 
 ### WebAssembly execution, authenticated networking, and supervision
 
@@ -729,6 +729,12 @@ This project is part of Aditya Muralidhar's Rakshas-OSS open-science research pr
 These are open-access research publications, not software-release DOIs, peer-review claims, security audits or evidence of physical hardware/industrial qualification.
 
 See [docs/RESEARCH_PUBLICATION.md](docs/RESEARCH_PUBLICATION.md) for the project-specific research relationship, scope, and citation guidance. Cite the work using the repository's [CITATION.cff](CITATION.cff).
+
+## Authenticated numerical SpMV worker (reference preview)
+
+**Development status (2026-12-25 UTC):** this worker is proposed in [Overhauled PR #173](https://github.com/rakshas-oss/overhauled/pull/173), not shipped in v1.20.0. The matching YuKKi-OS coordinator [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) has merged into `main`; its [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) builds and tests the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0).
+
+The opt-in Linux [YSP1 numerical transport](docs/NUMERICAL_SPMV_TRANSPORT.md) executes bounded row-local CPU sparse matrix-vector multiplication (SpMV) over TLS 1.3 mutual authentication. The YuKKi-OS coordinator owns matrix validation, full-vector aggregation, Lanczos iteration and independent residual checking. This service is separate from the broker and all crawler listeners; GPU/NPU placement, remote preemption, physical multi-node qualification and durable recovery are not implied. [Worker conformance CI](https://github.com/rakshas-oss/overhauled/actions/runs/51740597201) and [paired two-worker process test](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) passed. These are not distributed performance measurements.
 
 ## Unity SDK (preview)
 

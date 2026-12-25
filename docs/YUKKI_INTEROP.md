@@ -34,6 +34,14 @@ activation callback. The optional replay journal persists consumed nonces,
 not staged artifact bytes or active runtime state. See
 [WASM_HANDOFF_MTLS_HTTP.md](WASM_HANDOFF_MTLS_HTTP.md).
 
+## Authenticated numerical worker (YSP1; separate from BRK)
+
+**Development status (2026-12-25 UTC):** this worker is proposed in [Overhauled PR #173](https://github.com/rakshas-oss/overhauled/pull/173), not shipped in v1.20.0. The matching YuKKi-OS coordinator [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) has merged into `main`; its [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) builds and tests the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0).
+
+The reference implementation uses a central coordinator to send full vectors and row-local compressed sparse row (CSR) shards sequentially to mutually authenticated TLS 1.3 CPU workers. It gathers complete rounds, performs global reductions and Lanczos iteration, verifies the final residual against the original matrix locally, and supports cooperative cancellation, absolute deadlines and fresh-attempt restart. It does not remotely preempt admitted CPU work or implement durable checkpoints, reassignment, persistent device-resident shards or peer halo exchange.
+
+See the [worker build and wire guide](NUMERICAL_SPMV_TRANSPORT.md) and the [pinned coordinator guide](https://github.com/rakshas-oss/YuKKi-OS/blob/d4f773d526f49ecf17a776c2a8e224dfac6606d8/docs/DISTRIBUTED_NUMERICAL_TRANSPORT.md). The service has independent trust configuration; neither mesh authorization nor broker or crawler leases imply numerical-worker authorization. Ordinary BRK, WASM and crawler protocols are unchanged.
+
 ## Crawler and guest-network ownership
 
 YuKKi-OS performs crawler HTTP/HTTPS fetching in its native host after URL,

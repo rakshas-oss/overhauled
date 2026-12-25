@@ -36,6 +36,14 @@ CMake, Conan and the root vcpkg manifest are aligned at 1.20.0. The independent 
 
 ---
 
+## Post-release numerical worker preview
+
+**Development status (2026-12-25 UTC):** this worker is proposed in [Overhauled PR #173](https://github.com/rakshas-oss/overhauled/pull/173), not shipped in v1.20.0. The matching YuKKi-OS coordinator [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) has merged into `main`; its [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) builds and tests the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0).
+
+The reference implementation uses a central coordinator to send full vectors and row-local compressed sparse row (CSR) shards sequentially to mutually authenticated TLS 1.3 CPU workers. It gathers complete rounds, performs global reductions and Lanczos iteration, verifies the final residual against the original matrix locally, and supports cooperative cancellation, absolute deadlines and fresh-attempt restart. It does not remotely preempt admitted CPU work or implement durable checkpoints, reassignment, persistent device-resident shards or peer halo exchange.
+
+[Worker conformance CI](https://github.com/rakshas-oss/overhauled/actions/runs/51740597201) and the [paired coordinator test](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) passed for the pinned revisions. See [YSP1 worker guide](NUMERICAL_SPMV_TRANSPORT.md). The v1.20.0 tag and package metadata remain unchanged; this is not production, hardware or external package qualification.
+
 ## v1.19.0 published release assessment
 
 The published v1.19.0 release consolidates heterogeneous sparse-eigensolver execution: CUDA-resident and multi-device sparse Lanczos paths, opt-in NPU-backed sparse Lanczos orchestration, and bounded NPU SpMV adapters for supported Qualcomm QNN HTP (Windows ARM64) and Linux Ethos-U85 configurations. CPU reference behavior, bounded execution, cancellation, exact CPU residual verification, broker defaults and BRK1/BRK2 identities remain in force. Generic CI compilation does not imply physical accelerator hardware execution.
