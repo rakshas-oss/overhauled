@@ -730,6 +730,10 @@ These are open-access research publications, not software-release DOIs, peer-rev
 
 See [docs/RESEARCH_PUBLICATION.md](docs/RESEARCH_PUBLICATION.md) for the project-specific research relationship, scope, and citation guidance. Cite the work using the repository's [CITATION.cff](CITATION.cff).
 
+## Authenticated numerical SpMV worker (reference preview)
+
+The opt-in Linux [YSP1 numerical transport](docs/NUMERICAL_SPMV_TRANSPORT.md) executes bounded row-local CPU SpMV over TLS 1.3 mutual authentication for the YuKKi-OS coordinator. It is separate from the broker and all crawler listeners; GPU/NPU placement, physical multi-node qualification and durable recovery are not implied. This development feature is not part of prior published tags.
+
 ## Unity SDK (preview)
 
 The independently versioned Unity 2022.3+ package `com.rakshas.overhauled` 0.3.0 provides native CPU Math Fabric vectors, the Unity Job System bridge and opt-in SYCL device-USM sessions. See [installation, usage, and validation instructions](integrations/unity/package/README.md). Explicit transfers and completion ownership remain required; this is neither shared Unity graphics memory nor a core Unity dependency.
