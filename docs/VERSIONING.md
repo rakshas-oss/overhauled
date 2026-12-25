@@ -2,21 +2,35 @@
 
 ## Release state
 
-- **Latest published GitHub release:** [v1.19.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.19.0) (published 2026-12-07). The source release has no manually attached binary assets.
-- **CMake project version:** 1.20.0 (minor candidate; not tagged).
-- **Conan recipe version:** 1.20.0 (minor candidate); no remote upload is claimed.
-- **Root vcpkg manifest:** 1.20.0 (minor candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
-- **Immutable-tag caveat:** v1.19.0 is published and immutable. Registry, formula and package-server publication are separate actions.
+- **Latest published GitHub release:** [v1.20.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.20.0) (published 2026-12-24). The source release has no manually attached binary assets.
+- **CMake project version:** 1.20.0 (published).
+- **Conan recipe version:** 1.20.0 (published); no remote upload is claimed.
+- **Root vcpkg manifest:** 1.20.0 (published). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
+- **Immutable-tag caveat:** v1.20.0 and earlier published tags remain immutable. Registry, formula and package-server publication are separate actions.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
 
-## v1.20.0 candidate — optional runtime backends and Unity SDK (unreleased, 2026-12-24)
+## Branch and release baseline
+
+- **Published source:** [`v1.20.0`](https://github.com/rakshas-oss/overhauled/releases/tag/v1.20.0) ([`6e9cfdae8e72`](https://github.com/rakshas-oss/overhauled/commit/6e9cfdae8e7290a55ecb3cdc35f482cf4bfec725)).
+- **Release branch:** [`release/v1.20.0`](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) — initialized at the exact published source commit.
+- **Development branch:** [`main`](https://github.com/rakshas-oss/overhauled/tree/main) — may contain later fixes; not itself a released baseline.
+
+Use the immutable tag for reproducible checkouts and citations. The release branch starts at the exact published commit and is available for release-specific maintenance; `main` remains the integration branch. Older releases remain accessible by tag and need no extra branch unless maintenance warrants one.
+
+## v1.20.0 published scope
 
 Development baseline: [`eae28e7f`](https://github.com/rakshas-oss/Overhauled/commit/eae28e7f9f380c69b148f7e566973982fa4c1e03).
 
-The v1.20.0 candidate includes the YCSR1 CPU Lanczos benchmark from the superseded, untagged 1.19.1 patch candidate; opt-in SYCL/DPC++ backend and YuKKi-OS placement hints ([#158](https://github.com/rakshas-oss/overhauled/pull/158), [#159](https://github.com/rakshas-oss/overhauled/pull/159), [#160](https://github.com/rakshas-oss/overhauled/pull/160)); optional WasmEdge runtime ([#161](https://github.com/rakshas-oss/overhauled/pull/161)); and shared Chaos runtime telemetry contracts/adapters ([#163](https://github.com/rakshas-oss/overhauled/pull/163), [#165](https://github.com/rakshas-oss/overhauled/pull/165)). The Unity package `com.rakshas.overhauled` 0.3.0 ([#167](https://github.com/rakshas-oss/overhauled/pull/167)) adds the native CPU Math Fabric bridge, Unity Job System integration, and optional bounded SYCL device-USM simulation sessions with explicit buffer transfers and completion tickets. This is not automatic accelerator selection, Unity graphics-resource sharing, or proof of hardware or Unity Editor/player qualification. Existing CPU defaults, broker policy and protocol identities remain unchanged.
+The v1.20.0 release includes the YCSR1 CPU Lanczos benchmark from the superseded, untagged 1.19.1 patch candidate; opt-in SYCL/DPC++ backend and YuKKi-OS placement hints ([#158](https://github.com/rakshas-oss/overhauled/pull/158), [#159](https://github.com/rakshas-oss/overhauled/pull/159), [#160](https://github.com/rakshas-oss/overhauled/pull/160)); optional WasmEdge runtime ([#161](https://github.com/rakshas-oss/overhauled/pull/161)); and shared Chaos runtime telemetry contracts/adapters ([#163](https://github.com/rakshas-oss/overhauled/pull/163), [#165](https://github.com/rakshas-oss/overhauled/pull/165)). The Unity package `com.rakshas.overhauled` 0.3.0 ([#167](https://github.com/rakshas-oss/overhauled/pull/167)) adds the native CPU Math Fabric bridge, Unity Job System integration, and optional bounded SYCL device-USM simulation sessions with explicit buffer transfers and completion tickets. This is not automatic accelerator selection, Unity graphics-resource sharing, or proof of hardware or Unity Editor/player qualification. Existing CPU defaults, broker policy and protocol identities remain unchanged.
 
-CMake, Conan and the root vcpkg manifest are aligned at 1.20.0. The independent vcpkg/Homebrew 1.6.0 archive baseline is unchanged; there is no new tag or external package upload. The paired YuKKi-OS v6.31.0 and Stovecoil v0.2.0 candidates are independently versioned; the UPM package remains 0.3.0.
+CMake, Conan and the root vcpkg manifest are aligned at 1.20.0. The independent vcpkg/Homebrew 1.6.0 archive baseline is unchanged; the GitHub release does not imply an external package upload. The paired YuKKi-OS v6.31.0 and Stovecoil v0.2.0 releases are independently versioned; the UPM package remains 0.3.0.
+
+| Working factor | In release | Evidence boundary |
+|---|---|---|
+| CPU/broker/Math Fabric | CPU reference kernels and existing bounded broker contracts; YCSR1 fixture benchmark | No universal performance claim |
+| Optional heterogeneous runtimes | CUDA/NPU paths, SYCL/DPC++, WasmEdge and Unity CPU/SYCL bridge | Opt-in, platform-gated; no guarantee of physical accelerator or shared Unity graphics resources |
+| CI and post-tag repair | Tag predates [PR #169](https://github.com/rakshas-oss/overhauled/pull/169). On the later main commit, [workflow syntax validation](https://github.com/rakshas-oss/overhauled/actions/runs/51687903834), ASan/UBSan, Wasmtime and authenticated handoff passed | [Post-tag aggregate CI](https://github.com/rakshas-oss/overhauled/actions/runs/51687903752) failed in optional WasmEdge. Do not describe the tag or main as fully qualified. |
 
 ---
 
