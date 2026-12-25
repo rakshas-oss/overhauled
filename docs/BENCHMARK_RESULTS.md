@@ -6,6 +6,15 @@ This document contains historical benchmark results from an NVLink-aware placeme
 
 > **Scope and evidence boundary:** These figures describe the recorded placement workload and must not be presented as Math Fabric CPU-kernel results, proof of an implemented GPU/NPU Math Fabric adapter, or a universal performance guarantee. They are not results for the v1.17.0 Math Fabric CPU microbenchmark and do not serve as its performance baseline; the release's opt-in CPU benchmark procedure is documented in `benchmarks/README.md`. For new comparisons, use the repeatable protocols in `benchmarks/README.md` and preserve raw reports, hardware/topology, compiler, build flags and repeated-trial dispersion. Treat modeled energy-per-operation figures as estimates, not measured power or OPEX.
 
+## Separate numerical transport validation (post-release)
+
+The [YSP1 worker guide](NUMERICAL_SPMV_TRANSPORT.md) documents the CPU-only
+reference proposed in [PR #173](https://github.com/rakshas-oss/overhauled/pull/173). [Worker CI](https://github.com/rakshas-oss/overhauled/actions/runs/51740597201) and
+[paired Rust–C++ CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) passed codec/TLS and known-eigenpair checks using
+loopback worker processes. These runs do not measure physical multi-host
+network throughput, distributed Lanczos speedup or accelerator performance.
+The NVLink placement evaluation below is not a numerical-transport baseline.
+
 ## Executive Summary
 
 **System**: 4× NVIDIA A100-40GB GPUs with NVLink 2.0  

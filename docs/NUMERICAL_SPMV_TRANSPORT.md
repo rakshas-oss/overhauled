@@ -10,6 +10,10 @@ YuKKi-OS owns planning, global vectors, recurrence, admission and publication;
 this worker performs only a bounded row-local multiplication using the existing
 Overhauled Math Fabric CPU reference `csr_spmv`.
 
+**Development status (2026-12-25 UTC):** this worker is proposed in [Overhauled PR #173](https://github.com/rakshas-oss/overhauled/pull/173), not shipped in v1.20.0. The matching YuKKi-OS coordinator [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) has merged into `main`; its [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) builds and tests the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0).
+
+Matching [YuKKi-OS coordinator setup](https://github.com/rakshas-oss/YuKKi-OS/blob/d4f773d526f49ecf17a776c2a8e224dfac6606d8/docs/DISTRIBUTED_NUMERICAL_TRANSPORT.md).
+
 ## Build and run
 
 ```sh
@@ -83,6 +87,8 @@ The full matrix digest is verified only by the coordinator, not by a shard
 worker. These are identity fences, not proof of correct remote computation.
 
 ## Qualification
+
+[Worker codec and TLS CI](https://github.com/rakshas-oss/overhauled/actions/runs/51740597201) passed on `5e2fd392`. The [paired Rust–C++ workflow](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) passed with two real TLS worker processes on loopback, not two physical hosts. No benchmark of distributed latency or throughput was recorded.
 
 The C++ test pins a shared golden request digest and verifies output and
 malformed/truncated/non-finite/duplicate-index rejection. The live test creates
