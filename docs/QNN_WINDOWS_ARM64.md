@@ -1,5 +1,7 @@
 # Qualcomm GPU and NPU inference on Windows ARM64
 
+> **Plain-language guide:** QNN is Qualcomm’s neural-computing interface, and HTP is its Hexagon Tensor Processor. These names refer to particular vendor support, not all NPUs. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 Overhauled can optionally run a single-input/single-output float32 ONNX model
 through ONNX Runtime's Qualcomm QNN execution provider. Select `htp` for the
 Hexagon NPU or `gpu` for Adreno. The built-in CPU executor runs the same model

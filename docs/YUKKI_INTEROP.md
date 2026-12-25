@@ -1,5 +1,7 @@
 # YuKKi-OS interoperability
 
+> **Plain-language guide:** Interoperability connects separately versioned components through shared message rules, not shared authorization. The glossary explains the protocol labels. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 This guide records the Overhauled-facing contract for YuKKi-OS and other control-plane clients. YuKKi-OS remains the control plane; Overhauled owns placement and execution. There is no direct source dependency between the projects.
 
 ## Transport and protocol selection

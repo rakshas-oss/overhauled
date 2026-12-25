@@ -1,10 +1,12 @@
 # Overhauled v1.20.0
 
+> **Plain-language guide:** Think of the broker as the desk that receives work and assigns it to an appropriate processor. The glossary explains the CPU, GPU, NPU, memory placement, numerical calculations and named accelerator interfaces, without assuming a device is available. See the [glossary of abbreviations and terms](docs/GLOSSARY.md).
+
 > **Broker-side execution and placement for heterogeneous systems.**
 >
-> Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and CPU reference kernels with bounded worker scheduling, supervised WASM integration, and optional CPU/GPU/NPU execution backends. Accelerator adapters retain native memory and queue semantics; CPU-only hosts remain supported.
+> Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and central processing unit (CPU) reference calculations with bounded worker scheduling and supervised WebAssembly (WASM) integration. Optional graphics processing units (GPUs) and neural processing units (NPUs) can perform supported workloads. Accelerator adapters retain their own memory and queue rules; CPU-only hosts remain supported.
 
-> **Current release branch:** [`release/v1.20.0`](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) starts at the published tag. Includes opt-in SYCL/DPC++, WasmEdge, Chaos runtime telemetry, and [Unity SDK 0.3.0](integrations/unity/package/README.md). See [working factors and qualification boundaries](docs/VERSIONING.md#v1200-published-scope). The post-tag workflow syntax repair is on `main`, not in the immutable release.
+> **Current release branch:** [`release/v1.20.0`](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) starts at the published tag. Includes opt-in SYCL (a cross-platform C++ programming standard) / Data Parallel C++ (DPC++), WasmEdge, Chaos runtime telemetry, and [Unity software development kit (SDK) 0.3.0](integrations/unity/package/README.md). See [working factors and qualification boundaries](docs/VERSIONING.md#v1200-published-scope). The post-tag workflow syntax repair is on `main`, not in the immutable release.
 >
 > **Latest published release:** [v1.20.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.20.0) · Published 2026-12-24 UTC. The GitHub source archive is available; no binary assets are manually attached. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
 >

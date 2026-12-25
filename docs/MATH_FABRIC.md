@@ -1,5 +1,7 @@
 # Math Fabric in Overhauled
 
+> **Plain-language guide:** The Math Fabric is a common interface for numerical work. CSR stores only useful sparse-matrix data and SpMV multiplies a sparse matrix by a vector. Device support remains conditional. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 Math Fabric is included in the published [Overhauled v1.17.0 release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0).
 
 Math Fabric is an in-process computational subsystem of Overhauled, not a

@@ -1,5 +1,7 @@
 # Media transport interoperability
 
+> **Plain-language guide:** RTP carries time-sensitive stream packets and RTCP reports on delivery. YKRF/1 identifies a project-specific media fragment format. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 Overhauled exposes a standalone `Overhauled::media_transport` packet codec.
 It is intentionally separate from broker scheduling and worker composition.
 

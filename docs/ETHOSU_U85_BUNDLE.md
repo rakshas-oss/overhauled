@@ -1,5 +1,7 @@
 # Ethos-U85 model bundle (YU85BND1)
 
+> **Plain-language guide:** Ethos-U85 is an Arm accelerator product. DRM here is Linux Direct Rendering Manager, and bundle labels identify prepared files, not physical hardware validation. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 The mainline Linux DRM executor consumes a Vela-compiled command stream and
 its preallocated memory regions. It does **not** translate arbitrary doubles
 into an NPU graph. The broker's existing vector interface is an adapter for a

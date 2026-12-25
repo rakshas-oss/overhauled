@@ -1,5 +1,7 @@
 # NVENC hardware encoder
 
+> **Plain-language guide:** NVENC is NVIDIA’s dedicated video encoder on compatible devices. CUDA is its parallel computing platform; neither name means every graphics device is supported. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 The optional NVENC backend is one implementation of the generic
 `EncoderBackend` contract. It does not make the media adapter CUDA-only and
 does not change RTP packetization, broker scheduling or YuKKi-OS placement.

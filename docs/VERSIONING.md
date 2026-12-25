@@ -1,5 +1,7 @@
 # Overhauled versioning
 
+> **Plain-language guide:** A tag pins a release; CI checks software builds and tests. Publishing, performance measurements and hardware qualification are separate. See the [glossary of abbreviations and terms](GLOSSARY.md).
+
 ## Release state
 
 - **Latest published GitHub release:** [v1.20.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.20.0) (published 2026-12-24). The source release has no manually attached binary assets.
