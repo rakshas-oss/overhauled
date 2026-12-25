@@ -10,7 +10,7 @@ YuKKi-OS owns planning, global vectors, recurrence, admission and publication;
 this worker performs only a bounded row-local multiplication using the existing
 Overhauled Math Fabric CPU reference `csr_spmv`.
 
-**Development status (2026-12-25 UTC):** this worker is proposed in [Overhauled PR #173](https://github.com/rakshas-oss/overhauled/pull/173), not shipped in v1.20.0. The matching YuKKi-OS coordinator [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) has merged into `main`; its [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) builds and tests the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0).
+**Development status (2026-12-25 UTC):** the worker [PR #173](https://github.com/rakshas-oss/overhauled/pull/173) merged at [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac). The matching YuKKi-OS [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) is merged; the prior [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) tested the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0). The proposed v1.21.0 / v6.32.0 source candidates include the reference, while published v1.20.0 / v6.31.0 do not.
 
 Matching [YuKKi-OS coordinator setup](https://github.com/rakshas-oss/YuKKi-OS/blob/d4f773d526f49ecf17a776c2a8e224dfac6606d8/docs/DISTRIBUTED_NUMERICAL_TRANSPORT.md).
 

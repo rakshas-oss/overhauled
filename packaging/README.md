@@ -1,7 +1,7 @@
 # Package-manager configuration
 
 This repository's package identity is `nvlink-placement` / Conan
-`nvlink_placement`. CMake, Conan and the root vcpkg manifest use 1.20.0 (unreleased candidate); the separate registry port and Homebrew formula remain pinned at 1.6.0.
+`nvlink_placement`. CMake, Conan and the root vcpkg manifest use 1.21.0 (unreleased candidate); the separate registry port and Homebrew formula remain pinned at 1.6.0.
 
 ## Maintained package definitions
 
@@ -9,7 +9,7 @@ This repository's package identity is `nvlink-placement` / Conan
 - `versions/baseline.json` and `versions/n-/nvlink-placement.json` — vcpkg
   registry baseline and immutable port-tree record.
 - `nvlink-placement.rb` — Homebrew formula pinned to the 1.6.0 source tag.
-- `conanfile.py` — Conan recipe at 1.20.0 (candidate; no remote upload).
+- `conanfile.py` — Conan recipe at 1.21.0 (candidate; no remote upload).
 - `vcpkg-portfile.cmake` — compatibility overlay for users of the legacy
   root-level portfile.
 
