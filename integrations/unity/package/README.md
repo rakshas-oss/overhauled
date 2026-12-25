@@ -2,7 +2,7 @@
 
 > **Plain-language guide:** SDK means software development kit, UPM is Unity Package Manager, and API/ABI are program interfaces. Physical accelerator and Unity Editor qualification remain separate. See the [glossary of abbreviations and terms](../../../docs/GLOSSARY.md).
 
-Included in the published Overhauled v1.20.0 release and inherited by the v1.21.0 candidate. The v1.19.0 published release predates this integration; build the C ABI plug-in from the same reviewed revision as the package. The Unity package version is independent of the native runtime.
+Included in the published Overhauled v1.21.0 release (introduced in v1.20.0); the SDK version remains 0.3.0. The v1.19.0 published release predates this integration; build the C ABI plug-in from the same reviewed revision as the package. The Unity package version is independent of the native runtime.
 
 Unity 2022.3+ C# facade over the real Overhauled Math Fabric CPU reference kernels. The separately built C ABI plug-in exposes versioned vector addition and dot product. It does not automatically select GPUs, share Unity graphics resources, or bypass broker/sandbox policy.
 

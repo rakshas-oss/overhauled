@@ -4,21 +4,33 @@
 
 ## Release state
 
-- **Latest published GitHub release:** [v1.20.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.20.0) (published 2026-12-24). The source release has no manually attached binary assets.
-- **CMake project version:** 1.21.0 (unreleased candidate; v1.20.0 published).
-- **Conan recipe version:** 1.21.0 (candidate); no remote upload is claimed.
-- **Root vcpkg manifest:** 1.21.0 (candidate). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
-- **Immutable-tag caveat:** v1.20.0 and earlier published tags remain immutable. Registry, formula and package-server publication are separate actions.
+- **Latest published GitHub release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (published 2026-12-25). GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification.
+- **CMake project version:** 1.21.0 (published).
+- **Conan recipe version:** 1.21.0 (published); no remote upload is claimed.
+- **Root vcpkg manifest:** 1.21.0 (published). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
+- **Immutable-tag caveat:** v1.21.0 and earlier published tags remain immutable. Registry, formula and package-server publication are separate actions.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
 
 ## Branch and release baseline
 
-- **Published source:** [`v1.20.0`](https://github.com/rakshas-oss/overhauled/releases/tag/v1.20.0) ([`6e9cfdae8e72`](https://github.com/rakshas-oss/overhauled/commit/6e9cfdae8e7290a55ecb3cdc35f482cf4bfec725)).
-- **Release branch:** [`release/v1.20.0`](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) — initialized at the exact published source commit.
+- **Published source:** [`v1.21.0`](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) ([`d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea)).
+- **Maintenance branch:** No `release/v1.21.0` branch was present at verification; use the tag. The earlier [`release/v1.20.0`](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) branch remains separate.
 - **Development branch:** [`main`](https://github.com/rakshas-oss/overhauled/tree/main) — may contain later fixes; not itself a released baseline.
 
-Use the immutable tag for reproducible checkouts and citations. The release branch starts at the exact published commit and is available for release-specific maintenance; `main` remains the integration branch. Older releases remain accessible by tag and need no extra branch unless maintenance warrants one.
+Use the immutable tag for reproducible checkouts and citations. A separate maintenance branch, if created, should start at the exact published commit; `main` remains the integration branch. Older releases remain accessible by tag and need no extra branch unless maintenance warrants one.
+
+## v1.21.0 published scope
+
+Release-preparation merge: [`d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea) ([PR #174](https://github.com/rakshas-oss/overhauled/pull/174)). The worker landed in PR #173; [PR #169](https://github.com/rakshas-oss/overhauled/pull/169) workflow syntax/WasmEdge repairs are also included.
+
+**Published release pair (2026-12-25 UTC):** [YuKKi-OS v6.32.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.32.0) ([`5ec10b38579e`](https://github.com/rakshas-oss/YuKKi-OS/commit/5ec10b38579eb5c47c83b79db16fee99f3a75d2b)) and [Overhauled v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) ([`d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea)) include the opt-in YSP1 CPU numerical reference from [YuKKi-OS #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) and [Overhauled #173](https://github.com/rakshas-oss/overhauled/pull/173). Earlier paired conformance tested Overhauled revision [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0); the v6.32.0 workflow pins merged worker revision [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac). Source publication does not imply full CI or physical multi-host/accelerator qualification.
+
+The reference implementation uses a central coordinator to send full vectors and row-local compressed sparse row (CSR) shards sequentially to mutually authenticated TLS 1.3 CPU workers. It gathers complete rounds, performs global reductions and Lanczos iteration, verifies the final residual against the original matrix locally, and supports cooperative cancellation, absolute deadlines and fresh-attempt restart. It does not remotely preempt admitted CPU work or implement durable checkpoints, reassignment, persistent device-resident shards or peer halo exchange.
+
+[Worker conformance CI](https://github.com/rakshas-oss/overhauled/actions/runs/51740597201) and the [paired coordinator test](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) passed for the pinned revisions. See [YSP1 worker guide](NUMERICAL_SPMV_TRANSPORT.md). CMake, Conan and root vcpkg are 1.21.0 in the published source, with independent Unity UPM 0.3.0 and registry/formula baseline 1.6.0 unchanged; this is not production, hardware or external package qualification.
+
+The release-preparation PR's [numerical SpMV](https://github.com/rakshas-oss/overhauled/actions/runs/51748433797), [Conan validation](https://github.com/rakshas-oss/overhauled/actions/runs/51748433716) and [package consumer](https://github.com/rakshas-oss/overhauled/actions/runs/51748433760) runs passed. Track the tagged-baseline [main-push numerical CI](https://github.com/rakshas-oss/overhauled/actions/runs/51748662468) and [aggregate CI](https://github.com/rakshas-oss/overhauled/actions/runs/51748662336), which had not completed at verification.
 
 ## v1.20.0 published scope
 
@@ -35,16 +47,6 @@ CMake, Conan and the root vcpkg manifest are aligned at 1.20.0. The independent 
 | CI and post-tag repair | Tag predates [PR #169](https://github.com/rakshas-oss/overhauled/pull/169). On the later main commit, [workflow syntax validation](https://github.com/rakshas-oss/overhauled/actions/runs/51687903834), ASan/UBSan, Wasmtime and authenticated handoff passed | [Post-tag aggregate CI](https://github.com/rakshas-oss/overhauled/actions/runs/51687903752) failed in optional WasmEdge. Do not describe the tag or main as fully qualified. |
 
 ---
-
-## v1.21.0 candidate scope
-
-Development baseline: [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac) (merged worker PR #173).
-
-**Development status (2026-12-25 UTC):** the worker [PR #173](https://github.com/rakshas-oss/overhauled/pull/173) merged at [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac). The matching YuKKi-OS [PR #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) is merged; the prior [paired CI](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) tested the worker at [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0). The proposed v1.21.0 / v6.32.0 source candidates include the reference, while published v1.20.0 / v6.31.0 do not.
-
-The reference implementation uses a central coordinator to send full vectors and row-local compressed sparse row (CSR) shards sequentially to mutually authenticated TLS 1.3 CPU workers. It gathers complete rounds, performs global reductions and Lanczos iteration, verifies the final residual against the original matrix locally, and supports cooperative cancellation, absolute deadlines and fresh-attempt restart. It does not remotely preempt admitted CPU work or implement durable checkpoints, reassignment, persistent device-resident shards or peer halo exchange.
-
-[Worker conformance CI](https://github.com/rakshas-oss/overhauled/actions/runs/51740597201) and the [paired coordinator test](https://github.com/rakshas-oss/YuKKi-OS/actions/runs/51741293065) passed for the pinned revisions. See [YSP1 worker guide](NUMERICAL_SPMV_TRANSPORT.md). The v1.20.0 tag remains unchanged; CMake, Conan and root vcpkg are prepared at 1.21.0, with independent Unity UPM 0.3.0 and registry/formula baseline 1.6.0 unchanged; this is not production, hardware or external package qualification.
 
 ## v1.19.0 published release assessment
 
