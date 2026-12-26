@@ -60,7 +60,7 @@ fn valid_brk2() -> Vec<u8> {
         .lines()
         .find(|line| line.starts_with("brk2-request-valid|"))
         .unwrap();
-    unhex(row.split('|').last().unwrap())
+    unhex(row.split('|').next_back().unwrap())
 }
 
 fn add_field(bytes: &mut Vec<u8>, id: u16, kind: u8, flags: u8, value: &[u8]) {
