@@ -6,7 +6,7 @@ This guide records the Overhauled-facing contract for YuKKi-OS and other control
 
 ## Rust migration preview
 
-Overhauled 1.22.0 prepares an opt-in Rust core ([migration guide](RUST_MIGRATION.md)). It retains the C++ broker listener, existing response encoders, BRK/WSM/NXR/MED identities, TLS handoff boundaries and YuKKi-OS control-plane ownership. The native Linux static build can opt into borrowed request decoding and portable execution components without changing the client protocol or requiring a new YuKKi-OS version. The last published stable YSP1 pair below is still the reproducible baseline; paired qualification of the preview is separate.
+Overhauled v1.22.0, the latest GitHub source release, includes an experimental opt-in Rust core ([migration guide](RUST_MIGRATION.md)). It retains the C++ broker listener, existing response encoders, BRK/WSM/NXR/MED identities, TLS handoff boundaries and YuKKi-OS control-plane ownership. The native Linux static build can opt into borrowed request decoding and portable execution components without changing the client protocol or requiring a new YuKKi-OS version. The pinned YSP1 release pair below remains the reproducible reference; paired qualification of the v1.22.0 Rust path is separate.
 
 ## Transport and protocol selection
 
