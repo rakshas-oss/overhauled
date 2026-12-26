@@ -4,18 +4,20 @@ Overhauled is a C++17 CMake library and optional broker service. Its primary
 package-manager target is the CMake package, not a prebuilt platform-specific
 binary.
 
-> **Release state (2026-12-25):** v1.21.0 is the latest published GitHub source release; CMake, Conan and root vcpkg metadata are 1.21.0. No manually attached binary assets were listed at verification. The vcpkg registry and Homebrew formula remain pinned to the verified 1.6.0 archive pending separate immutable-source checksum and downstream consumer validation.
+> **Release state (2026-12-26):** v1.21.0 is the latest stable GitHub source release; CMake, Conan and root vcpkg metadata are 1.22.0 for the Rust migration preview. See the [release listing](https://github.com/rakshas-oss/overhauled/releases). No manually attached binary assets were listed at verification. The vcpkg registry and Homebrew formula remain pinned to the verified 1.6.0 archive pending separate immutable-source checksum and downstream consumer validation.
 
 
 The opt-in native handoff HTTP ingress is disabled by default. Enabling it requires BUILD_BROKER=ON, ENABLE_WASM_HANDOFF=ON and ENABLE_WASM_HANDOFF_HTTP=ON, Boost.JSON 1.75+ and OpenSSL SSL. This option adds no default dependency to CPU-only builds; the Linux bootstrap is a separate target and does not provide runtime activation.
+
+The Rust core remains internal (crate 0.1.0, publication disabled). Standard package recipes do not enable the experimental Rust build or require Cargo; the opt-in native Linux static CMake build is documented in [RUST_MIGRATION.md](RUST_MIGRATION.md).
 
 ## Recommended channels
 
 | Channel | Intended use | Current state |
 |---|---|---|
-| vcpkg Git registry | C++ library and broker, CPU-only baseline | The published registry port remains pinned to the last verified immutable source/archive baseline (1.6.0). The root vcpkg manifest is 1.21.0 published-source version metadata; no 1.21.0 registry port or baseline update is included. Automated vcpkg validation remains paused because the port's CMake export layout is not CI-validated. |
+| vcpkg Git registry | C++ library and broker, CPU-only baseline | The published registry port remains pinned to the last verified immutable source/archive baseline (1.6.0). The root vcpkg manifest is 1.22.0 preview-source version metadata; no registry port or baseline update is included. Automated vcpkg validation remains paused because the port's CMake export layout is not CI-validated. |
 | Homebrew formula | macOS/Linux developer installation | The checked-in formula remains pinned to its last verified immutable source archive (1.6.0). Keep it pinned until the intended immutable source tag/archive checksum is available and the formula passes its own clean macOS consumer validation; automated Homebrew validation remains paused. The native allocator workflow is green, but Homebrew still needs a separate downstream installation test. |
-| Conan | Existing Conan consumers | The Conan 2 recipe version is 1.21.0 (published-source version; no remote upload). Validate it locally with `conan create . --build=missing`; no remote upload is claimed. |
+| Conan | Existing Conan consumers | The Conan 2 recipe version is 1.22.0 (preview-source version; no remote upload). Validate it locally with `conan create . --build=missing`; no remote upload is claimed. |
 | Conan Center Index | Public curated Conan package | Not submitted; CCI reviews project maturity, usage and maintenance. An upstream PR is a separate contribution |
 | Debian/RPM | System package installation | CPack emits native packages when built on Linux; no hosted apt/dnf repository is currently published |
 

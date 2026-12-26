@@ -2,6 +2,10 @@
 
 > **Plain-language guide:** The broker manages incoming jobs, while a backend is the processor-specific implementation that runs supported work. CPU/GPU/NPU and NUMA are explained in the glossary. See the [glossary of abbreviations and terms](GLOSSARY.md).
 
+## Rust migration preview
+
+Overhauled 1.22.0 keeps C++ as the default runtime. The optional native Linux/static Rust core owns selected codecs, bounded admission, CPU math, Lanczos orchestration and lane selection through a narrow C ABI. Threads, queue ownership, native NUMA placement, hardware backends, network services and WASM containment remain in C++. See [migration scope and parity gates](RUST_MIGRATION.md). This preview does not introduce another broker, scheduler hop or data-plane protocol.
+
 ## Distributed crawler frontier
 
 The optional crawl-fabric/1 component provides a separate bounded URL

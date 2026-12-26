@@ -1,25 +1,44 @@
-# Overhauled v1.21.0
+# Overhauled v1.22.0 — Rust migration preview
 
 > **Plain-language guide:** Think of the broker as the desk that receives work and assigns it to an appropriate processor. The glossary explains the CPU, GPU, NPU, memory placement, numerical calculations and named accelerator interfaces, without assuming a device is available. See the [glossary of abbreviations and terms](docs/GLOSSARY.md).
 
 > **Broker-side execution and placement for heterogeneous systems.**
 >
-> Overhauled is a C++17 computational and broker-execution runtime. It combines a heterogeneous Math Fabric execution contract and central processing unit (CPU) reference calculations with bounded worker scheduling and supervised WebAssembly (WASM) integration. Optional graphics processing units (GPUs) and neural processing units (NPUs) can perform supported workloads. Accelerator adapters retain their own memory and queue rules; CPU-only hosts remain supported.
+> Overhauled is a computational and broker-execution runtime with a C++17 default and an experimental Rust portable core. It combines a heterogeneous Math Fabric execution contract and central processing unit (CPU) reference calculations with bounded worker scheduling and supervised WebAssembly (WASM) integration. Optional graphics processing units (GPUs) and neural processing units (NPUs) can perform supported workloads. Accelerator adapters retain their own memory and queue rules; CPU-only hosts remain supported.
 
-> **Latest published release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) · Published 2026-12-25 UTC · [source commit `d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea). Includes the opt-in authenticated numerical worker. GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
+> **Latest stable release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) · Published 2026-12-25 UTC · [source commit `d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea). Includes the opt-in authenticated numerical worker. GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
 >
-> **Release scope:** [working factors and qualification boundaries](docs/VERSIONING.md#v1210-published-scope). Use the immutable tag; the earlier [release/v1.20.0](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) maintenance branch remains separate.
+> **Rust migration preview:** 1.22.0 contains [PR #176](https://github.com/rakshas-oss/overhauled/pull/176), merged on 2026-12-26 UTC. The [release listing](https://github.com/rakshas-oss/overhauled/releases) distinguishes preview availability from the latest stable release. The [migration guide](docs/RUST_MIGRATION.md) describes the opt-in implementation, test evidence and remaining work.
+>
+> **Stable release scope:** [working factors and qualification boundaries](docs/VERSIONING.md#v1210-published-scope). Use the immutable tag; the earlier [release/v1.20.0](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) maintenance branch remains separate.
 >
 > **Paired releases:** [YuKKi-OS v6.32.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.32.0) owns workload coordination and context-aware scheduling; [Stovecoil v0.2.0](https://github.com/rakshas-oss/Stovecoil/releases/tag/v0.2.0) handles independent evidence intake.
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)](#)
-[![Published release](https://img.shields.io/badge/Release-v1.21.0-blue)](docs/VERSIONING.md)
+[![Stable release](https://img.shields.io/badge/Stable-v1.21.0-blue)](docs/VERSIONING.md)
+[![Rust preview](https://img.shields.io/badge/Rust%20preview-v1.22.0-orange)](docs/RUST_MIGRATION.md)
 [![Broker](https://img.shields.io/badge/Protocol-BRK1%2FBRK2-orange)](#)
 
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
+
+## v1.22.0 Rust migration preview
+
+The C++ implementation remains the default. On native Linux static builds with the broker enabled, the dependency-free Rust core can be enabled for BRK1/BRK2 request decoding, bounded broker admission, host vector math, NXR1 framing, pairwise statistics, CSR validation, CPU Lanczos orchestration and projected eigensolving, NUMA-aware worker-domain selection, MED1/YKRF framing and RTP decoding. Native extended-precision dot and SpMV callbacks, hardware backends, C++ response encoding, worker threads, queue ownership, memory placement and WASM supervision remain in their existing implementations.
+
+To evaluate the opt-in path from a native Linux checkout with Rust/Cargo installed:
+
+```sh
+cmake -S . -B build-rust -DCMAKE_BUILD_TYPE=Release -DENABLE_CUDA=OFF \
+  -DBUILD_TESTING=ON -DENABLE_RUST_CORE_PARITY=ON \
+  -DENABLE_RUST_BROKER_DECODER=ON -DENABLE_RUST_PORTABLE_RUNTIME=ON
+cmake --build build-rust --parallel
+ctest --test-dir build-rust --output-on-failure
+```
+
+The ordinary CMake build does not require Cargo. Windows and macOS standalone Rust tests do not imply an operational C++/Rust bridge on those platforms. [Migration guide and parity gates](docs/RUST_MIGRATION.md) · [Release notes](docs/RELEASE_NOTES.md).
 
 ## v1.20.0 published scope
 
@@ -278,10 +297,10 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-- **Latest published release:** v1.19.0 (2026-12-07 UTC); [GitHub tag and release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.19.0).
-- **Paired YuKKi-OS release:** v6.30.0 (2026-12-07 UTC); [GitHub tag and release](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.30.0). Both repositories retain the `crawl-fabric/1` integration; the paired releases add heterogeneous sparse-eigensolver capabilities without changing existing wire identities.
-- **Release assets:** v1.18.0 has no manually attached binary assets; GitHub source archives are available.
-- **External package publication:** the v1.18.0 GitHub release does not imply a Conan remote upload, vcpkg registry, Homebrew, Debian/RPM or other package publication.
+- **Latest stable release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (2026-12-25 UTC); 1.22.0 is the opt-in Rust migration preview. See the [GitHub release listing](https://github.com/rakshas-oss/overhauled/releases) for publication status.
+- **Paired YuKKi-OS stable baseline:** [v6.32.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.32.0) (2026-12-25 UTC), paired with Overhauled v1.21.0. The Rust preview does not change wire identities or require a new YuKKi-OS release; paired validation of the preview is separate.
+- **Release assets:** v1.21.0 had no manually attached binary assets at verification; GitHub source archives are available for published tags.
+- **External package publication:** GitHub source publication does not imply a Conan remote upload, vcpkg registry, Homebrew, Debian/RPM, crates.io or other package publication.
 - **Historical tag note:** the older immutable v1.13.0 tag retains 1.12.0 metadata because its metadata synchronization merged after that tag was cut; it has not been rewritten.
 - **External package baseline:** the vcpkg Git registry and Homebrew formula remain pinned to the separately verified 1.6.0 source/archive baseline.
 

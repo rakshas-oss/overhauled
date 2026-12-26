@@ -1,3 +1,18 @@
+## v1.22.0 — Rust migration preview (2026-12-26)
+
+**Status:** source prerelease candidate; latest stable baseline remains v1.21.0. See the [GitHub release listing](https://github.com/rakshas-oss/overhauled/releases) to confirm publication. The C++ default, existing public interfaces, vendor SDKs and wire identities remain unchanged.
+
+- Integrate the dependency-free Rust BRK1/BRK2 request path, bounded admission budget, host vector primitives, NXR1, statistics, CSR validation, complete bounded CPU Lanczos orchestration (native extended-precision dot and SpMV callbacks), NUMA lane selection and MED1/YKRF/RTP parsing components.
+- Maintain native queue/thread/NUMA allocator ownership, device execution, response encoding, RTP reassembly, authenticated transport and WASM supervision. All Rust integration flags are OFF by default and the mixed C++/Rust build is native Linux/static only.
+- Add strict Rust formatting, Clippy, debug/release tests and differential C++/Rust plus installed-consumer gates. Fix oneAPI initialization in the optional Unity SYCL job without disabling the compile or test steps ([PR #176](https://github.com/rakshas-oss/overhauled/pull/176)).
+- Align CMake, Conan and root vcpkg metadata at 1.22.0. Private Rust crate 0.1.0, Unity UPM 0.3.0 and registry/formula 1.6.0 remain independent. No external package or binary upload is implied.
+
+[PR parity CI](https://github.com/rakshas-oss/overhauled/actions/runs/52006369133) passed Linux/Windows Rust (21 tests per profile) and both Linux C++ configurations (29 CTest tests and an installed consumer each). [SYCL CI](https://github.com/rakshas-oss/overhauled/actions/runs/52007221440) passed compilation and two runnable tests; physical device test skipped. This is not a full Rust conversion, full cross-platform or accelerator qualification, release-mode throughput/latency result or new validated YuKKi-OS release pair.
+
+[Build flags, remaining work and exit criteria](RUST_MIGRATION.md).
+
+---
+
 ## v1.21.0 — published (2026-12-25) — authenticated numerical worker reference
 
 **Published release pair (2026-12-25 UTC):** [YuKKi-OS v6.32.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.32.0) ([`5ec10b38579e`](https://github.com/rakshas-oss/YuKKi-OS/commit/5ec10b38579eb5c47c83b79db16fee99f3a75d2b)) and [Overhauled v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) ([`d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea)) include the opt-in YSP1 CPU numerical reference from [YuKKi-OS #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) and [Overhauled #173](https://github.com/rakshas-oss/overhauled/pull/173). Earlier paired conformance tested Overhauled revision [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0); the v6.32.0 workflow pins merged worker revision [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac). Source publication does not imply full CI or physical multi-host/accelerator qualification.

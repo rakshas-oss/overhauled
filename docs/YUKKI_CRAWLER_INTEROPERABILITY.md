@@ -2,6 +2,8 @@
 
 This document defines Overhauled's role alongside the three distinct YuKKi-OS crawler systems: the NUMA-aware crawler, the production network-asset WASM HTTP crawler, and the Chaos Crawler.
 
+The Overhauled 1.22.0 [Rust migration preview](RUST_MIGRATION.md) does not migrate the crawler frontier or change any of the three crawler roles, fetch authority, lease semantics or Chaos Engine scheduling policies. Rust lane selection and portable numerical components are local execution details, not a new crawler pathway.
+
 **Core rule:** Overhauled provides specific coordination and computational services through explicit contracts. It is not the owner or replacement of any YuKKi-OS crawler. Shared infrastructure does not merge crawler identity, policy, scheduling semantics, or worker lifecycle.
 
 ## 1. Three distinct YuKKi-OS systems
