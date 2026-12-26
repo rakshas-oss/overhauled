@@ -523,7 +523,11 @@ fn tlv(out: &mut Vec<u8>, id: u16, kind: u8, value: &[u8], max: usize) -> Result
     append(out, value, max)
 }
 
-pub fn encode_brk2_response(res: &Response<'_>, request_id: u64, limits: Limits) -> Result<Vec<u8>> {
+pub fn encode_brk2_response(
+    res: &Response<'_>,
+    request_id: u64,
+    limits: Limits,
+) -> Result<Vec<u8>> {
     if res.task_id.len() > limits.string || res.result.len() > limits.payload {
         return Err(Error::Limit);
     }
