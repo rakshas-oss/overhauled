@@ -175,9 +175,14 @@ pub fn med1_header(
     let mut suffix = [0; 37];
     suffix[..8].copy_from_slice(&fields.sequence_number.to_be_bytes());
     suffix[8..16].copy_from_slice(&fields.timestamp_ns.to_be_bytes());
-    for (i, v) in [fields.sample_rate, fields.width, fields.height, fields.channels]
-        .into_iter()
-        .enumerate()
+    for (i, v) in [
+        fields.sample_rate,
+        fields.width,
+        fields.height,
+        fields.channels,
+    ]
+    .into_iter()
+    .enumerate()
     {
         suffix[16 + i * 4..20 + i * 4].copy_from_slice(&v.to_be_bytes());
     }
@@ -333,8 +338,8 @@ mod tests {
     #[test]
     fn rtp_extensions_padding_and_ykrf_range() {
         let bytes = [
-            0xb1, 0xe0, 0, 7, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0xbe, 0xde, 0, 1, 1,
-            2, 3, 4, 42, 0, 2,
+            0xb1, 0xe0, 0, 7, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0xbe, 0xde, 0, 1, 1, 2, 3, 4, 42,
+            0, 2,
         ];
         let r = decode_rtp(&bytes, bytes.len()).unwrap();
         assert_eq!(r.csrc[0], 3);
