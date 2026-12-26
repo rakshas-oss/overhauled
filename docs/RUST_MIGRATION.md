@@ -30,9 +30,9 @@ qualification is made by this experimental milestone.
   output storage are supported without staging. Rust also implements
   canonical CSR and optional symmetry validation, NXR1 encode/decode,
   and pairwise online statistics observe/merge/snapshot. Native public
-  C++ signatures and accumulator layout remain unchanged. Dot, matrix
-  multiplication, SpMV reductions and eigensolvers still use existing
-  extended-precision native kernels. Capability matching is implemented
+  C++ signatures and accumulator layout remain unchanged. The bounded projected Jacobi eigensolver also uses Rust within the CPU
+  Lanczos reference. Dot, matrix multiplication, SpMV reductions and the
+  remaining Lanczos orchestration retain existing extended-precision native kernels. Capability matching is implemented
   in Rust but the production C++ selector remains unchanged.
 - Rust selects the immutable eligible CPU-group lane using the existing
   affinity/modulo and preferred-node policy. OS threads, queue ownership,
@@ -91,7 +91,7 @@ physical hardware claims solely because the implementation language changes.
 
 Every C++/CUDA translation unit in the baseline is accounted for below.
 The opt-in BRK/NXR codecs, admission budget, portable vector operations,
-CSR validation, statistics, lane selection, MED1/YKRF codecs and RTP packet
+CSR validation, statistics, projected Jacobi eigensolver, lane selection, MED1/YKRF codecs and RTP packet
 validation execute in Rust. The remaining portions of
 these translation units and the other units remain native C++/CUDA. The native hardware kernels are intended to stay in their
 vendor toolchains as needed, not be rewritten into unqualified generic kernels.

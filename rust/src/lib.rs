@@ -5,6 +5,7 @@
 
 pub mod admission;
 pub mod ffi;
+pub mod lanczos;
 pub mod math;
 pub mod media;
 pub mod media_ffi;

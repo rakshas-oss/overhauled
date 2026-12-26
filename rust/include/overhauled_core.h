@@ -122,6 +122,14 @@ uint32_t overhauled_core_ykrf_decode_v1(const uint8_t* data, size_t len, OhCoreY
 uint32_t overhauled_core_ykrf_header_v1(uint32_t offset, uint32_t length,
     size_t payload_len, uint8_t* out);
 
+typedef struct OhCoreJacobiResult {
+    double eigenvalue;
+    size_t index;
+    bool ok;
+} OhCoreJacobiResult;
+// Matrix is initialized; vectors may be uninitialized. Both n*n, exclusive.
+OhCoreJacobiResult overhauled_core_jacobi_v1(double* matrix, double* vectors, size_t n);
+
 size_t overhauled_core_select_domain_v1(const uint32_t* nodes, size_t count,
     uint64_t key, bool has_preferred, uint32_t preferred);
 

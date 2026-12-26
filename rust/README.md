@@ -10,3 +10,5 @@ are needed. The production release is not yet a Rust runtime.
 
 See [migration scope and parity gates](../docs/RUST_MIGRATION.md) for the
 Linux C++ bridge, current limitations and the complete source inventory.
+
+The optional portable runtime also executes the bounded projected Jacobi eigensolver in Rust; native Lanczos orchestration and extended-precision reductions remain in C++.

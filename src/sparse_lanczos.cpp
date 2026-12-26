@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "sparse_lanczos.h"
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+#include "overhauled_core.h"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -49,6 +52,14 @@ std::uint64_t next_random(std::uint64_t& state) noexcept {
 
 bool jacobi_largest(double* matrix, double* vectors, std::size_t n,
                     double& eigenvalue, std::size_t& largest_index) noexcept {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    static_assert(kMaxLanczosIterations == 128, "Rust projected solver bound must match");
+    const OhCoreJacobiResult result = overhauled_core_jacobi_v1(matrix, vectors, n);
+    if (!result.ok) return false;
+    eigenvalue = result.eigenvalue;
+    largest_index = result.index;
+    return true;
+#else
     for (std::size_t row = 0; row < n; ++row) {
         for (std::size_t column = 0; column < n; ++column)
             vectors[row * n + column] = row == column ? 1.0 : 0.0;
@@ -114,6 +125,7 @@ bool jacobi_largest(double* matrix, double* vectors, std::size_t n,
         }
     }
     return std::isfinite(eigenvalue);
+#endif
 }
 
 } // namespace
