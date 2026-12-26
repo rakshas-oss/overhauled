@@ -130,6 +130,29 @@ typedef struct OhCoreJacobiResult {
 // Matrix is initialized; vectors may be uninitialized. Both n*n, exclusive.
 OhCoreJacobiResult overhauled_core_jacobi_v1(double* matrix, double* vectors, size_t n);
 
+typedef struct OhCoreLanczosBuffers {
+    double* basis;
+    double* work;
+    double* alpha;
+    double* beta;
+    double* tridiagonal;
+    double* eigenvectors;
+    double* output;
+} OhCoreLanczosBuffers;
+typedef struct OhCoreLanczosOutcome {
+    double eigenvalue, residual_norm;
+    size_t iterations;
+    bool converged;
+    uint8_t status;
+} OhCoreLanczosOutcome;
+typedef double (*OhCoreLanczosDot)(const double*, const double*, size_t);
+typedef uint8_t (*OhCoreLanczosSpmv)(const void*, const double*, size_t, double*);
+// Validated symmetric matrix context; exclusive caller-owned scratch ranges.
+// Callbacks are synchronous. SpMV success initializes every output element.
+OhCoreLanczosOutcome overhauled_core_lanczos_v1(OhCoreLanczosBuffers buffers,
+    size_t rows, size_t max_iterations, double tolerance, uint64_t seed,
+    const void* context, OhCoreLanczosDot dot, OhCoreLanczosSpmv spmv);
+
 size_t overhauled_core_select_domain_v1(const uint32_t* nodes, size_t count,
     uint64_t key, bool has_preferred, uint32_t preferred);
 

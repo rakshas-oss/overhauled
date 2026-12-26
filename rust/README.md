@@ -11,4 +11,4 @@ are needed. The production release is not yet a Rust runtime.
 See [migration scope and parity gates](../docs/RUST_MIGRATION.md) for the
 Linux C++ bridge, current limitations and the complete source inventory.
 
-The optional portable runtime also executes the bounded projected Jacobi eigensolver in Rust; native Lanczos orchestration and extended-precision reductions remain in C++.
+The optional portable runtime also executes the bounded CPU Lanczos recurrence, projected Jacobi eigensolver and residual evaluation in Rust; native dot and SpMV callbacks preserve the reference extended-precision reductions. The C++ entry point still validates CSR, workspace bounds and disjoint buffers.

@@ -18,6 +18,7 @@ bool checked_product(std::size_t a, std::size_t b, std::size_t& product) noexcep
     return true;
 }
 
+#ifndef OVERHAULED_RUST_PORTABLE_RUNTIME
 double stable_norm(const double* values, std::size_t count) noexcept {
     double scale = 0.0;
     double sum = 1.0;
@@ -36,6 +37,8 @@ double stable_norm(const double* values, std::size_t count) noexcept {
     return scale == 0.0 ? 0.0 : scale * std::sqrt(sum);
 }
 
+#endif
+
 double stable_dot(const double* lhs, const double* rhs, std::size_t count) noexcept {
     long double sum = 0.0L;
     for (std::size_t i = 0; i < count; ++i)
@@ -43,6 +46,16 @@ double stable_dot(const double* lhs, const double* rhs, std::size_t count) noexc
     return static_cast<double>(sum);
 }
 
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+extern "C" double oh_lanczos_dot(const double* lhs, const double* rhs, std::size_t count) noexcept {
+    return stable_dot(lhs, rhs, count);
+}
+extern "C" std::uint8_t oh_lanczos_spmv(const void* context, const double* input,
+                                       std::size_t rows, double* output) noexcept {
+    const auto& matrix = *static_cast<const CsrMatrixView*>(context);
+    return static_cast<std::uint8_t>(csr_spmv(matrix, input, rows, output, rows));
+}
+#else
 std::uint64_t next_random(std::uint64_t& state) noexcept {
     state ^= state >> 12U;
     state ^= state << 25U;
@@ -52,14 +65,6 @@ std::uint64_t next_random(std::uint64_t& state) noexcept {
 
 bool jacobi_largest(double* matrix, double* vectors, std::size_t n,
                     double& eigenvalue, std::size_t& largest_index) noexcept {
-#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
-    static_assert(kMaxLanczosIterations == 128, "Rust projected solver bound must match");
-    const OhCoreJacobiResult result = overhauled_core_jacobi_v1(matrix, vectors, n);
-    if (!result.ok) return false;
-    eigenvalue = result.eigenvalue;
-    largest_index = result.index;
-    return true;
-#else
     for (std::size_t row = 0; row < n; ++row) {
         for (std::size_t column = 0; column < n; ++column)
             vectors[row * n + column] = row == column ? 1.0 : 0.0;
@@ -125,8 +130,8 @@ bool jacobi_largest(double* matrix, double* vectors, std::size_t n,
         }
     }
     return std::isfinite(eigenvalue);
-#endif
 }
+#endif
 
 } // namespace
 
@@ -194,6 +199,24 @@ Status lanczos_largest_eigenpair(CsrMatrixView matrix,
                      matrix.nonzeros * sizeof(double)))
             return Status::invalid_argument;
     }
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    static_assert(kMaxLanczosIterations == 128 && kMaxLanczosBasisElements == (1U << 22),
+                  "Rust Lanczos workspace bounds must match");
+    const OhCoreLanczosBuffers buffers{
+        workspace.basis, workspace.work, workspace.alpha, workspace.beta,
+        workspace.tridiagonal, workspace.eigenvectors, eigenvector
+    };
+    const auto outcome = overhauled_core_lanczos_v1(buffers, matrix.rows,
+        options.max_iterations, options.tolerance, options.seed,
+        &matrix, oh_lanczos_dot, oh_lanczos_spmv);
+    if (outcome.status != static_cast<std::uint8_t>(Status::ok))
+        return static_cast<Status>(outcome.status);
+    result.eigenvalue = outcome.eigenvalue;
+    result.residual_norm = outcome.residual_norm;
+    result.iterations = outcome.iterations;
+    result.converged = outcome.converged;
+    return Status::ok;
+#else
     // Deterministic nonzero starting vector, normalized with a scaled norm.
     std::uint64_t random_state = options.seed;
     double* q = workspace.basis;
@@ -284,6 +307,7 @@ Status lanczos_largest_eigenpair(CsrMatrixView matrix,
     result.converged = result.residual_norm
         <= options.tolerance * std::max(1.0, std::fabs(ritz_value));
     return Status::ok;
+#endif
 }
 
 } // namespace nvlink::math_fabric::sparse
