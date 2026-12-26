@@ -1,12 +1,12 @@
 # Overhauled package publishing
 
-This guide distinguishes a published GitHub source release from independent package-manager channels. The latest stable GitHub Release is [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (2026-12-25); CMake, Conan and root vcpkg metadata are 1.22.0 for the Rust migration preview; see the [release listing](https://github.com/rakshas-oss/overhauled/releases) for publication state. GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification. External package-manager channels remain separate.
+This guide distinguishes a published GitHub source release from independent package-manager channels. The latest stable GitHub Release is [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (2026-12-25); CMake, Conan and root vcpkg metadata are 1.22.0 for the Rust migration preview; [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) is published as a prerelease, without manually attached binary assets. GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification. External package-manager channels remain separate.
 
 ## Current distribution status
 
 | Channel | Current state | Package |
 |---|---|---|
-| GitHub Releases | v1.21.0 stable (2026-12-25); 1.22.0 preview | Tag/source archives; no binary upload implied |
+| GitHub Releases | v1.21.0 stable (2026-12-25); [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) prerelease (2026-12-26) | Tag/source archives; no binary upload implied |
 | CMake package | Project version 1.22.0 (preview source) | OverhauledTensorRuntime |
 | Conan | Recipe version 1.22.0 (preview source; no remote upload claimed) | nvlink_placement/1.22.0 (recipe) |
 | Root vcpkg manifest | Version 1.22.0 (preview source); registry port remains separate | nvlink-placement |

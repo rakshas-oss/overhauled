@@ -5,6 +5,7 @@
 ## Release state
 
 - **Latest stable GitHub release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (published 2026-12-25). GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification.
+- **Published Rust migration prerelease:** [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) (published 2026-12-26 UTC), exact [source commit `ae105ffe9455`](https://github.com/rakshas-oss/overhauled/commit/ae105ffe94553cb239c0b3da108550ad0cc47ea8). GitHub source archives are available; no manually attached binary assets. Stable remains v1.21.0.
 - **CMake project version:** 1.22.0 (Rust migration preview; stable v1.21.0 remains available).
 - **Conan recipe version:** 1.22.0 (preview source); no remote upload is claimed.
 - **Root vcpkg manifest:** 1.22.0 (preview source). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
@@ -22,7 +23,7 @@ Use the immutable tag for reproducible checkouts and citations. A separate maint
 
 ## v1.22.0 Rust migration preview
 
-The merged migration baseline is [PR #176](https://github.com/rakshas-oss/overhauled/pull/176) at [`5f31c6284170`](https://github.com/rakshas-oss/overhauled/commit/5f31c62841709a03d337fbe8dd9556a8decb8391) (2026-12-26 UTC). Version 1.22.0 is prepared as a GitHub source prerelease, not a stable Rust cutover. See the [release listing](https://github.com/rakshas-oss/overhauled/releases) for the actual publication state. CMake, Conan and root vcpkg metadata are synchronized to 1.22.0; the private Rust crate remains 0.1.0, Unity UPM 0.3.0, and independent registry/formula 1.6.0.
+The merged migration baseline is [PR #176](https://github.com/rakshas-oss/overhauled/pull/176) at [`5f31c6284170`](https://github.com/rakshas-oss/overhauled/commit/5f31c62841709a03d337fbe8dd9556a8decb8391) (2026-12-26 UTC). Version [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) is published as a GitHub source prerelease, not a stable Rust cutover. The tag pins the release-preparation merge [PR #177](https://github.com/rakshas-oss/overhauled/pull/177) at [`ae105ffe9455`](https://github.com/rakshas-oss/overhauled/commit/ae105ffe94553cb239c0b3da108550ad0cc47ea8). CMake, Conan and root vcpkg metadata are synchronized to 1.22.0; the private Rust crate remains 0.1.0, Unity UPM 0.3.0, and independent registry/formula 1.6.0.
 
 The Rust path is opt-in on native Linux static broker builds. The default C++ runtime and its original public interfaces and protocol identities are retained. The preview adds borrowed BRK1/BRK2 request decoders, bounded broker budget, host vector math, NXR1 wire support, pairwise statistics, CSR validation, CPU Lanczos orchestration, NUMA lane selection and selected media packet codecs. The extended-precision numerical kernels, native device SDKs, service lifecycle, queue ownership, authenticated transport and sandboxing remain native.
 
@@ -158,6 +159,7 @@ The v1.12.0 tag and GitHub Release were published on 2026-12-01. No binary asset
 7. For a future external-registry/formula update, calculate checksums from the immutable v1.12.0 source archive and validate downstream consumers before changing the separately maintained registry/formula files.
 
 ## Published release history
+- v1.22.0 — published 2026-12-26 as a prerelease; experimental Rust core, C++ default retained; not a stable promotion.
 - v1.21.0 — published 2026-12-25; opt-in authenticated CPU numerical worker (YSP1).
 - v1.20.0 — published 2026-12-24; optional runtime backends and Unity SDK.
 - v1.19.0 — published 2026-12-07; heterogeneous sparse eigensolver release with CUDA and supported NPU execution paths.

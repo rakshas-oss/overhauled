@@ -1,6 +1,6 @@
 ## v1.22.0 — Rust migration preview (2026-12-26)
 
-**Status:** source prerelease candidate; latest stable baseline remains v1.21.0. See the [GitHub release listing](https://github.com/rakshas-oss/overhauled/releases) to confirm publication. The C++ default, existing public interfaces, vendor SDKs and wire identities remain unchanged.
+**Status:** [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) published as a source prerelease on 2026-12-26 UTC, pinned to [`ae105ffe9455`](https://github.com/rakshas-oss/overhauled/commit/ae105ffe94553cb239c0b3da108550ad0cc47ea8) ([PR #177](https://github.com/rakshas-oss/overhauled/pull/177)). Latest stable baseline remains v1.21.0; no manually attached binaries. The C++ default, existing public interfaces, vendor SDKs and wire identities remain unchanged.
 
 - Integrate the dependency-free Rust BRK1/BRK2 request path, bounded admission budget, host vector primitives, NXR1, statistics, CSR validation, complete bounded CPU Lanczos orchestration (native extended-precision dot and SpMV callbacks), NUMA lane selection and MED1/YKRF/RTP parsing components.
 - Maintain native queue/thread/NUMA allocator ownership, device execution, response encoding, RTP reassembly, authenticated transport and WASM supervision. All Rust integration flags are OFF by default and the mixed C++/Rust build is native Linux/static only.

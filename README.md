@@ -8,7 +8,7 @@
 
 > **Latest stable release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) · Published 2026-12-25 UTC · [source commit `d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea). Includes the opt-in authenticated numerical worker. GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification. Conan, vcpkg registry, Homebrew and other package-manager publication remain separate.
 >
-> **Rust migration preview:** 1.22.0 contains [PR #176](https://github.com/rakshas-oss/overhauled/pull/176), merged on 2026-12-26 UTC. The [release listing](https://github.com/rakshas-oss/overhauled/releases) distinguishes preview availability from the latest stable release. The [migration guide](docs/RUST_MIGRATION.md) describes the opt-in implementation, test evidence and remaining work.
+> **Published Rust migration prerelease:** [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) · Published 2026-12-26 UTC · [source commit `ae105ffe9455`](https://github.com/rakshas-oss/overhauled/commit/ae105ffe94553cb239c0b3da108550ad0cc47ea8). It contains [PR #176](https://github.com/rakshas-oss/overhauled/pull/176), merged on 2026-12-26 UTC. The GitHub prerelease label preserves v1.21.0 as the stable release. The [migration guide](docs/RUST_MIGRATION.md) describes the opt-in implementation, test evidence and remaining work.
 >
 > **Stable release scope:** [working factors and qualification boundaries](docs/VERSIONING.md#v1210-published-scope). Use the immutable tag; the earlier [release/v1.20.0](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) maintenance branch remains separate.
 >
@@ -297,7 +297,7 @@ The default CPU-only build is the baseline for development and CI. GPU and NPU p
 
 ## Release and package distribution
 
-- **Latest stable release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (2026-12-25 UTC); 1.22.0 is the opt-in Rust migration preview. See the [GitHub release listing](https://github.com/rakshas-oss/overhauled/releases) for publication status.
+- **Latest stable release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (2026-12-25 UTC); [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) is the published, opt-in Rust migration prerelease.
 - **Paired YuKKi-OS stable baseline:** [v6.32.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.32.0) (2026-12-25 UTC), paired with Overhauled v1.21.0. The Rust preview does not change wire identities or require a new YuKKi-OS release; paired validation of the preview is separate.
 - **Release assets:** v1.21.0 had no manually attached binary assets at verification; GitHub source archives are available for published tags.
 - **External package publication:** GitHub source publication does not imply a Conan remote upload, vcpkg registry, Homebrew, Debian/RPM, crates.io or other package publication.

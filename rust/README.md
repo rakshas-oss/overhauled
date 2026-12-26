@@ -8,7 +8,7 @@ existing C++ interfaces. Run
 `cargo test --locked` from this directory. No external crate dependencies
 are needed. The production release is not yet a Rust runtime.
 
-Source preview: Overhauled 1.22.0. This internal crate remains version 0.1.0 with `publish = false`. It is not a separately supported crate or stable public C ABI. CMake integration requires native Linux static broker builds and both Rust runtime options are OFF by default.
+Published source prerelease: Overhauled [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0). This internal crate remains version 0.1.0 with `publish = false`. It is not a separately supported crate or stable public C ABI. CMake integration requires native Linux static broker builds and both Rust runtime options are OFF by default.
 
 See [migration scope and parity gates](../docs/RUST_MIGRATION.md) for the
 Linux C++ bridge, current limitations and the complete source inventory.
