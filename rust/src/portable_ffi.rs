@@ -362,7 +362,15 @@ mod tests {
         // storage is intentionally uninitialized.
         assert_eq!(
             unsafe {
-                overhauled_core_binary_v1(0, a.as_ptr(), 2, b.as_ptr(), 2, out.as_mut_ptr().cast(), 2)
+                overhauled_core_binary_v1(
+                    0,
+                    a.as_ptr(),
+                    2,
+                    b.as_ptr(),
+                    2,
+                    out.as_mut_ptr().cast(),
+                    2,
+                )
             },
             0
         );

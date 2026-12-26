@@ -61,8 +61,7 @@ pub fn validate(matrix: &Csr<'_>, symmetric: bool, tolerance: f64) -> Status {
                 let col = matrix.indices[i] as usize;
                 let start = matrix.offsets[col];
                 let end = matrix.offsets[col + 1];
-                let Ok(transpose) = matrix.indices[start..end].binary_search(&(row as u32))
-                else {
+                let Ok(transpose) = matrix.indices[start..end].binary_search(&(row as u32)) else {
                     return Status::InvalidStructure;
                 };
                 let left = matrix.values[i];

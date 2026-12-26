@@ -133,7 +133,9 @@ pub fn encode(
     out: &mut [u8],
 ) -> Result<usize, Error> {
     let header = encode_header(fields, payload.len(), max_payload)?;
-    let size = HEADER_BYTES.checked_add(payload.len()).ok_or(Error::Limit)?;
+    let size = HEADER_BYTES
+        .checked_add(payload.len())
+        .ok_or(Error::Limit)?;
     if out.len() < size {
         return Err(Error::Output);
     }
