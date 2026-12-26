@@ -3,7 +3,7 @@
 Baseline: main commit `25f43b9bd757856d696414d80c26e47e8f36be44`, release v1.21.0.
 Merged implementation: [PR #176](https://github.com/rakshas-oss/overhauled/pull/176),
 [main commit `5f31c6284170`](https://github.com/rakshas-oss/overhauled/commit/5f31c62841709a03d337fbe8dd9556a8decb8391).
-The 1.22.0 source preview is not a stable Rust cutover; see [versioning](VERSIONING.md#v1220-rust-migration-preview).
+The [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) latest GitHub source release (2026-12-26 UTC, [`ae105ffe9455`](https://github.com/rakshas-oss/overhauled/commit/ae105ffe94553cb239c0b3da108550ad0cc47ea8)) is not a stable Rust cutover; see [versioning](VERSIONING.md#v1220-rust-migration-preview).
 The destination is a Rust-first broker with existing hardware-native CUDA,
 SYCL, TensorRT, QNN, Ethos-U85, NVENC and Unity integration retained through
 explicit narrow bindings. The default C++ runtime from v1.21.0 remains intact.

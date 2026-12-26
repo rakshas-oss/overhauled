@@ -4,7 +4,7 @@ Overhauled is a C++17 CMake library and optional broker service. Its primary
 package-manager target is the CMake package, not a prebuilt platform-specific
 binary.
 
-> **Release state (2026-12-26):** v1.21.0 is the latest stable GitHub source release; CMake, Conan and root vcpkg metadata are 1.22.0 for the Rust migration preview. See the [release listing](https://github.com/rakshas-oss/overhauled/releases). No manually attached binary assets were listed at verification. The vcpkg registry and Homebrew formula remain pinned to the verified 1.6.0 archive pending separate immutable-source checksum and downstream consumer validation.
+> **Release state (2026-12-26):** [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) is the latest GitHub source release; CMake, Conan and root vcpkg metadata are 1.22.0. The C++ default and opt-in experimental Rust path remain unchanged. No manually attached binary assets were listed at verification. The vcpkg registry and Homebrew formula remain pinned to the verified 1.6.0 archive pending separate immutable-source checksum and downstream consumer validation.
 
 
 The opt-in native handoff HTTP ingress is disabled by default. Enabling it requires BUILD_BROKER=ON, ENABLE_WASM_HANDOFF=ON and ENABLE_WASM_HANDOFF_HTTP=ON, Boost.JSON 1.75+ and OpenSSL SSL. This option adds no default dependency to CPU-only builds; the Linux bootstrap is a separate target and does not provide runtime activation.

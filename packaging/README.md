@@ -1,7 +1,7 @@
 # Package-manager configuration
 
 This repository's package identity is `nvlink-placement` / Conan
-`nvlink_placement`. CMake, Conan and the root vcpkg manifest use 1.22.0 (preview source; v1.21.0 remains the stable baseline); the separate registry port and Homebrew formula remain pinned at 1.6.0.
+`nvlink_placement`. CMake, Conan and the root vcpkg manifest use 1.22.0 (latest source release [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0); C++ default, Rust opt-in); the separate registry port and Homebrew formula remain pinned at 1.6.0.
 
 ## Maintained package definitions
 

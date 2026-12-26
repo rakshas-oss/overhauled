@@ -4,17 +4,19 @@
 
 ## Release state
 
-- **Latest stable GitHub release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (published 2026-12-25). GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification.
-- **CMake project version:** 1.22.0 (Rust migration preview; stable v1.21.0 remains available).
-- **Conan recipe version:** 1.22.0 (preview source); no remote upload is claimed.
-- **Root vcpkg manifest:** 1.22.0 (preview source). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
-- **Immutable-tag caveat:** v1.21.0 and earlier published tags remain immutable. Registry, formula and package-server publication are separate actions.
+- **Latest GitHub release:** [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) (published 2026-12-26 UTC), exact source commit [`ae105ffe9455`](https://github.com/rakshas-oss/overhauled/commit/ae105ffe94553cb239c0b3da108550ad0cc47ea8). GitHub source archives are available; no manually attached binary assets. The Rust implementation remains experimental and opt-in.
+- **Previous published release:** [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (published 2026-12-25 UTC); remains the pinned Overhauled side of the YSP1 reference pair.
+- **CMake project version:** 1.22.0 (published source; C++ default, Rust opt-in).
+- **Conan recipe version:** 1.22.0 (published source); no remote upload is claimed.
+- **Root vcpkg manifest:** 1.22.0 (published source). The separately maintained vcpkg registry port, baseline and Homebrew formula remain at their independent 1.6.0 source/archive baseline.
+- **Immutable-tag caveat:** Published tags remain immutable. The v1.22.0 tag snapshot records its originally planned preview posture; GitHub release metadata was promoted to Latest without moving the tag. Main records the current publication state. Registry, formula and package-server publication are separate actions.
 - **Package identity:** OverhauledTensorRuntime / nvlink_placement.
 - **External package uploads:** no Conan remote upload, vcpkg registry publication, Homebrew update or Debian/RPM repository publication is implied.
 
 ## Branch and release baseline
 
-- **Stable published source:** [`v1.21.0`](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) ([`d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea)).
+- **Latest published source:** [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) ([`ae105ffe9455`](https://github.com/rakshas-oss/overhauled/commit/ae105ffe94553cb239c0b3da108550ad0cc47ea8)).
+- **Previous pinned reference source:** [`v1.21.0`](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) ([`d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea)).
 - **Maintenance branch:** No `release/v1.21.0` branch was present at verification; use the tag. The earlier [`release/v1.20.0`](https://github.com/rakshas-oss/overhauled/tree/release/v1.20.0) branch remains separate.
 - **Development branch:** [`main`](https://github.com/rakshas-oss/overhauled/tree/main) — may contain later fixes; not itself a released baseline.
 
@@ -22,13 +24,13 @@ Use the immutable tag for reproducible checkouts and citations. A separate maint
 
 ## v1.22.0 Rust migration preview
 
-The merged migration baseline is [PR #176](https://github.com/rakshas-oss/overhauled/pull/176) at [`5f31c6284170`](https://github.com/rakshas-oss/overhauled/commit/5f31c62841709a03d337fbe8dd9556a8decb8391) (2026-12-26 UTC). Version 1.22.0 is prepared as a GitHub source prerelease, not a stable Rust cutover. See the [release listing](https://github.com/rakshas-oss/overhauled/releases) for the actual publication state. CMake, Conan and root vcpkg metadata are synchronized to 1.22.0; the private Rust crate remains 0.1.0, Unity UPM 0.3.0, and independent registry/formula 1.6.0.
+The merged migration baseline is [PR #176](https://github.com/rakshas-oss/overhauled/pull/176) at [`5f31c6284170`](https://github.com/rakshas-oss/overhauled/commit/5f31c62841709a03d337fbe8dd9556a8decb8391) (2026-12-26 UTC). Version [v1.22.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.22.0) is published as the latest GitHub source release. The Rust path remains experimental and opt-in; this is not a stable Rust cutover. The tag pins the release-preparation merge [PR #177](https://github.com/rakshas-oss/overhauled/pull/177) at [`ae105ffe9455`](https://github.com/rakshas-oss/overhauled/commit/ae105ffe94553cb239c0b3da108550ad0cc47ea8). CMake, Conan and root vcpkg metadata are synchronized to 1.22.0; the private Rust crate remains 0.1.0, Unity UPM 0.3.0, and independent registry/formula 1.6.0.
 
 The Rust path is opt-in on native Linux static broker builds. The default C++ runtime and its original public interfaces and protocol identities are retained. The preview adds borrowed BRK1/BRK2 request decoders, bounded broker budget, host vector math, NXR1 wire support, pairwise statistics, CSR validation, CPU Lanczos orchestration, NUMA lane selection and selected media packet codecs. The extended-precision numerical kernels, native device SDKs, service lifecycle, queue ownership, authenticated transport and sandboxing remain native.
 
 [PR parity CI](https://github.com/rakshas-oss/overhauled/actions/runs/52006369133) passed 21 Rust tests in debug and release on Linux and Windows, both Linux C++ configurations (29 tests each), and installed consumer checks. [Corrected SYCL CI](https://github.com/rakshas-oss/overhauled/actions/runs/52007221440) compiled and passed two runnable tests; the physical-device test was skipped. These results apply to the tested PR revisions. The merged and release-preparation checks are separate; macOS, physical hardware, release A/B performance and final paired qualification are not established by those results. See [migration scope and exit criteria](RUST_MIGRATION.md).
 
-The stable YSP1 release pair remains Overhauled v1.21.0 / YuKKi-OS v6.32.0. No change to the separate Stovecoil release, package registry, C++ default, or protocol identity is implied.
+The pinned YSP1 reference release pair remains Overhauled v1.21.0 / YuKKi-OS v6.32.0. No change to the separate Stovecoil release, package registry, C++ default, or protocol identity is implied.
 
 ## v1.21.0 published scope
 
@@ -158,6 +160,7 @@ The v1.12.0 tag and GitHub Release were published on 2026-12-01. No binary asset
 7. For a future external-registry/formula update, calculate checksums from the immutable v1.12.0 source archive and validate downstream consumers before changing the separately maintained registry/formula files.
 
 ## Published release history
+- v1.22.0 — published 2026-12-26 and promoted to Latest on the same immutable source tag; experimental Rust core, C++ default retained.
 - v1.21.0 — published 2026-12-25; opt-in authenticated CPU numerical worker (YSP1).
 - v1.20.0 — published 2026-12-24; optional runtime backends and Unity SDK.
 - v1.19.0 — published 2026-12-07; heterogeneous sparse eigensolver release with CUDA and supported NPU execution paths.
