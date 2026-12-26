@@ -348,6 +348,29 @@ pub unsafe extern "C" fn overhauled_core_validate_csr_v1(
     sparse::validate(&matrix, symmetric, tolerance) as u8
 }
 
+/// # Safety
+/// Nodes must be a live immutable array of `count` node IDs. No allocation,
+/// device selection or physical NUMA placement occurs.
+#[no_mangle]
+pub unsafe extern "C" fn overhauled_core_select_domain_v1(
+    nodes: *const u32,
+    count: usize,
+    key: u64,
+    has_preferred: bool,
+    preferred: u32,
+) -> usize {
+    if !valid(nodes, count) {
+        return usize::MAX;
+    }
+    // SAFETY: caller guarantees valid immutable topology cache.
+    crate::scheduling::select_domain(
+        unsafe { read(nodes, count) },
+        key,
+        has_preferred.then_some(preferred),
+    )
+    .unwrap_or(usize::MAX)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -402,27 +425,4 @@ mod tests {
             overhauled_core_budget_drop_v1(budget);
         }
     }
-}
-
-/// # Safety
-/// Nodes must be a live immutable array of `count` node IDs. No allocation,
-/// device selection or physical NUMA placement occurs.
-#[no_mangle]
-pub unsafe extern "C" fn overhauled_core_select_domain_v1(
-    nodes: *const u32,
-    count: usize,
-    key: u64,
-    has_preferred: bool,
-    preferred: u32,
-) -> usize {
-    if !valid(nodes, count) {
-        return usize::MAX;
-    }
-    // SAFETY: caller guarantees valid immutable topology cache.
-    crate::scheduling::select_domain(
-        unsafe { read(nodes, count) },
-        key,
-        has_preferred.then_some(preferred),
-    )
-    .unwrap_or(usize::MAX)
 }
