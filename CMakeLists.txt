@@ -18,6 +18,8 @@ option(ENABLE_NVLINK_HARDWARE_TESTS "Build opt-in tests that require real CUDA G
 option(ENABLE_NUMA_HARDWARE_TESTS "Build strict tests that require Linux NUMA policy and page-residency verification" OFF)
 option(ENABLE_TENSORRT "Enable TensorRT runtime server" OFF)
 option(BUILD_BROKER "Build broker interoperability service and server" ON)
+option(ENABLE_RUST_CORE_PARITY "Build experimental Rust/C++ parity tests (Linux)" OFF)
+option(ENABLE_RUST_BROKER_DECODER "Use experimental Rust BRK request decoding (Linux)" OFF)
 option(BUILD_EXAMPLES "Build example binaries" ON)
 option(BUILD_BENCHMARKS "Build opt-in Math Fabric CPU microbenchmarks" OFF)
 option(ENABLE_NUMERICAL_SPMV_HTTP "Build the opt-in TLS 1.3 numerical SpMV reference worker" OFF)
@@ -57,6 +59,28 @@ endif()
 include(CheckLanguage)
 include(CTest)
 find_package(Threads REQUIRED)
+
+if(ENABLE_RUST_CORE_PARITY OR ENABLE_RUST_BROKER_DECODER)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT BUILD_BROKER OR CMAKE_CROSSCOMPILING)
+        message(FATAL_ERROR "Experimental Rust integration requires a native Linux broker build.")
+    endif()
+    if(BUILD_SHARED_LIBS)
+        message(FATAL_ERROR "Experimental Rust integration currently requires static C++ libraries.")
+    endif()
+    find_program(OVERHAULED_CARGO cargo REQUIRED)
+    set(OVERHAULED_RUST_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo")
+    set(OVERHAULED_RUST_ARCHIVE "${OVERHAULED_RUST_TARGET_DIR}/release/liboverhauled_core.a")
+    file(GLOB_RECURSE OVERHAULED_RUST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/rust/src/*.rs")
+    add_custom_command(OUTPUT "${OVERHAULED_RUST_ARCHIVE}"
+        COMMAND "${OVERHAULED_CARGO}" build --release --locked --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/rust/Cargo.toml"
+            --target-dir "${OVERHAULED_RUST_TARGET_DIR}"
+        DEPENDS ${OVERHAULED_RUST_SOURCES} rust/Cargo.toml rust/Cargo.lock
+        VERBATIM)
+    add_custom_target(overhauled_rust_build DEPENDS "${OVERHAULED_RUST_ARCHIVE}")
+    add_library(Overhauled::rust_core STATIC IMPORTED GLOBAL)
+    set_target_properties(Overhauled::rust_core PROPERTIES IMPORTED_LOCATION "${OVERHAULED_RUST_ARCHIVE}")
+    add_dependencies(Overhauled::rust_core overhauled_rust_build)
+endif()
 
 if(ENABLE_CRAWL_FRONTIER_HTTP)
     find_package(OpenSSL 1.1.1 REQUIRED COMPONENTS SSL)
@@ -423,6 +447,12 @@ if(BUILD_BROKER)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
     target_link_libraries(broker_service PUBLIC adi_server nvlink_placement crawl_fabric Threads::Threads)
+    if(ENABLE_RUST_BROKER_DECODER)
+        target_compile_definitions(broker_service PRIVATE OVERHAULED_RUST_BROKER_DECODER=1)
+        target_include_directories(broker_service PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/rust/include")
+        target_link_libraries(broker_service PRIVATE Overhauled::rust_core ${CMAKE_DL_LIBS} m)
+        install(FILES "${OVERHAULED_RUST_ARCHIVE}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    endif()
     if(ENABLE_CRAWL_FABRIC_HTTP)
         find_package(Boost 1.75 REQUIRED COMPONENTS json)
         find_package(OpenSSL 1.1.1 REQUIRED COMPONENTS SSL)
@@ -682,6 +712,15 @@ if(BUILD_TESTING AND BUILD_BROKER)
     endforeach()
     target_compile_definitions(brk_conformance_test PRIVATE
         BRK_CONFORMANCE_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/protocol/brk-conformance-v1.corpus")
+    if(ENABLE_RUST_CORE_PARITY)
+        add_executable(rust_core_parity_test rust/tests/cpp_parity.cpp)
+        target_include_directories(rust_core_parity_test PRIVATE rust/include src)
+        target_compile_definitions(rust_core_parity_test PRIVATE
+            BRK_CONFORMANCE_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/protocol/brk-conformance-v1.corpus")
+        target_link_libraries(rust_core_parity_test PRIVATE broker_service Overhauled::rust_core
+            Threads::Threads ${CMAKE_DL_LIBS} m)
+        add_test(NAME rust_core_parity_test COMMAND rust_core_parity_test)
+    endif()
 endif()
 
 install(TARGETS ${OVERHAULED_INSTALL_TARGETS}
@@ -698,7 +737,8 @@ set(OVERHAULED_CMAKE_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/OverhauledTensorR
 configure_package_config_file(
     cmake/OverhauledTensorRuntimeConfig.cmake.in
     ${CMAKE_CURRENT_BINARY_DIR}/OverhauledTensorRuntimeConfig.cmake
-    INSTALL_DESTINATION ${OVERHAULED_CMAKE_INSTALL_DIR})
+    INSTALL_DESTINATION ${OVERHAULED_CMAKE_INSTALL_DIR}
+    PATH_VARS CMAKE_INSTALL_LIBDIR)
 write_basic_package_version_file(
     ${CMAKE_CURRENT_BINARY_DIR}/OverhauledTensorRuntimeConfigVersion.cmake
     VERSION ${PROJECT_VERSION}

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "brk2_protocol.h"
+#ifdef OVERHAULED_RUST_BROKER_DECODER
+#include "rust_request_bridge.h"
+#endif
 #include "worker_scheduler.h"
 
 #include <algorithm>
@@ -126,7 +129,7 @@ std::vector<uint8_t> envelope(uint16_t type,uint16_t flags,uint64_t request_id,u
 }
 } // namespace
 
-bool decode_brk2_request_body(const std::vector<uint8_t>& body,BrokerRequest* out,uint64_t* request_id,std::string* error,const ProtocolLimits& limits){
+static bool decode_brk2_request_body_cpp(const std::vector<uint8_t>& body,BrokerRequest* out,uint64_t* request_id,std::string* error,const ProtocolLimits& limits){
     auto fail=[&](const char* s){if(error)*error=s;return false;};
     if(!out||!request_id)return fail("null BRK2 output");
     if(body.size()<BRK2_HEADER_BYTES||body.size()>limits.max_frame_bytes)return fail("invalid BRK2 frame size");
@@ -201,6 +204,20 @@ bool decode_brk2_request_body(const std::vector<uint8_t>& body,BrokerRequest* ou
        !req.spatial_affinity_key)return fail("realtime-spatial BRK2 directive requires spatial_affinity_key");
     if(req.timeout_ms==0||req.timeout_ms>BROKER_MAX_TIMEOUT_MS)return fail("BRK2 timeout_ms outside 1..300000");
     *out=std::move(req);return true;
+}
+
+bool decode_brk2_request_body(const std::vector<uint8_t>& body, BrokerRequest* out,
+                              uint64_t* request_id, std::string* error, const ProtocolLimits& limits) {
+#ifdef OVERHAULED_RUST_BROKER_DECODER
+    if (out && request_id) {
+        if (rust_core::decode(2, body, *out, *request_id, limits)) return true;
+        BrokerRequest rejected;
+        if (decode_brk2_request_body_cpp(body, &rejected, request_id, error, limits) && error)
+            *error = "Rust BRK2 decoder parity mismatch";
+        return false;
+    }
+#endif
+    return decode_brk2_request_body_cpp(body, out, request_id, error, limits);
 }
 
 std::vector<uint8_t> encode_brk2_response_body(const BrokerResponse& r,uint64_t request_id,const ProtocolLimits& limits){

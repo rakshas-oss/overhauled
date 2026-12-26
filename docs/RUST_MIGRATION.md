@@ -1,0 +1,160 @@
+# Overhauled Rust migration
+
+Baseline: main commit `25f43b9bd757856d696414d80c26e47e8f36be44`, release v1.21.0.
+The destination is a Rust-first broker with existing hardware-native CUDA,
+SYCL, TensorRT, QNN, Ethos-U85, NVENC and Unity integration retained through
+explicit narrow bindings. The default v1.21.0 C++ runtime remains intact.
+No claim of full parity, faster execution, a 2.0 release or physical hardware
+qualification is made by this experimental milestone.
+
+## Current implementation
+
+- `rust/` is a dependency-free Rust crate. The broker-side BRK1 request
+  and response codecs, BRK2 request decoder and response encoder use
+  the existing framing, field identities, timeout, UTF-8, placement,
+  duplicate and field-count rules. BRK1 strings are byte strings to preserve
+  legacy wire acceptance. Unknown optional BRK2 fields are skipped without
+  allocation and still count toward the 4096-field bound.
+- BRK request decoding borrows the input; its C ABI exposes caller-owned
+  slices. The optional Linux C++ integration builds the Rust static archive
+  and uses it to parse accepted BRK1/BRK2 requests. The C++ bridge builds
+  the same existing request object: no new intermediate payload copy.
+  Rejected requests use the reference parser only to obtain diagnostics;
+  Rust rejection is always fail-closed. C++ response encoding is unchanged.
+- The native Rust request/byte budget uses atomic reservations and RAII
+  release. This is a standalone component, not yet the broker's production
+  admission implementation. Leases must live through work completion.
+- Math Fabric vector add/subtract/Hadamard/scale and L2 norm have portable
+  Rust implementations with failure-atomic outputs and exact alias APIs.
+  Capability selection retains strict no-fallback and memory domain rules.
+  They are standalone; no numerical or device execution is redirected yet.
+- Existing wire corpus, C++ tests, Rust tests and a differential ABI harness
+  are the qualification gate. Native Rust tests target Linux, Windows and
+  macOS; the opt-in C++ bridge is currently Linux/static/native-build only.
+
+## Reproduce
+
+```sh
+cd rust
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cd ..
+cmake -S . -B build-rust -DENABLE_CUDA=OFF -DBUILD_TESTING=ON \
+  -DENABLE_RUST_CORE_PARITY=ON -DENABLE_RUST_BROKER_DECODER=OFF
+cmake --build build-rust --parallel
+ctest --test-dir build-rust --output-on-failure
+cmake -S . -B build-rust-on -DENABLE_CUDA=OFF -DBUILD_TESTING=ON \
+  -DENABLE_RUST_CORE_PARITY=ON -DENABLE_RUST_BROKER_DECODER=ON
+cmake --build build-rust-on --parallel
+ctest --test-dir build-rust-on --output-on-failure
+```
+
+The OFF build compares legacy C++ and Rust decoders independently; the ON
+build exercises the Rust request path through existing broker regressions.
+No existing CI checks are removed or disabled. Cargo is not required for
+the standard CMake build.
+
+## Full migration order and exit criteria
+
+| Gate | Work | Required verification |
+| --- | --- | --- |
+| 1 | BRK/ADI and numerical wire codecs; native core | Byte parity, legacy diagnostics, full directive and malformed-body conformance, FFI and platform tests |
+| 2 | Broker service, bounded worker queues, topology and NUMA lease APIs | Class isolation, EDF/FIFO, elastic caps, admission and cancellation; baseline throughput/latency; Linux/Windows exact page-residency semantics; no macOS false locality claims |
+| 3 | Math Fabric, sparse CSR/Lanczos, statistics, partitions and residuals | Differential numerical tests; preserve platform-specific extended-precision behavior, workspace bounds, deterministic tie-breaking and no partial output on error |
+| 4 | Native adapter bindings | Real CUDA/NVLink, SYCL, TensorRT, QNN, Ethos-U85 and NVENC device tests, no implicit staging, fallback and cancellation; preserve Unity native consumer interfaces |
+| 5 | Media, context, authenticated transport and crawler frontier | Wire and mTLS tenant/worker parity; preserve the separate three YuKKi-OS crawler roles; no new scheduler hop |
+| 6 | WASM handoff, sandbox and supervision | Artifact authentication, platform containment, quotas, cancellation and teardown, actual Wasmtime/WasmEdge compatibility |
+| 7 | Cutover and packaging | Existing C++ public API/ABI consumer, Unity, CMake/Conan/vcpkg, Rust distribution and paired YuKKi interop gates, rollback and release review |
+
+The order is dependency-driven. Some gates can be qualified independently, but
+no C++ implementation should be removed before its replacement is qualified.
+A Rust `f64` multiply-accumulate is not a substitute for all C++ `long double`
+accumulation paths; retain reference implementations until tested.
+Do not change NXR1/BRK identities, security boundaries, scheduling semantics or
+physical hardware claims solely because the implementation language changes.
+
+## Baseline source inventory
+
+Every C++/CUDA translation unit in the baseline is accounted for below.
+Except for the opt-in BRK request decoder, these remain native C++/CUDA in
+this milestone. The native hardware kernels are intended to stay in their
+vendor toolchains as needed, not be rewritten into unqualified generic kernels.
+
+### Broker protocol and server
+
+- `src/adi_server.cpp`
+- `src/brk2_protocol.cpp`
+- `src/broker_protocol.cpp`
+- `src/broker_server.cpp`
+- `src/broker_server_main.cpp`
+- `src/broker_service.cpp`
+- `src/gpu_runtime_server.cpp`
+
+### Worker admission and placement
+
+- `src/worker_scheduler.cpp`
+- `src/worker_topology.cpp`
+- `src/numa_payload_arena.cpp`
+- `src/nvlink_placement.cpp`
+
+### CPU and sparse numerical algorithms
+
+- `src/math_fabric.cpp`
+- `src/multivariate_stats.cpp`
+- `src/sparse_eigen.cpp`
+- `src/sparse_fabric.cpp`
+- `src/sparse_lanczos.cpp`
+- `src/sparse_lanczos_multi.cpp`
+- `src/sparse_lanczos_partition.cpp`
+- `src/sparse_lanczos_npu.cpp`
+- `src/sparse_lanczos_npu_solver.cpp`
+
+### Native hardware kernels and adapters
+
+- `src/sparse_eigen_cuda.cu`
+- `src/sparse_eigen_cuda_stub.cpp`
+- `src/sparse_lanczos_cuda.cu`
+- `src/sparse_lanczos_cuda_stub.cpp`
+- `src/sparse_lanczos_multi_cuda.cu`
+- `src/sparse_lanczos_multi_cuda_stub.cpp`
+- `src/sparse_lanczos_multi_spmv.cu`
+- `src/sparse_lanczos_multi_spmv_stub.cpp`
+- `src/sycl_backend.cpp`
+- `src/ethosu_u85_drm_executor.cpp`
+- `src/ethosu_u85_sparse_spmv_executor.cpp`
+- `src/qnn_inference_executor.cpp`
+- `src/qnn_sparse_spmv_executor.cpp`
+- `src/nvenc_backend.cpp`
+
+### Crawler and contextual coordination
+
+- `src/chaos_runtime_observation_adapter.cpp`
+- `src/crawl_fabric.cpp`
+- `src/crawl_fabric_http_server.cpp`
+- `src/crawl_frontier.cpp`
+- `src/crawl_frontier_httpd.cpp`
+- `src/crawl_frontierd.cpp`
+- `src/crawl_worker_dispatch.cpp`
+- `src/crawler_metrics.cpp`
+
+### Media, geospatial and distributed numerical wire
+
+- `src/geospatial_frame.cpp`
+- `src/media_codec_adapter.cpp`
+- `src/media_stream.cpp`
+- `src/rtp_transport.cpp`
+- `src/numerical_spmv_httpd.cpp`
+- `src/numerical_spmv_wire.cpp`
+
+### WASM execution and artifact handoff
+
+- `src/wasm_composition.cpp`
+- `src/wasm_handoff_executor.cpp`
+- `src/wasm_handoff_http_server.cpp`
+- `src/wasm_handoff_httpd.cpp`
+- `src/wasm_handoff_receiver.cpp`
+- `src/wasm_handoff_runtime_bridge.cpp`
+- `src/wasm_sandbox.cpp`
+- `src/wasm_worker_supervisor.cpp`
+- `src/wasmedge_runtime.cpp`

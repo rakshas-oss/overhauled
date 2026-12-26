@@ -2,6 +2,9 @@
 // Copyright (c) 2024 NVLink Placement Contributors
 
 #include "broker_protocol.h"
+#ifdef OVERHAULED_RUST_BROKER_DECODER
+#include "rust_request_bridge.h"
+#endif
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -328,7 +331,7 @@ std::vector<uint8_t> encode_response_frame(const BrokerResponse& response, const
     return frame;
 }
 
-bool decode_request_frame(const std::vector<uint8_t>& frame,
+static bool decode_request_frame_cpp(const std::vector<uint8_t>& frame,
                           BrokerRequest* out,
                           std::string* error,
                           const ProtocolLimits& limits) {
@@ -379,6 +382,25 @@ bool decode_request_frame(const std::vector<uint8_t>& frame,
 
     *out = std::move(request);
     return true;
+}
+
+bool decode_request_frame(const std::vector<uint8_t>& frame,
+                          BrokerRequest* out,
+                          std::string* error,
+                          const ProtocolLimits& limits) {
+#ifdef OVERHAULED_RUST_BROKER_DECODER
+    if (out != nullptr) {
+        uint64_t ignored_request_id = 0;
+        if (rust_core::decode(1, frame, *out, ignored_request_id, limits)) return true;
+        // Preserve legacy rejection diagnostics without allowing rejected Rust
+        // requests through. Successful requests are never parsed twice.
+        BrokerRequest rejected;
+        if (decode_request_frame_cpp(frame, &rejected, error, limits) && error)
+            *error = "Rust BRK1 decoder parity mismatch";
+        return false;
+    }
+#endif
+    return decode_request_frame_cpp(frame, out, error, limits);
 }
 
 bool decode_response_frame(const std::vector<uint8_t>& frame,
