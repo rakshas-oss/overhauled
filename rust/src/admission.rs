@@ -21,6 +21,21 @@ pub struct Reservation<'a> {
     retained_bytes: usize,
 }
 
+// Keep the CAS loop compatible with the declared minimum Rust version rather
+// than relying on a newly renamed atomic convenience method.
+fn reserve(counter: &AtomicUsize, amount: usize, cap: usize) -> bool {
+    let mut current = counter.load(Ordering::Relaxed);
+    loop {
+        let Some(next) = current.checked_add(amount).filter(|&value| value <= cap) else {
+            return false;
+        };
+        match counter.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(observed) => current = observed,
+        }
+    }
+}
+
 impl Budget {
     pub fn new(max_requests: usize, max_bytes: usize) -> Result<Self, InvalidBudget> {
         if max_requests == 0 || max_bytes == 0 {
@@ -38,22 +53,10 @@ impl Budget {
         if retained_bytes > self.max_bytes {
             return None;
         }
-        self.requests
-            .fetch_update(Ordering::AcqRel, Ordering::Relaxed, |n| {
-                if n < self.max_requests {
-                    Some(n + 1)
-                } else {
-                    None
-                }
-            })
-            .ok()?;
-        let charged = self
-            .bytes
-            .fetch_update(Ordering::AcqRel, Ordering::Relaxed, |n| {
-                n.checked_add(retained_bytes)
-                    .filter(|&next| next <= self.max_bytes)
-            });
-        if charged.is_err() {
+        if !reserve(&self.requests, 1, self.max_requests) {
+            return None;
+        }
+        if !reserve(&self.bytes, retained_bytes, self.max_bytes) {
             self.requests.fetch_sub(1, Ordering::AcqRel);
             return None;
         }
