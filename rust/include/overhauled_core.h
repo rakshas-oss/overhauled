@@ -5,6 +5,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -40,6 +41,52 @@ uint32_t overhauled_core_decode_request_v1(
     uint8_t version, const uint8_t* data, size_t len,
     size_t max_frame, size_t max_payload, size_t max_string,
     OhCoreRequestView* out);
+
+// Opaque broker-owned budget; acquire/release pairs follow completion lifetime.
+typedef struct OhCoreBudget OhCoreBudget;
+OhCoreBudget* overhauled_core_budget_new_v1(size_t requests, size_t bytes);
+void overhauled_core_budget_drop_v1(OhCoreBudget* budget);
+bool overhauled_core_budget_acquire_v1(const OhCoreBudget* budget, size_t bytes);
+void overhauled_core_budget_release_v1(const OhCoreBudget* budget, size_t bytes);
+
+// Host memory only: inputs must be initialized; output must be writable.
+uint8_t overhauled_core_binary_v1(uint8_t op, const double* lhs, size_t lhs_len,
+    const double* rhs, size_t rhs_len, double* out, size_t out_len);
+uint8_t overhauled_core_scale_v1(const double* input, size_t len, double factor,
+    double* out, size_t out_len);
+uint8_t overhauled_core_norm_v1(const double* input, size_t len, double* result);
+
+typedef struct OhCoreNxrFields {
+    uint64_t seq_id;
+    double vector[6];
+    double divergence;
+    float fluidity, drag;
+} OhCoreNxrFields;
+uint32_t overhauled_core_nxr_decode_v1(const uint8_t* body, size_t len,
+    size_t max_payload, OhCoreNxrFields* out);
+uint32_t overhauled_core_nxr_header_v1(const OhCoreNxrFields* fields, size_t len,
+    size_t max_payload, uint8_t* out);
+
+// Fixed interop layout for the native accumulator's pre-existing pair state.
+typedef struct OhCorePair {
+    uint64_t count;
+    double mean_x, mean_y, co_moment, m2_x, m2_y;
+} OhCorePair;
+// Array extents: pairs/counts/covariance/correlation = 1024; values = 32.
+bool overhauled_core_stats_observe_v1(size_t dimensions, void* pairs,
+    const double* values, uint32_t mask);
+bool overhauled_core_stats_merge_v1(size_t dimensions, void* target,
+    size_t other_dimensions, const void* other);
+void overhauled_core_stats_snapshot_v1(size_t dimensions, const void* pairs,
+    uint64_t* counts, double* covariance, double* correlation);
+
+typedef struct OhCoreCsrView {
+    const size_t* offsets;
+    const uint32_t* indices;
+    const double* values;
+    size_t rows, columns, nonzeros;
+} OhCoreCsrView;
+uint8_t overhauled_core_validate_csr_v1(OhCoreCsrView view, bool symmetric, double tolerance);
 
 #ifdef __cplusplus
 }

@@ -65,6 +65,27 @@ pub fn binary(op: BinaryOperation, lhs: &[f64], rhs: &[f64], output: &mut [f64])
     Ok(())
 }
 
+/// FFI-compatible output can be uninitialized caller storage.
+pub(crate) fn binary_uninit(
+    op: BinaryOperation,
+    lhs: &[f64],
+    rhs: &[f64],
+    output: &mut [std::mem::MaybeUninit<f64>],
+) -> Result<()> {
+    validate_pair(lhs, rhs, output.len())?;
+    if lhs
+        .iter()
+        .zip(rhs)
+        .any(|(&a, &b)| !op.apply(a, b).is_finite())
+    {
+        return Err(Status::NumericOverflow);
+    }
+    for ((dst, &a), &b) in output.iter_mut().zip(lhs).zip(rhs) {
+        dst.write(op.apply(a, b));
+    }
+    Ok(())
+}
+
 /// Exact output/lhs alias; safe Rust rejects partial overlap.
 pub fn binary_in_place_left(op: BinaryOperation, lhs: &mut [f64], rhs: &[f64]) -> Result<()> {
     validate_pair(lhs, rhs, lhs.len())?;
@@ -127,6 +148,21 @@ pub fn scale(input: &[f64], factor: f64, output: &mut [f64]) -> Result<()> {
     validate_scale(input, factor)?;
     for (dst, &a) in output.iter_mut().zip(input) {
         *dst = a * factor;
+    }
+    Ok(())
+}
+
+pub(crate) fn scale_uninit(
+    input: &[f64],
+    factor: f64,
+    output: &mut [std::mem::MaybeUninit<f64>],
+) -> Result<()> {
+    if input.len() != output.len() {
+        return Err(Status::SizeMismatch);
+    }
+    validate_scale(input, factor)?;
+    for (dst, &a) in output.iter_mut().zip(input) {
+        dst.write(a * factor);
     }
     Ok(())
 }

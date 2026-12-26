@@ -1,4 +1,8 @@
 #include "multivariate_stats.h"
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+#include "overhauled_core.h"
+#include <type_traits>
+#endif
 
 #include <cmath>
 #include <limits>
@@ -16,6 +20,18 @@ MultivariateAccumulator::MultivariateAccumulator(std::size_t dimensions) noexcep
 bool MultivariateAccumulator::observe(
     const std::array<double, kMaxDimensions>& values,
     std::uint32_t present_mask) noexcept {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    static_assert(kMaxDimensions == 32);
+    static_assert(std::is_standard_layout_v<PairStats>);
+    static_assert(sizeof(PairStats) == sizeof(OhCorePair) && alignof(PairStats) == alignof(OhCorePair));
+    static_assert(offsetof(PairStats, count) == offsetof(OhCorePair, count));
+    static_assert(offsetof(PairStats, mean_x) == offsetof(OhCorePair, mean_x));
+    static_assert(offsetof(PairStats, mean_y) == offsetof(OhCorePair, mean_y));
+    static_assert(offsetof(PairStats, co_moment) == offsetof(OhCorePair, co_moment));
+    static_assert(offsetof(PairStats, m2_x) == offsetof(OhCorePair, m2_x));
+    static_assert(offsetof(PairStats, m2_y) == offsetof(OhCorePair, m2_y));
+    return overhauled_core_stats_observe_v1(dimensions_, pairs_.data(), values.data(), present_mask);
+#endif
     if (dimensions_ == 0) return false;
     const std::uint32_t valid_mask = dimensions_ == 32
         ? std::numeric_limits<std::uint32_t>::max()
@@ -63,6 +79,11 @@ bool MultivariateAccumulator::observe(
 }
 
 bool MultivariateAccumulator::merge(const MultivariateAccumulator& other) noexcept {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    if (this == &other) return false;
+    return overhauled_core_stats_merge_v1(dimensions_, pairs_.data(),
+        other.dimensions_, other.pairs_.data());
+#endif
     if (this == &other || dimensions_ == 0 || dimensions_ != other.dimensions_) return false;
     for (std::size_t i = 0; i < dimensions_; ++i) {
         for (std::size_t j = 0; j < dimensions_; ++j) {
@@ -105,6 +126,11 @@ bool MultivariateAccumulator::merge(const MultivariateAccumulator& other) noexce
 MultivariateSummary MultivariateAccumulator::snapshot() const noexcept {
     MultivariateSummary result;
     result.dimensions = dimensions_;
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    overhauled_core_stats_snapshot_v1(dimensions_, pairs_.data(),
+        result.pair_counts.data(), result.covariance.data(), result.correlation.data());
+    return result;
+#endif
     for (std::size_t i = 0; i < dimensions_; ++i) {
         for (std::size_t j = 0; j < dimensions_; ++j) {
             const auto index = i * kMaxDimensions + j;

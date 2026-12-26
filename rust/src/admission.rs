@@ -49,15 +49,29 @@ impl Budget {
         })
     }
 
-    pub fn try_acquire(&self, retained_bytes: usize) -> Option<Reservation<'_>> {
+    // The C++ completion guard owns a matching release for every raw charge.
+    pub(crate) fn acquire_charge(&self, retained_bytes: usize) -> bool {
         if retained_bytes > self.max_bytes {
-            return None;
+            return false;
         }
         if !reserve(&self.requests, 1, self.max_requests) {
-            return None;
+            return false;
         }
         if !reserve(&self.bytes, retained_bytes, self.max_bytes) {
             self.requests.fetch_sub(1, Ordering::AcqRel);
+            return false;
+        }
+        true
+    }
+
+    // Call only once per successful acquire_charge, with the same byte count.
+    pub(crate) fn release_charge(&self, retained_bytes: usize) {
+        self.bytes.fetch_sub(retained_bytes, Ordering::AcqRel);
+        self.requests.fetch_sub(1, Ordering::AcqRel);
+    }
+
+    pub fn try_acquire(&self, retained_bytes: usize) -> Option<Reservation<'_>> {
+        if !self.acquire_charge(retained_bytes) {
             return None;
         }
         Some(Reservation {
@@ -77,10 +91,7 @@ impl Budget {
 
 impl Drop for Reservation<'_> {
     fn drop(&mut self) {
-        self.budget
-            .bytes
-            .fetch_sub(self.retained_bytes, Ordering::AcqRel);
-        self.budget.requests.fetch_sub(1, Ordering::AcqRel);
+        self.budget.release_charge(self.retained_bytes);
     }
 }
 

@@ -15,7 +15,7 @@ endif()
 if(@HAS_CUDA@)
     find_dependency(CUDAToolkit REQUIRED)
 endif()
-if(@ENABLE_RUST_BROKER_DECODER@ AND NOT TARGET Overhauled::rust_core)
+if((@ENABLE_RUST_BROKER_DECODER@ OR @ENABLE_RUST_PORTABLE_RUNTIME@) AND NOT TARGET Overhauled::rust_core)
     add_library(Overhauled::rust_core STATIC IMPORTED)
     set_target_properties(Overhauled::rust_core PROPERTIES
         IMPORTED_LOCATION "@PACKAGE_CMAKE_INSTALL_LIBDIR@/liboverhauled_core.a")

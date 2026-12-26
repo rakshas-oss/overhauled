@@ -21,13 +21,19 @@ qualification is made by this experimental milestone.
   the same existing request object: no new intermediate payload copy.
   Rejected requests use the reference parser only to obtain diagnostics;
   Rust rejection is always fail-closed. C++ response encoding is unchanged.
-- The native Rust request/byte budget uses atomic reservations and RAII
-  release. This is a standalone component, not yet the broker's production
-  admission implementation. Leases must live through work completion.
-- Math Fabric vector add/subtract/Hadamard/scale and L2 norm have portable
-  Rust implementations with failure-atomic outputs and exact alias APIs.
-  Capability selection retains strict no-fallback and memory domain rules.
-  They are standalone; no numerical or device execution is redirected yet.
+- Native Rust request/byte admission is wired into the broker under
+  `ENABLE_RUST_PORTABLE_RUNTIME`. The existing C++ completion guard owns
+  each matching charge through queued and active work; the ABI allocates
+  only one budget object, never a per-request Rust lease.
+- Math Fabric add/subtract/Hadamard/scale and L2 norm use Rust under the
+  same option. Caller buffers stay native; exact aliasing and uninitialized
+  output storage are supported without staging. Rust also implements
+  canonical CSR and optional symmetry validation, NXR1 encode/decode,
+  and pairwise online statistics observe/merge/snapshot. Native public
+  C++ signatures and accumulator layout remain unchanged. Dot, matrix
+  multiplication, SpMV reductions and eigensolvers still use existing
+  extended-precision native kernels. Capability matching is implemented
+  in Rust but the production C++ selector remains unchanged.
 - Existing wire corpus, C++ tests, Rust tests and a differential ABI harness
   are the qualification gate. Native Rust tests target Linux, Windows and
   macOS; the opt-in C++ bridge is currently Linux/static/native-build only.
@@ -41,11 +47,11 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cd ..
 cmake -S . -B build-rust -DENABLE_CUDA=OFF -DBUILD_TESTING=ON \
-  -DENABLE_RUST_CORE_PARITY=ON -DENABLE_RUST_BROKER_DECODER=OFF
+  -DENABLE_RUST_CORE_PARITY=ON -DENABLE_RUST_BROKER_DECODER=OFF -DENABLE_RUST_PORTABLE_RUNTIME=OFF
 cmake --build build-rust --parallel
 ctest --test-dir build-rust --output-on-failure
 cmake -S . -B build-rust-on -DENABLE_CUDA=OFF -DBUILD_TESTING=ON \
-  -DENABLE_RUST_CORE_PARITY=ON -DENABLE_RUST_BROKER_DECODER=ON
+  -DENABLE_RUST_CORE_PARITY=ON -DENABLE_RUST_BROKER_DECODER=ON -DENABLE_RUST_PORTABLE_RUNTIME=ON
 cmake --build build-rust-on --parallel
 ctest --test-dir build-rust-on --output-on-failure
 ```
@@ -77,8 +83,9 @@ physical hardware claims solely because the implementation language changes.
 ## Baseline source inventory
 
 Every C++/CUDA translation unit in the baseline is accounted for below.
-Except for the opt-in BRK request decoder, these remain native C++/CUDA in
-this milestone. The native hardware kernels are intended to stay in their
+The opt-in BRK/NXR codecs, admission budget, portable vector operations,
+CSR validation and statistics execute in Rust. The remaining portions of
+these translation units and the other units remain native C++/CUDA. The native hardware kernels are intended to stay in their
 vendor toolchains as needed, not be rewritten into unqualified generic kernels.
 
 ### Broker protocol and server

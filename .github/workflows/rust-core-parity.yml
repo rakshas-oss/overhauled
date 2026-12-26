@@ -5,6 +5,12 @@ on:
     paths:
       - 'rust/**'
       - 'src/broker_protocol.cpp'
+      - 'src/broker_server.cpp'
+      - 'src/rust_admission_bridge.h'
+      - 'src/math_fabric.cpp'
+      - 'src/multivariate_stats.cpp'
+      - 'src/sparse_eigen.cpp'
+      - 'src/geospatial_frame.cpp'
       - 'src/brk2_protocol.cpp'
       - 'src/rust_request_bridge.h'
       - 'include/**'
@@ -16,6 +22,12 @@ on:
     paths:
       - 'rust/**'
       - 'src/broker_protocol.cpp'
+      - 'src/broker_server.cpp'
+      - 'src/rust_admission_bridge.h'
+      - 'src/math_fabric.cpp'
+      - 'src/multivariate_stats.cpp'
+      - 'src/sparse_eigen.cpp'
+      - 'src/geospatial_frame.cpp'
       - 'src/brk2_protocol.cpp'
       - 'src/rust_request_bridge.h'
       - 'include/**'
@@ -62,6 +74,7 @@ jobs:
           -DENABLE_CUDA=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=ON
           -DENABLE_RUST_CORE_PARITY=ON
           -DENABLE_RUST_BROKER_DECODER=${{ matrix.decoder }}
+          -DENABLE_RUST_PORTABLE_RUNTIME=${{ matrix.decoder }}
       - run: cmake --build build-rust --parallel 2
       - name: Compare reference and Rust request decoding
         run: ctest --test-dir build-rust --output-on-failure
