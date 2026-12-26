@@ -45,7 +45,11 @@ jobs:
           persist-credentials: false
       - name: Build and test optional resident bridge
         run: |
-          source /opt/intel/oneapi/setvars.sh
+          # The oneAPI container may already have initialized its environment.
+          # Re-source only when the Intel compiler is unavailable; keep failure fatal.
+          if ! command -v icpx >/dev/null 2>&1; then
+            source /opt/intel/oneapi/setvars.sh --force
+          fi
           icpx --version
           cmake -S integrations/unity/native -B build-unity-sycl -DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DOH_UNITY_ENABLE_SYCL=ON
           cmake --build build-unity-sycl --parallel 2
