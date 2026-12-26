@@ -42,8 +42,8 @@ pub fn jacobi_largest(
                 let app = matrix[p * n + p];
                 let aqq = matrix[q * n + q];
                 let tau = (aqq - app) / (2.0 * apq);
-                let t = (if tau >= 0.0 { 1.0 } else { -1.0 })
-                    / (tau.abs() + (1.0 + tau * tau).sqrt());
+                let t =
+                    (if tau >= 0.0 { 1.0 } else { -1.0 }) / (tau.abs() + (1.0 + tau * tau).sqrt());
                 let c = 1.0 / (1.0 + t * t).sqrt();
                 let s = t * c;
                 matrix[p * n + p] = app - t * apq;
