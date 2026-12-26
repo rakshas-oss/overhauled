@@ -4,6 +4,10 @@
 
 This guide records the Overhauled-facing contract for YuKKi-OS and other control-plane clients. YuKKi-OS remains the control plane; Overhauled owns placement and execution. There is no direct source dependency between the projects.
 
+## Rust migration preview
+
+Overhauled 1.22.0 prepares an opt-in Rust core ([migration guide](RUST_MIGRATION.md)). It retains the C++ broker listener, existing response encoders, BRK/WSM/NXR/MED identities, TLS handoff boundaries and YuKKi-OS control-plane ownership. The native Linux static build can opt into borrowed request decoding and portable execution components without changing the client protocol or requiring a new YuKKi-OS version. The last published stable YSP1 pair below is still the reproducible baseline; paired qualification of the preview is separate.
+
 ## Transport and protocol selection
 
 The broker accepts TCP frames with a 4-byte unsigned big-endian body-length prefix. The frame body is selected by its magic: BRK1/v1 or BRK2/v2. Both may be used on the same listener. The client must send the desired binary format; the server does not negotiate it through JSON HELLO messages.

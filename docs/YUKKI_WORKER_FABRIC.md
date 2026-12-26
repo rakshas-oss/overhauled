@@ -2,6 +2,8 @@
 
 > **Plain-language guide:** Workers are bounded job-processing resources. NUMA concerns the distance to memory, while BRK2 is a message format for passing compatible requests and results. See the [glossary of abbreviations and terms](GLOSSARY.md).
 
+The 1.22.0 [Rust migration preview](RUST_MIGRATION.md) optionally performs bounded admission accounting and eligible CPU-group route selection in Rust. Queue and thread lifecycles, class isolation, deadline policy, elasticity and physical placement remain in the native worker fabric. This does not introduce a new worker pool or assert verified performance parity.
+
 This document describes the broker-side execution contract for YuKKi-OS-directed
 work. YuKKi-OS owns workload meaning and emits an optional BRK2 directive.
 Overhauled owns bounded admission, local class queues, Linux CPU/NUMA affinity,

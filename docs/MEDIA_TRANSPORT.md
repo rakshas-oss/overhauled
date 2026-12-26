@@ -5,6 +5,10 @@
 Overhauled exposes a standalone `Overhauled::media_transport` packet codec.
 It is intentionally separate from broker scheduling and worker composition.
 
+## Rust migration preview
+
+In 1.22.0, the opt-in native Linux Rust core supports MED1 and YKRF header encoding and borrowed decoding, and RTP packet decoding. Existing C++ RTP encoding, RTCP reports and bounded fragment reassembly remain native. Wire identities, size limits and caller ownership are unchanged. See [migration scope](RUST_MIGRATION.md).
+
 ## RTP packet model
 
 The library encodes and decodes RTP version 2 packets, including the marker and

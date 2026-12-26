@@ -6,6 +6,10 @@ This document contains historical benchmark results from an NVLink-aware placeme
 
 > **Scope and evidence boundary:** These figures describe the recorded placement workload and must not be presented as Math Fabric CPU-kernel results, proof of an implemented GPU/NPU Math Fabric adapter, or a universal performance guarantee. They are not results for the v1.17.0 Math Fabric CPU microbenchmark and do not serve as its performance baseline; the release's opt-in CPU benchmark procedure is documented in `benchmarks/README.md`. For new comparisons, use the repeatable protocols in `benchmarks/README.md` and preserve raw reports, hardware/topology, compiler, build flags and repeated-trial dispersion. Treat modeled energy-per-operation figures as estimates, not measured power or OPEX.
 
+## Rust migration preview evidence (1.22.0)
+
+The [Rust migration parity workflow](https://github.com/rakshas-oss/overhauled/actions/runs/52006369133) validated functional correctness on the tested PR revision. It is not a throughput, latency, power or accelerator comparison. The release-mode mixed-class A/B benchmark was not executed in that run. No historical benchmark is relabeled as a Rust result; use the [benchmark procedure](../benchmarks/README.md) to collect paired OFF/ON results with identical hardware, topology, compiler, workload, pipeline depth and repetitions.
+
 ## Separate numerical transport validation (v1.21.0 / v6.32.0)
 
 The [YSP1 worker guide](NUMERICAL_SPMV_TRANSPORT.md) documents the CPU-only

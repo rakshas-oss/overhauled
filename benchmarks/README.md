@@ -1,5 +1,10 @@
 # Benchmarks
 
+## Rust migration comparison (1.22.0 preview)
+
+To qualify the opt-in migration, use the same machine and Release configuration with `ENABLE_RUST_BROKER_DECODER` and `ENABLE_RUST_PORTABLE_RUNTIME` both OFF versus both ON. Enable `ENABLE_RUST_CORE_PARITY` and `BUILD_TESTING` in both native Linux static builds; keep workload, worker classes, NUMA placement, compiler, CUDA setting, repetition count and client pipeline depth identical. Run the existing worker-fabric and Math Fabric benchmark procedures below, retain raw reports, and compare throughput, per-class p95/p99 latency, queue wait, CPU and RSS. The Rust parity CI is functional evidence only; no A/B performance results for the preview are published here.
+
+
 ## Math Fabric CPU reference microbenchmark (v1.17.0)
 
 The optional `math_fabric_benchmark` isolates the in-process CPU reference

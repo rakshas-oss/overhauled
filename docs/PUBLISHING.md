@@ -1,21 +1,21 @@
 # Overhauled package publishing
 
-This guide distinguishes a published GitHub source release from independent package-manager channels. The latest published GitHub Release is [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (2026-12-25); CMake, Conan and root vcpkg metadata are 1.21.0. GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification. External package-manager channels remain separate.
+This guide distinguishes a published GitHub source release from independent package-manager channels. The latest stable GitHub Release is [v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) (2026-12-25); CMake, Conan and root vcpkg metadata are 1.22.0 for the Rust migration preview; see the [release listing](https://github.com/rakshas-oss/overhauled/releases) for publication state. GitHub provides generated source archives; no manually attached binary assets were listed at the 2026-12-25 verification. External package-manager channels remain separate.
 
 ## Current distribution status
 
 | Channel | Current state | Package |
 |---|---|---|
-| GitHub Releases | v1.21.0 published (2026-12-25) | Tag/source archive; no attached binary assets |
-| CMake package | Project version 1.21.0 (published-source version) | OverhauledTensorRuntime |
-| Conan | Recipe version 1.21.0 (published-source version; no remote upload claimed) | nvlink_placement/1.21.0 (recipe) |
-| Root vcpkg manifest | Version 1.21.0 (published-source version); registry port remains separate | nvlink-placement |
-| vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; no 1.21.0 registry update prepared | nvlink-placement |
+| GitHub Releases | v1.21.0 stable (2026-12-25); 1.22.0 preview | Tag/source archives; no binary upload implied |
+| CMake package | Project version 1.22.0 (preview source) | OverhauledTensorRuntime |
+| Conan | Recipe version 1.22.0 (preview source; no remote upload claimed) | nvlink_placement/1.22.0 (recipe) |
+| Root vcpkg manifest | Version 1.22.0 (preview source); registry port remains separate | nvlink-placement |
+| vcpkg Git registry | Port and baseline remain pinned to verified 1.6.0 archive; no preview registry update prepared | nvlink-placement |
 | Homebrew | Formula remains pinned to verified 1.6.0 source archive; no dedicated maintained tap | nvlink-placement |
 | Conan Center Index | Not submitted; review and CLA required | nvlink_placement |
 | Debian/RPM | CPack can generate local packages on Linux; no hosted apt/dnf repository | OverhauledTensorRuntime |
 
-The v1.21.0 GitHub Release is published with synchronized source metadata. This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
+The stable v1.21.0 GitHub Release has synchronized source metadata. The 1.22.0 preview keeps the existing package defaults; it does not publish the internal Rust crate (0.1.0, `publish = false`). This does not publish the package to a Conan remote, vcpkg registry, Homebrew, Debian/RPM repository or another package channel. Keep external packages unadvertised until their own source checksums and consumer validation are complete.
 
 The vcpkg registry port and Homebrew formula remain pinned to this verified archive:
 
@@ -25,7 +25,7 @@ The vcpkg registry port and Homebrew formula remain pinned to this verified arch
 
 ## vcpkg Git registry
 
-The repository-hosted registry is independent of the root vcpkg manifest. The current registry port and baseline remain pinned to the last verified 1.6.0 archive. Publishing the v1.21.0 GitHub tag with root vcpkg.json at 1.21.0 do not change or publish that registry port.
+The repository-hosted registry is independent of the root vcpkg manifest. The current registry port and baseline remain pinned to the last verified 1.6.0 archive. The v1.21.0 GitHub tag and 1.22.0 preview metadata do not change or publish that registry port.
 
 A consumer's vcpkg-configuration.json should pin the registry to an immutable commit containing the port and version database. Do not substitute the main branch as a reproducible baseline. The registry port intentionally builds CPU-only and does not enable CUDA, TensorRT, Wasmtime or optional OpenSSL handoff.
 

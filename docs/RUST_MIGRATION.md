@@ -1,9 +1,12 @@
 # Overhauled Rust migration
 
 Baseline: main commit `25f43b9bd757856d696414d80c26e47e8f36be44`, release v1.21.0.
+Merged implementation: [PR #176](https://github.com/rakshas-oss/overhauled/pull/176),
+[main commit `5f31c6284170`](https://github.com/rakshas-oss/overhauled/commit/5f31c62841709a03d337fbe8dd9556a8decb8391).
+The 1.22.0 source preview is not a stable Rust cutover; see [versioning](VERSIONING.md#v1220-rust-migration-preview).
 The destination is a Rust-first broker with existing hardware-native CUDA,
 SYCL, TensorRT, QNN, Ethos-U85, NVENC and Unity integration retained through
-explicit narrow bindings. The default v1.21.0 C++ runtime remains intact.
+explicit narrow bindings. The default C++ runtime from v1.21.0 remains intact.
 No claim of full parity, faster execution, a 2.0 release or physical hardware
 qualification is made by this experimental milestone.
 
@@ -30,11 +33,13 @@ qualification is made by this experimental milestone.
   output storage are supported without staging. Rust also implements
   canonical CSR and optional symmetry validation, NXR1 encode/decode,
   and pairwise online statistics observe/merge/snapshot. Native public
-  C++ signatures and accumulator layout remain unchanged. The bounded CPU Lanczos reference also runs its deterministic seed,
+  C++ signatures and accumulator layout remain unchanged. The bounded CPU
+  Lanczos reference also runs its deterministic seed,
   recurrence, two-pass reorthogonalization, projected Jacobi solve and
   residual evaluation in Rust. Native validation, dot and SpMV callbacks
   preserve existing extended-precision behavior. Matrix multiplication and
-  other extended-precision reductions retain native kernels. Capability matching is implemented
+  other extended-precision reductions retain native kernels. Capability matching
+  is implemented
   in Rust but the production C++ selector remains unchanged.
 - Rust selects the immutable eligible CPU-group lane using the existing
   affinity/modulo and preferred-node policy. OS threads, queue ownership,
@@ -46,6 +51,13 @@ qualification is made by this experimental milestone.
 - Existing wire corpus, C++ tests, Rust tests and a differential ABI harness
   are the qualification gate. Native Rust tests target Linux, Windows and
   macOS; the opt-in C++ bridge is currently Linux/static/native-build only.
+
+## Verification evidence (2026-12-26)
+
+- [PR Rust parity](https://github.com/rakshas-oss/overhauled/actions/runs/52006369133): Linux and Windows formatting/Clippy and 21 tests each in debug and release; Linux C++ reference and Rust-enabled configurations both passed 29 regressions and an installed consumer.
+- [Corrected Unity SYCL workflow](https://github.com/rakshas-oss/overhauled/actions/runs/52007221440): compilation and two runnable tests passed; the physical-device test was skipped.
+- The [merged revision](https://github.com/rakshas-oss/overhauled/commit/5f31c62841709a03d337fbe8dd9556a8decb8391) and the release-preparation revision have separate CI runs. Do not treat the PR checks as proof of exact-tag qualification.
+- macOS tests, paired interoperability of the preview, release throughput/latency comparison and real devices remain qualification gates. The experimental C ABI is not a supported stable public interface. No new runtime dependency is required for the normal C++ build.
 
 ## Reproduce
 

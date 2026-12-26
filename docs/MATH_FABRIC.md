@@ -2,6 +2,8 @@
 
 > **Plain-language guide:** The Math Fabric is a common interface for numerical work. CSR stores only useful sparse-matrix data and SpMV multiplies a sparse matrix by a vector. Device support remains conditional. See the [glossary of abbreviations and terms](GLOSSARY.md).
 
+The 1.22.0 [Rust migration preview](RUST_MIGRATION.md) can optionally execute host vector operations, pairwise statistics, CSR validation and bounded CPU Lanczos control flow through existing native interfaces. Native dot/SpMV callbacks retain extended precision and device adapters remain native. The package default remains C++; this is not an accelerator qualification or performance comparison.
+
 Math Fabric is included in the published [Overhauled v1.17.0 release](https://github.com/rakshas-oss/overhauled/releases/tag/v1.17.0).
 
 Math Fabric is an in-process computational subsystem of Overhauled, not a
