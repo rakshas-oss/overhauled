@@ -88,6 +88,43 @@ typedef struct OhCoreCsrView {
 } OhCoreCsrView;
 uint8_t overhauled_core_validate_csr_v1(OhCoreCsrView view, bool symmetric, double tolerance);
 
+typedef struct OhCoreMedFields {
+    uint64_t sequence_number, timestamp_ns;
+    uint32_t sample_rate, width, height, channels;
+    uint8_t media_type, flags;
+} OhCoreMedFields;
+typedef struct OhCoreMedView {
+    OhCoreMedFields fields;
+    OhCoreSpan codec, stream_id, payload;
+} OhCoreMedView;
+typedef struct OhCoreMedHeader {
+    uint8_t prefix[9], stream_length[2], suffix[37];
+} OhCoreMedHeader;
+uint32_t overhauled_core_med_decode_v1(const uint8_t* data, size_t len, size_t max_payload,
+    size_t max_string, OhCoreMedView* out);
+uint32_t overhauled_core_med_header_v1(const OhCoreMedFields* fields, size_t codec_len,
+    size_t stream_len, size_t payload_len, size_t max_payload, size_t max_string,
+    OhCoreMedHeader* out);
+
+typedef struct OhCoreRtpView {
+    OhCoreSpan extension, payload;
+    uint32_t csrc[15], timestamp, ssrc;
+    uint16_t sequence, extension_profile;
+    uint8_t marker, payload_type, csrc_count, has_extension, padding;
+} OhCoreRtpView;
+typedef struct OhCoreYkrfView {
+    OhCoreSpan payload;
+    uint32_t offset, length;
+} OhCoreYkrfView;
+uint32_t overhauled_core_rtp_decode_v1(const uint8_t* data, size_t len,
+    size_t max_datagram, OhCoreRtpView* out);
+uint32_t overhauled_core_ykrf_decode_v1(const uint8_t* data, size_t len, OhCoreYkrfView* out);
+uint32_t overhauled_core_ykrf_header_v1(uint32_t offset, uint32_t length,
+    size_t payload_len, uint8_t* out);
+
+size_t overhauled_core_select_domain_v1(const uint32_t* nodes, size_t count,
+    uint64_t key, bool has_preferred, uint32_t preferred);
+
 #ifdef __cplusplus
 }
 #endif

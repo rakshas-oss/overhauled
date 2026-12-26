@@ -161,6 +161,7 @@ target_link_libraries(math_fabric PUBLIC multivariate_stats)
 if(ENABLE_RUST_PORTABLE_RUNTIME)
     overhauled_enable_rust_portable(math_fabric)
     overhauled_enable_rust_portable(multivariate_stats)
+    overhauled_enable_rust_portable(media_transport)
 endif()
 
 if(ENABLE_NUMERICAL_SPMV_HTTP)

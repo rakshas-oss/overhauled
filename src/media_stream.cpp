@@ -2,13 +2,41 @@
 // Copyright (c) 2024 NVLink Placement Contributors
 
 #include "media_stream.h"
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+#include "overhauled_core.h"
+#endif
 
 #include <limits>
+#include <iterator>
+#include <utility>
 
 namespace nvlink::media {
 namespace {
 
 constexpr std::size_t kHeaderBytes = sizeof(uint32_t) + sizeof(uint16_t);
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+bool rust_med_error(uint32_t code, std::string* error, bool encoding) {
+    if (error) {
+        switch (code) {
+            case 1: *error = "MED1 frame truncated"; break;
+            case 2: *error = "invalid MED1 magic"; break;
+            case 3: *error = "unsupported MED1 version"; break;
+            case 4: *error = "invalid MED1 media type"; break;
+            case 5: *error = "MED1 string exceeds configured limit"; break;
+            case 6: *error = encoding ? "MED1 payload exceeds maximum length"
+                                      : "MED1 payload exceeds configured limit"; break;
+            case 7: *error = "invalid MED1 flags"; break;
+            case 8: *error = "MED1 frame contains trailing bytes"; break;
+            default: *error = "invalid Rust MED1 output"; break;
+        }
+    }
+    return false;
+}
+std::string from_span(OhCoreSpan span) {
+    return span.len == 0 ? std::string{} :
+        std::string(reinterpret_cast<const char*>(span.data), span.len);
+}
+#endif
 constexpr std::size_t kFixedFieldsBytes = sizeof(uint8_t) + sizeof(uint16_t) * 2 +
                                          sizeof(uint64_t) * 2 + sizeof(uint32_t) * 4 +
                                          sizeof(uint8_t) + sizeof(uint32_t);
@@ -111,6 +139,31 @@ bool encode_media_stream_frame(const MediaStreamFrame& frame,
         return false;
     }
 
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    {
+        const uint8_t flags = static_cast<uint8_t>((frame.is_keyframe ? 1 : 0) |
+                                                  (frame.is_final_chunk ? 2 : 0));
+        const OhCoreMedFields fields{frame.sequence_number, frame.timestamp_ns,
+            frame.sample_rate, frame.width, frame.height, frame.channels, media_type, flags};
+        OhCoreMedHeader header{};
+        const auto status = overhauled_core_med_header_v1(&fields, frame.codec.size(),
+            frame.stream_id.size(), frame.payload.size(), max_payload_bytes, max_string_bytes, &header);
+        if (status) return rust_med_error(status, error, true);
+        const std::size_t prefix_bytes = sizeof(header) + frame.codec.size() + frame.stream_id.size();
+        if (frame.payload.size() > std::numeric_limits<std::size_t>::max() - prefix_bytes)
+            return rust_med_error(6, error, true);
+        std::vector<uint8_t> wire;
+        wire.reserve(prefix_bytes + frame.payload.size());
+        wire.insert(wire.end(), std::begin(header.prefix), std::end(header.prefix));
+        wire.insert(wire.end(), frame.codec.begin(), frame.codec.end());
+        wire.insert(wire.end(), std::begin(header.stream_length), std::end(header.stream_length));
+        wire.insert(wire.end(), frame.stream_id.begin(), frame.stream_id.end());
+        wire.insert(wire.end(), std::begin(header.suffix), std::end(header.suffix));
+        wire.insert(wire.end(), frame.payload.begin(), frame.payload.end());
+        *out = std::move(wire);
+        return true;
+    }
+#endif
     std::vector<uint8_t> encoded;
     encoded.reserve(kHeaderBytes + kFixedFieldsBytes + frame.codec.size() +
                     frame.stream_id.size() + frame.payload.size());
@@ -146,6 +199,27 @@ bool decode_media_stream_frame(const std::vector<uint8_t>& bytes,
         return false;
     }
 
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    {
+        OhCoreMedView view{};
+        const auto status = overhauled_core_med_decode_v1(bytes.data(), bytes.size(),
+            max_payload_bytes, max_string_bytes, &view);
+        if (status) return rust_med_error(status, error, false);
+        MediaStreamFrame frame;
+        frame.media_type = static_cast<MediaType>(view.fields.media_type);
+        frame.codec = from_span(view.codec);
+        frame.stream_id = from_span(view.stream_id);
+        frame.sequence_number = view.fields.sequence_number;
+        frame.timestamp_ns = view.fields.timestamp_ns;
+        frame.sample_rate = view.fields.sample_rate;
+        frame.width = view.fields.width; frame.height = view.fields.height; frame.channels = view.fields.channels;
+        frame.is_keyframe = (view.fields.flags & 1) != 0;
+        frame.is_final_chunk = (view.fields.flags & 2) != 0;
+        if (view.payload.len) frame.payload.assign(view.payload.data, view.payload.data + view.payload.len);
+        *out = std::move(frame);
+        return true;
+    }
+#endif
     std::size_t offset = 0;
     uint64_t magic = 0;
     uint64_t version = 0;

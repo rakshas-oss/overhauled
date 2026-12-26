@@ -2,6 +2,9 @@
 // YuKKi-directed class-aware worker pools, nested CPU-group queues and bounded elasticity.
 
 #include "worker_scheduler.h"
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+#include "overhauled_core.h"
+#endif
 #include "worker_topology.h"
 
 #include <algorithm>
@@ -280,6 +283,9 @@ public:
                              group.elastic_workers > 0)) {
                             class_domain_indices_[class_id].push_back(
                                 DomainRef{node_index, group_index});
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+                            class_domain_node_ids_[class_id].push_back(node.node_id);
+#endif
                         }
                     }
                 }
@@ -475,6 +481,15 @@ private:
         std::optional<uint64_t> affinity_key,
         std::optional<uint32_t> preferred_node) {
         const auto& candidates = class_domain_indices_[class_id];
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+        const auto& node_ids = class_domain_node_ids_[class_id];
+        const uint64_t key = affinity_key ? *affinity_key :
+            node_cursors_[class_id].fetch_add(1, std::memory_order_relaxed);
+        const auto index = overhauled_core_select_domain_v1(node_ids.data(), node_ids.size(),
+            key, preferred_node.has_value(), preferred_node.value_or(0));
+        if (index >= candidates.size()) throw std::logic_error("invalid Rust worker domain selection");
+        return candidates[index];
+#else
         if (preferred_node) {
             std::size_t matching = 0;
             for (const auto& candidate : candidates)
@@ -494,6 +509,7 @@ private:
             return candidates[static_cast<std::size_t>(*affinity_key % candidates.size())];
         return candidates[node_cursors_[class_id].fetch_add(1, std::memory_order_relaxed)
                           % candidates.size()];
+#endif
     }
 
     CpuGroupState& group(const DomainRef& domain) noexcept {
@@ -703,6 +719,9 @@ private:
     std::array<std::vector<std::thread>, kWorkerClassCount> threads_;
     std::vector<std::thread> elastic_threads_;
     std::array<std::vector<DomainRef>, kWorkerClassCount> class_domain_indices_;
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    std::array<std::vector<uint32_t>, kWorkerClassCount> class_domain_node_ids_;
+#endif
     std::array<std::atomic<std::size_t>, kWorkerClassCount> node_cursors_{};
     std::array<std::atomic<std::size_t>, kWorkerClassCount> elastic_active_{};
     std::array<std::atomic<uint64_t>, kWorkerClassCount> class_wake_generation_{};

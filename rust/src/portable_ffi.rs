@@ -5,7 +5,7 @@
 use crate::{admission::Budget, math, nxr1, stats};
 use std::{mem, ptr, slice};
 
-fn valid<T>(p: *const T, n: usize) -> bool {
+pub(crate) fn valid<T>(p: *const T, n: usize) -> bool {
     if n == 0 {
         return true;
     }
@@ -29,7 +29,7 @@ fn overlaps<T>(a: *const T, b: *const T, n: usize) -> bool {
     a < b + bytes && b < a + bytes
 }
 
-unsafe fn read<'a, T>(p: *const T, n: usize) -> &'a [T] {
+pub(crate) unsafe fn read<'a, T>(p: *const T, n: usize) -> &'a [T] {
     if n == 0 {
         &[]
     } else {
@@ -402,4 +402,27 @@ mod tests {
             overhauled_core_budget_drop_v1(budget);
         }
     }
+}
+
+/// # Safety
+/// Nodes must be a live immutable array of `count` node IDs. No allocation,
+/// device selection or physical NUMA placement occurs.
+#[no_mangle]
+pub unsafe extern "C" fn overhauled_core_select_domain_v1(
+    nodes: *const u32,
+    count: usize,
+    key: u64,
+    has_preferred: bool,
+    preferred: u32,
+) -> usize {
+    if !valid(nodes, count) {
+        return usize::MAX;
+    }
+    // SAFETY: caller guarantees valid immutable topology cache.
+    crate::scheduling::select_domain(
+        unsafe { read(nodes, count) },
+        key,
+        has_preferred.then_some(preferred),
+    )
+    .unwrap_or(usize::MAX)
 }

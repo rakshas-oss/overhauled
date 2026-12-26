@@ -34,6 +34,13 @@ qualification is made by this experimental milestone.
   multiplication, SpMV reductions and eigensolvers still use existing
   extended-precision native kernels. Capability matching is implemented
   in Rust but the production C++ selector remains unchanged.
+- Rust selects the immutable eligible CPU-group lane using the existing
+  affinity/modulo and preferred-node policy. OS threads, queue ownership,
+  elastic execution and verified pinning remain C++. The candidate node IDs
+  are cached once at initialization, not allocated per request.
+- MED1 and YKRF framed headers and borrowed decode paths, plus RTP packet
+  decoding, use Rust under the portable option. C++ retains RTP encoding,
+  RTCP reports, bounded reassembly state and codec/device execution.
 - Existing wire corpus, C++ tests, Rust tests and a differential ABI harness
   are the qualification gate. Native Rust tests target Linux, Windows and
   macOS; the opt-in C++ bridge is currently Linux/static/native-build only.
@@ -84,7 +91,8 @@ physical hardware claims solely because the implementation language changes.
 
 Every C++/CUDA translation unit in the baseline is accounted for below.
 The opt-in BRK/NXR codecs, admission budget, portable vector operations,
-CSR validation and statistics execute in Rust. The remaining portions of
+CSR validation, statistics, lane selection, MED1/YKRF codecs and RTP packet
+validation execute in Rust. The remaining portions of
 these translation units and the other units remain native C++/CUDA. The native hardware kernels are intended to stay in their
 vendor toolchains as needed, not be rewritten into unqualified generic kernels.
 

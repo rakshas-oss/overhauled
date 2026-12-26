@@ -6,8 +6,11 @@
 pub mod admission;
 pub mod ffi;
 pub mod math;
+pub mod media;
+pub mod media_ffi;
 pub mod nxr1;
 pub mod portable_ffi;
+pub mod scheduling;
 pub mod sparse;
 pub mod stats;
 pub mod wire;

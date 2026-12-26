@@ -2,7 +2,8 @@
 
 A Rust implementation of selected portable runtime primitives. The opt-in
 Linux bridge can execute BRK and NXR1 decoding, NXR1 encoding, broker
-admission, vector operations, statistics and CSR validation through the
+admission, vector operations, statistics, CSR validation, CPU-group routing
+and selected media codecs through the
 existing C++ interfaces. Run
 `cargo test --locked` from this directory. No external crate dependencies
 are needed. The production release is not yet a Rust runtime.
