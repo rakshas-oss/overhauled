@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "sparse_eigen.h"
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+#include "overhauled_core.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -33,6 +36,11 @@ bool ranges_overlap(const void* left, std::size_t left_count, std::size_t left_s
 
 Status validate_csr(CsrMatrixView matrix, bool symmetric,
                     double symmetry_tolerance) noexcept {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    const OhCoreCsrView view{matrix.row_offsets, matrix.column_indices, matrix.values,
+        matrix.rows, matrix.columns, matrix.nonzeros};
+    return static_cast<Status>(overhauled_core_validate_csr_v1(view, symmetric, symmetry_tolerance));
+#endif
     if (matrix.rows == 0 || matrix.columns == 0
         || matrix.rows > kMaxSparseRows || matrix.columns > kMaxSparseRows
         || matrix.nonzeros > kMaxSparseNonzeros || matrix.row_offsets == nullptr

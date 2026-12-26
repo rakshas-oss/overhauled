@@ -4,6 +4,9 @@
 #include "broker_server.h"
 #include "worker_topology.h"
 #include "brk2_protocol.h"
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+#include "rust_admission_bridge.h"
+#endif
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -36,6 +39,11 @@
 
 namespace nvlink::broker {
 namespace {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+using RuntimeAdmissionBudget = rust_core::AdmissionBudget;
+#else
+using RuntimeAdmissionBudget = WorkerAdmissionBudget;
+#endif
 
 #if defined(_WIN32)
 using SocketHandle = SOCKET;
@@ -305,7 +313,7 @@ public:
         const std::size_t request_limit = config_.max_outstanding_requests == 0
             ? derived_limit
             : std::min(config_.max_outstanding_requests, derived_limit);
-        admission_budget_ = std::make_shared<WorkerAdmissionBudget>(
+        admission_budget_ = std::make_shared<RuntimeAdmissionBudget>(
             request_limit, config_.max_inflight_memory_bytes);
 
         const WorkerTopologySnapshot topology = discover_worker_topology();
@@ -431,7 +439,7 @@ private:
 
     struct InflightCompletion {
         std::shared_ptr<SessionInflight> state;
-        std::shared_ptr<WorkerAdmissionBudget> budget;
+        std::shared_ptr<RuntimeAdmissionBudget> budget;
         std::size_t payload_bytes = 0;
         ~InflightCompletion() {
             if (state) state->finish();
@@ -763,7 +771,7 @@ private:
     std::atomic<bool> running_{false};
     SocketHandle listener_socket_ = kInvalidSocket;
     std::unique_ptr<ClassWorkerPool> worker_pool_;
-    std::shared_ptr<WorkerAdmissionBudget> admission_budget_;
+    std::shared_ptr<RuntimeAdmissionBudget> admission_budget_;
     std::vector<SessionState> session_threads_;
     std::unordered_set<SocketHandle> client_sockets_;
     mutable std::mutex client_mutex_;

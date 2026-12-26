@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "math_fabric.h"
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+#include "overhauled_core.h"
+#endif
 
 #include <cmath>
 #include <cstdint>
@@ -102,6 +105,10 @@ long double product_sum(ConstMatrixView lhs, ConstMatrixView rhs,
 } // namespace
 
 Status add(ConstVectorView lhs, ConstVectorView rhs, VectorView output) noexcept {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    return static_cast<Status>(overhauled_core_binary_v1(0, lhs.data, lhs.size,
+        rhs.data, rhs.size, output.data, output.size));
+#endif
     const auto status = validate_elementwise(lhs, rhs, output);
     if (status != Status::ok) return status;
     for (std::size_t i = 0; i < lhs.size; ++i) {
@@ -112,6 +119,10 @@ Status add(ConstVectorView lhs, ConstVectorView rhs, VectorView output) noexcept
 }
 
 Status subtract(ConstVectorView lhs, ConstVectorView rhs, VectorView output) noexcept {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    return static_cast<Status>(overhauled_core_binary_v1(1, lhs.data, lhs.size,
+        rhs.data, rhs.size, output.data, output.size));
+#endif
     const auto status = validate_elementwise(lhs, rhs, output);
     if (status != Status::ok) return status;
     for (std::size_t i = 0; i < lhs.size; ++i) {
@@ -122,6 +133,10 @@ Status subtract(ConstVectorView lhs, ConstVectorView rhs, VectorView output) noe
 }
 
 Status hadamard(ConstVectorView lhs, ConstVectorView rhs, VectorView output) noexcept {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    return static_cast<Status>(overhauled_core_binary_v1(2, lhs.data, lhs.size,
+        rhs.data, rhs.size, output.data, output.size));
+#endif
     const auto status = validate_elementwise(lhs, rhs, output);
     if (status != Status::ok) return status;
     for (std::size_t i = 0; i < lhs.size; ++i) {
@@ -132,6 +147,10 @@ Status hadamard(ConstVectorView lhs, ConstVectorView rhs, VectorView output) noe
 }
 
 Status scale(ConstVectorView input, double factor, VectorView output) noexcept {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    return static_cast<Status>(overhauled_core_scale_v1(input.data, input.size,
+        factor, output.data, output.size));
+#endif
     if (input.size != output.size) return Status::size_mismatch;
     const auto input_status = validate_vector(input);
     if (input_status != Status::ok) return input_status;
@@ -165,6 +184,9 @@ Status dot(ConstVectorView lhs, ConstVectorView rhs, double& result) noexcept {
 }
 
 Status norm_l2(ConstVectorView input, double& result) noexcept {
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    return static_cast<Status>(overhauled_core_norm_v1(input.data, input.size, &result));
+#endif
     const auto status = validate_vector(input);
     if (status != Status::ok) return status;
     double value = 0.0;

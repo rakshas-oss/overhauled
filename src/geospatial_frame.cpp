@@ -2,6 +2,10 @@
 // Copyright (c) 2024 NVLink Placement Contributors
 
 #include "geospatial_frame.h"
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+#include "overhauled_core.h"
+#include <array>
+#endif
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -28,6 +32,23 @@ constexpr std::size_t kFieldsBytes = kDoubleFieldCount * sizeof(uint64_t) +
                                      kFloatFieldCount * sizeof(uint32_t);
 constexpr std::size_t kPayloadLenBytes = sizeof(uint32_t);
 constexpr std::size_t kFixedFrameBytes = kHeaderBytes + kFieldsBytes + kPayloadLenBytes;
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+bool rust_nxr_error(uint32_t code, std::string* error, bool encoding) {
+    if (error) {
+        switch (code) {
+            case 1: *error = "NXR1 frame truncated"; break;
+            case 2: *error = "invalid NXR1 magic"; break;
+            case 3: *error = "unsupported NXR1 version"; break;
+            case 4: *error = "geospatial frame contains a non-finite number"; break;
+            case 5: *error = encoding ? "geospatial frame payload exceeds maximum length"
+                                      : "geospatial frame payload exceeds configured limit"; break;
+            case 6: *error = "geospatial frame contains trailing bytes"; break;
+            default: *error = "invalid Rust NXR1 output"; break;
+        }
+    }
+    return false;
+}
+#endif
 
 uint64_t host_to_be64(uint64_t value) noexcept {
     if (htonl(1U) == 1U) return value; // Native big-endian.
@@ -134,6 +155,26 @@ bool encode_nxr1_frame(const GeospatialFrame& frame,
         return false;
     }
 
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    {
+        const OhCoreNxrFields fields{frame.seq_id,
+            {frame.latitude, frame.longitude, frame.altitude,
+             frame.velocity_x, frame.velocity_y, frame.velocity_z},
+            frame.divergence, frame.fluidity, frame.drag};
+        std::array<uint8_t, kFixedFrameBytes> header{};
+        const auto status = overhauled_core_nxr_header_v1(&fields, frame.payload.size(),
+            max_payload_bytes, header.data());
+        if (status != 0) return rust_nxr_error(status, error, true);
+        if (frame.payload.size() > std::numeric_limits<std::size_t>::max() - header.size())
+            return rust_nxr_error(5, error, true);
+        std::vector<uint8_t> encoded;
+        encoded.reserve(header.size() + frame.payload.size());
+        encoded.insert(encoded.end(), header.begin(), header.end());
+        encoded.insert(encoded.end(), frame.payload.begin(), frame.payload.end());
+        *out = std::move(encoded);
+        return true;
+    }
+#endif
     std::vector<uint8_t> frame_bytes;
     frame_bytes.reserve(kFixedFrameBytes + frame.payload.size());
 
@@ -174,6 +215,24 @@ bool decode_nxr1_frame(const std::vector<uint8_t>& bytes,
         return false;
     }
 
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    {
+        OhCoreNxrFields fields{};
+        const auto status = overhauled_core_nxr_decode_v1(bytes.data(), bytes.size(),
+            max_payload_bytes, &fields);
+        if (status != 0) return rust_nxr_error(status, error, false);
+        GeospatialFrame frame;
+        frame.seq_id = fields.seq_id;
+        frame.latitude = fields.vector[0]; frame.longitude = fields.vector[1];
+        frame.altitude = fields.vector[2]; frame.velocity_x = fields.vector[3];
+        frame.velocity_y = fields.vector[4]; frame.velocity_z = fields.vector[5];
+        frame.fluidity = fields.fluidity; frame.drag = fields.drag;
+        frame.divergence = fields.divergence;
+        frame.payload.assign(bytes.begin() + kFixedFrameBytes, bytes.end());
+        *out = std::move(frame);
+        return true;
+    }
+#endif
     std::size_t offset = 0;
     if (!take(kHeaderBytes, bytes.size(), &offset, error)) {
         return false;

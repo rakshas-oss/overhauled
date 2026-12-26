@@ -1,0 +1,94 @@
+name: Rust core parity
+
+on:
+  push:
+    paths:
+      - 'rust/**'
+      - 'src/broker_protocol.cpp'
+      - 'src/broker_server.cpp'
+      - 'src/worker_scheduler.cpp'
+      - 'src/rust_admission_bridge.h'
+      - 'src/math_fabric.cpp'
+      - 'src/multivariate_stats.cpp'
+      - 'src/sparse_eigen.cpp'
+      - 'src/sparse_lanczos.cpp'
+      - 'src/geospatial_frame.cpp'
+      - 'src/media_stream.cpp'
+      - 'src/rtp_transport.cpp'
+      - 'src/brk2_protocol.cpp'
+      - 'src/rust_request_bridge.h'
+      - 'include/**'
+      - 'tests/fixtures/protocol/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - '.github/workflows/rust-core-parity.yml'
+  pull_request:
+    paths:
+      - 'rust/**'
+      - 'src/broker_protocol.cpp'
+      - 'src/broker_server.cpp'
+      - 'src/worker_scheduler.cpp'
+      - 'src/rust_admission_bridge.h'
+      - 'src/math_fabric.cpp'
+      - 'src/multivariate_stats.cpp'
+      - 'src/sparse_eigen.cpp'
+      - 'src/sparse_lanczos.cpp'
+      - 'src/geospatial_frame.cpp'
+      - 'src/media_stream.cpp'
+      - 'src/rtp_transport.cpp'
+      - 'src/brk2_protocol.cpp'
+      - 'src/rust_request_bridge.h'
+      - 'include/**'
+      - 'tests/fixtures/protocol/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - '.github/workflows/rust-core-parity.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rust-portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo test --locked --release
+
+  cpp-parity:
+    strategy:
+      fail-fast: false
+      matrix:
+        decoder: ['OFF', 'ON']
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Configure native CPU reference and Rust parity seam
+        run: >
+          cmake -S . -B build-rust -DCMAKE_BUILD_TYPE=Debug
+          -DENABLE_CUDA=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=ON
+          -DENABLE_RUST_CORE_PARITY=ON
+          -DENABLE_RUST_BROKER_DECODER=${{ matrix.decoder }}
+          -DENABLE_RUST_PORTABLE_RUNTIME=${{ matrix.decoder }}
+      - run: cmake --build build-rust --parallel 2
+      - name: Compare reference and Rust request decoding
+        run: ctest --test-dir build-rust --output-on-failure
+      - name: Verify installed CMake consumer
+        run: |
+          cmake --install build-rust --prefix "$PWD/install-rust"
+          cmake -S tests/package-consumer -B consumer-rust -DCMAKE_PREFIX_PATH="$PWD/install-rust"
+          cmake --build consumer-rust --parallel 2
+          ctest --test-dir consumer-rust --output-on-failure

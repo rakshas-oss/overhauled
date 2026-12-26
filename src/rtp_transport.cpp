@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024 NVLink Placement Contributors
 #include "rtp_transport.h"
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+#include "overhauled_core.h"
+#include <array>
+#endif
 
 #include <algorithm>
 #include <limits>
@@ -118,6 +122,40 @@ bool encode_packet(const Packet& packet, std::vector<std::uint8_t>* out,
 bool decode_packet(const std::vector<std::uint8_t>& bytes, Packet* out,
                    std::string* error, std::size_t max_datagram_bytes) {
     if (out == nullptr) return fail(error, "RTP output packet pointer is null");
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    {
+        OhCoreRtpView view{};
+        const auto status = overhauled_core_rtp_decode_v1(bytes.data(), bytes.size(), max_datagram_bytes, &view);
+        if (status != 0) {
+            switch (status) {
+                case 9: return fail(error, "RTP packet length is invalid");
+                case 10: return fail(error, "unsupported RTP version");
+                case 11: return fail(error, "RTP CSRC list is truncated");
+                case 12: return fail(error, "RTP extension header is truncated");
+                case 13: return fail(error, "RTP extension data is truncated");
+                case 14: return fail(error, "RTP padding length is invalid");
+                default: return fail(error, "RTP fixed header is truncated");
+            }
+        }
+        Packet packet;
+        packet.sequence_number = view.sequence;
+        packet.timestamp = view.timestamp; packet.ssrc = view.ssrc;
+        packet.marker = view.marker != 0; packet.payload_type = view.payload_type;
+        packet.padding_bytes = view.padding;
+        packet.csrc.assign(view.csrc, view.csrc + view.csrc_count);
+        if (view.has_extension) {
+            HeaderExtension extension;
+            extension.profile = view.extension_profile;
+            if (view.extension.len)
+                extension.data.assign(view.extension.data, view.extension.data + view.extension.len);
+            packet.extension = std::move(extension);
+        }
+        if (view.payload.len)
+            packet.payload.assign(view.payload.data, view.payload.data + view.payload.len);
+        *out = std::move(packet);
+        return true;
+    }
+#endif
     if (bytes.size() < kRtpHeaderBytes || bytes.size() > max_datagram_bytes) {
         return fail(error, "RTP packet length is invalid");
     }
@@ -189,6 +227,20 @@ bool encode_ykrf_fragment(const YkrfFragment& fragment,
         || fragment.payload.size() > fragment.frame_length - fragment.frame_offset) {
         return fail(error, "invalid YKRF fragment range");
     }
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    {
+        std::array<uint8_t, kYkrfHeaderBytes> header{};
+        if (overhauled_core_ykrf_header_v1(fragment.frame_offset, fragment.frame_length,
+                fragment.payload.size(), header.data()) != 0)
+            return fail(error, "invalid YKRF fragment range");
+        std::vector<uint8_t> wire;
+        wire.reserve(header.size() + fragment.payload.size());
+        wire.insert(wire.end(), header.begin(), header.end());
+        wire.insert(wire.end(), fragment.payload.begin(), fragment.payload.end());
+        *out = std::move(wire);
+        return true;
+    }
+#endif
     std::vector<std::uint8_t> encoded;
     encoded.reserve(kYkrfHeaderBytes + fragment.payload.size());
     encoded.insert(encoded.end(), {'Y', 'K', 'R', 'F', 1, 0, 0, 0});
@@ -203,6 +255,19 @@ bool decode_ykrf_fragment(const std::vector<std::uint8_t>& bytes,
                           YkrfFragment* out,
                           std::string* error) {
     if (out == nullptr) return fail(error, "YKRF output fragment pointer is null");
+#ifdef OVERHAULED_RUST_PORTABLE_RUNTIME
+    {
+        OhCoreYkrfView view{};
+        const auto status = overhauled_core_ykrf_decode_v1(bytes.data(), bytes.size(), &view);
+        if (status != 0)
+            return fail(error, status == 15 ? "invalid YKRF header" : "YKRF fragment range is invalid");
+        YkrfFragment fragment;
+        fragment.frame_offset = view.offset; fragment.frame_length = view.length;
+        fragment.payload.assign(view.payload.data, view.payload.data + view.payload.len);
+        *out = std::move(fragment);
+        return true;
+    }
+#endif
     if (bytes.size() <= kYkrfHeaderBytes
         || bytes[0] != 'Y' || bytes[1] != 'K' || bytes[2] != 'R' || bytes[3] != 'F'
         || bytes[4] != 1 || bytes[5] != 0 || bytes[6] != 0 || bytes[7] != 0) {
