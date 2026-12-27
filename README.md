@@ -24,6 +24,18 @@
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
+## Start here: guided setup
+
+From this repository's checkout, with Python 3.8+ and the existing build tools installed:
+
+```sh
+python3 scripts/setup.py               # recommended local build
+python3 scripts/setup.py --advanced    # smart, host-aware option polls
+python3 scripts/setup.py --dry-run     # preview without building
+```
+
+On Windows use `py -3` or `python`. The setup does not start services or change runtime security policy. [Setup and advanced profiles](docs/SETUP.md) · use `--list` for scriptable profile names. Native build and deployment instructions remain supported.
+
 ## v1.22.0 Rust migration preview
 
 The C++ implementation remains the default. On native Linux static builds with the broker enabled, the dependency-free Rust core can be enabled for BRK1/BRK2 request decoding, bounded broker admission, host vector math, NXR1 framing, pairwise statistics, CSR validation, CPU Lanczos orchestration and projected eigensolving, NUMA-aware worker-domain selection, MED1/YKRF framing and RTP decoding. Native extended-precision dot and SpMV callbacks, hardware backends, C++ response encoding, worker threads, queue ownership, memory placement and WASM supervision remain in their existing implementations.
