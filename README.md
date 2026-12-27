@@ -24,6 +24,14 @@
 > **Efficiency snapshot · simulation:** On a 4×A100 workload (1 MB, 8 clients, 200 tasks), NVLink-aware placement reached **87.3 ops/s** vs **58.4 ops/s** for round-robin (**+49.5% throughput**). At equal average system power, that models **33.1% less energy per completed operation**—not measured power or OPEX savings. [Benchmark details](docs/BENCHMARK_RESULTS.md).
 
 
+## Related Rakshas-OSS projects
+
+- [YuKKi-OS](https://github.com/rakshas-oss/YuKKi-OS) — distributed workload coordination, context-aware scheduling and host-side execution; connects to the broker through explicitly configured compatible interfaces.
+- [Stovecoil](https://github.com/rakshas-oss/Stovecoil) — independent, authorization-controlled security assessment and evidence intake; observations do not control broker execution.
+- [Kovert](https://github.com/rakshas-oss/Kovert) — hardware topology and provenance research blueprint; potential research companion, not an implemented hardware backend.
+
+Each project has its own releases, license and qualification boundaries. Links describe roles and documented integration surfaces, not automatic runtime dependencies.
+
 ## Start here: guided setup
 
 From this repository's checkout, with Python 3.8+ and the existing build tools installed:
