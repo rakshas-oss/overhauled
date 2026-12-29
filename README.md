@@ -759,6 +759,8 @@ no broker or wire-protocol layer. See the
  
 ## Open-science research publication
 
+Read the [Rakshas-OSS research abstract](https://github.com/rakshas-oss/YuKKi-OS/blob/main/docs/RESEARCH_ABSTRACT.md) for Overhauled’s role in numerical execution and links to the three papers on Zenodo.
+
 This project is part of Aditya Muralidhar's Rakshas-OSS open-science research program. Cite the exact publication version when referencing a specific manuscript.
 
 - **Research Program, v1.2** — [10.5281/zenodo.25617431](https://doi.org/10.5281/zenodo.25617431) ([all versions](https://doi.org/10.5281/zenodo.25182194)).
