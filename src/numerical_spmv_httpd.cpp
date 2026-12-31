@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Opt-in, stateless, single-connection CPU worker for a trusted numerical plane.
+// Opt-in, stateless, single-connection numerical worker for a trusted numerical plane.
 // No broker/crawler listener changes, unauthenticated fallback, or remote code.
 #include "numerical_spmv_wire.h"
 #include <utility>
@@ -86,7 +86,8 @@ Error guarded_io(asio::io_context& io, Stream& stream, Clock::time_point deadlin
 }
 
 void serve(asio::io_context& io, tcp::socket socket, ssl::context& tls,
-           const std::string& node, const std::string& fingerprint) {
+           const std::string& node, const std::string& fingerprint,
+           numerical::SpmvBackend backend) {
     Stream stream(std::move(socket), tls);
     const auto deadline = Clock::now() + std::chrono::seconds(30);
     auto err = guarded_io(io, stream, deadline, [&](Error& result) {
@@ -117,6 +118,11 @@ void serve(asio::io_context& io, tcp::socket socket, ssl::context& tls,
         header.count(http::field::expect) != 0 ||
         header.count("X-Yukki-Numerical-Node") != 1 ||
         std::string(requested_node.data(), requested_node.size()) != node) return;
+    const auto profile_count = header.count("X-Yukki-Numerical-Backend");
+    const auto requested_profile = header["X-Yukki-Numerical-Backend"];
+    if (profile_count > 1 ||
+        (profile_count == 1 && requested_profile != numerical::backend_name(backend)) ||
+        (profile_count == 0 && backend != numerical::SpmvBackend::cpu)) return;
     err = guarded_io(io, stream, deadline, [&](Error& result) {
         http::async_read(stream, buffer, parser,
             [&](Error ec, std::size_t) { result = ec; });
@@ -124,13 +130,16 @@ void serve(asio::io_context& io, tcp::socket socket, ssl::context& tls,
     if (err || !parser.is_done()) return;
     const auto& body = parser.get().body();
     std::vector<std::uint8_t> response_bytes;
-    const auto status = numerical::execute_spmv_frame(body.data(), body.size(), response_bytes);
+    const auto status = numerical::execute_spmv_frame(body.data(), body.size(), response_bytes, backend);
     if (Clock::now() >= deadline) return;
     http::response<http::vector_body<std::uint8_t>> response{
         status == numerical::WireStatus::ok ? http::status::ok :
-        status == numerical::WireStatus::resource_failure ? http::status::service_unavailable :
+        (status == numerical::WireStatus::resource_failure ||
+         status == numerical::WireStatus::backend_unavailable) ? http::status::service_unavailable :
         http::status::bad_request, 11};
     response.set(http::field::content_type, "application/octet-stream");
+    if (status == numerical::WireStatus::ok)
+        response.set("X-Yukki-Numerical-Backend", numerical::backend_name(backend));
     response.keep_alive(false);
     response.body() = std::move(response_bytes);
     response.prepare_payload();
@@ -147,11 +156,21 @@ void serve(asio::io_context& io, tcp::socket socket, ssl::context& tls,
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 8) {
-        std::cerr << "usage: numerical_spmv_httpd BIND PORT NODE SERVER_CERT SERVER_KEY CLIENT_CA CLIENT_SHA256\n";
+    if (argc != 8 && argc != 9) {
+        std::cerr << "usage: numerical_spmv_httpd BIND PORT NODE SERVER_CERT SERVER_KEY CLIENT_CA CLIENT_SHA256 [cpu-fp64|cuda-fp64]\n";
         return 2;
     }
     try {
+        auto backend = numerical::SpmvBackend::cpu;
+        if (argc == 9) {
+            const std::string profile = argv[8];
+            if (profile == "cuda-fp64") backend = numerical::SpmvBackend::cuda_fp64;
+            else if (profile != "cpu-fp64") throw std::invalid_argument("unsupported backend");
+        }
+        if (!numerical::qualify_backend(backend)) {
+            std::cerr << "requested FP64 backend failed startup qualification\n";
+            return 1;
+        }
         unsigned port = 0;
         const std::string port_text = argv[2];
         const auto parsed = std::from_chars(port_text.data(), port_text.data() + port_text.size(), port);
@@ -190,7 +209,7 @@ int main(int argc, char** argv) {
             acceptor.accept(socket, ec);
             if (ec) throw std::runtime_error("accept failed");
             try {
-                serve(io, std::move(socket), tls, argv[3], fingerprint);
+                serve(io, std::move(socket), tls, argv[3], fingerprint, backend);
             } catch (const std::exception&) {
                 // Do not expose peer contents or secret material in logs.
                 std::cerr << "numerical request rejected\n";
