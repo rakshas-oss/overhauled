@@ -1,14 +1,14 @@
 # YSP1 — authenticated numerical SpMV reference worker
 
-**Status:** opt-in Linux CPU reference service for the YuKKi-OS distributed
+**Status:** opt-in Linux FP64 reference service for the YuKKi-OS distributed
 Lanczos coordinator. Not a default broker service, crawler, remote code runner,
-or independently qualified production service. No GPU/NPU execution is claimed.
+or independently qualified production service. CPU is the default; opt-in CUDA integration is a preview pending physical GPU qualification. NPU execution is not enabled.
 
 SpMV means sparse matrix-vector multiplication. CSR (compressed sparse row)
 encodes a sparse matrix without explicitly storing all its zero entries.
 YuKKi-OS owns planning, global vectors, recurrence, admission and publication;
 this worker performs only a bounded row-local multiplication using the existing
-Overhauled Math Fabric CPU reference `csr_spmv`.
+Overhauled Math Fabric CPU reference `csr_spmv` or its optional CUDA SpMV primitive.
 
 **Published release pair (2026-12-25 UTC):** [YuKKi-OS v6.32.0](https://github.com/rakshas-oss/YuKKi-OS/releases/tag/v6.32.0) ([`5ec10b38579e`](https://github.com/rakshas-oss/YuKKi-OS/commit/5ec10b38579eb5c47c83b79db16fee99f3a75d2b)) and [Overhauled v1.21.0](https://github.com/rakshas-oss/overhauled/releases/tag/v1.21.0) ([`d92e3b8ad937`](https://github.com/rakshas-oss/overhauled/commit/d92e3b8ad9372a7c6b69c9fffee837399e2124ea)) include the opt-in YSP1 CPU numerical reference from [YuKKi-OS #330](https://github.com/rakshas-oss/YuKKi-OS/pull/330) and [Overhauled #173](https://github.com/rakshas-oss/overhauled/pull/173). Earlier paired conformance tested Overhauled revision [`5e2fd392`](https://github.com/rakshas-oss/overhauled/commit/5e2fd3924931812f5bd52981d989809983473ce0); the v6.32.0 workflow pins merged worker revision [`7002c173`](https://github.com/rakshas-oss/overhauled/commit/7002c1738bc007822d36d6f231cc736a7eeeafac). Source publication does not imply full CI or physical multi-host/accelerator qualification.
 
@@ -44,6 +44,35 @@ operator-configured identity. No plaintext, HTTP redirect, proxy discovery, TLS
 early data, or application-supplied identity fallback. A separate worker
 instance is required for a separate coordinator/tenant trust boundary. TLS
 does not authorize arbitrary computation beyond this bounded operation.
+
+## Portable CPU and CUDA continuation (unreleased)
+
+Compile with `-DENABLE_CUDA=ON` and a supported CUDA toolkit to link the
+existing double-precision device SpMV implementation. Append `cuda-fp64`
+to the worker command after the client fingerprint; `cpu-fp64` or no
+argument selects CPU. The chosen backend must pass a small rectangular
+FP64 startup probe before binding a port. A CUDA-less build, missing GPU,
+unsupported profile (including NPU), failed probe or device error never
+silently falls back to CPU.
+
+For explicit profiles the authenticated coordinator sends exactly one
+`X-Yukki-Numerical-Backend: cpu-fp64` or `cuda-fp64` header. The listener
+rejects a different or duplicated profile before reading the body, and
+returns its actual selected profile on success. CUDA requires the header.
+Only CPU accepts an absent request header for old coordinator compatibility.
+The YSP1 binary layout and request SHA-256 remain unchanged. The TLS-protected
+profile is a claim by the trusted worker, not hardware attestation.
+The CUDA operator must provision sufficient GPU memory and control visible
+devices (for example using CUDA_VISIBLE_DEVICES). No process-level CUDA
+context memory guarantee is made.
+
+This is stateless row-shard continuation, not device-handle migration.
+Each request allocates bounded temporary device buffers, transfers the shard
+and vector, and copies the FP64 output back. No persistent GPU allocation
+or implicit fallback is introduced. Normal FP64 rounding may differ between
+CPU and CUDA. YuKKi-OS still independently verifies the final residual.
+Existing approximate/quantized NPU adapters are intentionally excluded until
+a suitable numerical error contract is qualified.
 
 ## Wire contract
 
@@ -99,8 +128,8 @@ two worker processes and runs the real Rust coordinator against them.
 
 This path intentionally re-sends CSR shards and full vectors for each round,
 rather than introducing a persistent remote allocator or implicit broker
-admission. The HTTP worker is serial and CPU-only; independent real-host,
+admission. The HTTP worker is serial; CUDA remains opt-in; independent real-host,
 heterogeneous accelerator, memory pressure, throughput and production security
 qualification are outstanding. A disconnect/cancellation does not preempt
-already-admitted CPU work; retry is a fresh bounded attempt with no durable
+already-admitted backend work; retry is a fresh bounded attempt with no durable
 checkpoint. No BRK1/BRK2/NXR1/WSM1 identities or crawler defaults change.

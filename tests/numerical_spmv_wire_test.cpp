@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "numerical_spmv_wire.h"
+#include "sparse_eigen_cuda.h"
 #include <openssl/evp.h>
 #include <array>
 #include <cstdint>
@@ -52,7 +53,21 @@ int main() {
     if (digest != golden) return 10;
     expected.insert(expected.end(), digest.begin(), digest.end());
     put_f64(expected, 2.0); put_f64(expected, 15.0);
-    if (out != expected) return 3;
+    if (out != expected || !qualify_backend(SpmvBackend::cpu)) return 3;
+    // The same wire shard runs on the actual CUDA primitive or fails closed.
+    std::vector<std::uint8_t> accelerated{42};
+    if (nvlink::math_fabric::sparse::cuda_spmv_available()) {
+        if (!qualify_backend(SpmvBackend::cuda_fp64) ||
+            execute_spmv_frame(wire.data(), wire.size(), accelerated, SpmvBackend::cuda_fp64)
+                != WireStatus::ok || accelerated != expected) return 11;
+        std::cout << "CUDA FP64 wire parity passed\n";
+    } else {
+        if (qualify_backend(SpmvBackend::cuda_fp64) ||
+            execute_spmv_frame(wire.data(), wire.size(), accelerated, SpmvBackend::cuda_fp64)
+                != WireStatus::backend_unavailable ||
+            accelerated != std::vector<std::uint8_t>{42}) return 12;
+        std::cout << "CUDA unavailable; strict profile rejected without CPU fallback\n";
+    }
     auto invalid = wire;
     invalid.pop_back();
     if (!rejected(invalid)) return 4;

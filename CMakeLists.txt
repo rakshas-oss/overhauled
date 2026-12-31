@@ -170,7 +170,11 @@ if(ENABLE_NUMERICAL_SPMV_HTTP)
     endif()
     find_package(OpenSSL 1.1.1 REQUIRED COMPONENTS SSL Crypto)
     find_package(Boost 1.75 REQUIRED)
-    add_library(numerical_spmv_wire STATIC src/numerical_spmv_wire.cpp)
+    # This internal codec is linked into each final executable. Keeping it
+    # as an object library avoids an intermediate CUDA device-link over a
+    # host-only static archive; math_fabric's relocatable device symbols are
+    # resolved together at the executable link, as in the sparse CUDA tests.
+    add_library(numerical_spmv_wire OBJECT src/numerical_spmv_wire.cpp)
     target_include_directories(numerical_spmv_wire PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
     target_link_libraries(numerical_spmv_wire PUBLIC Overhauled::math_fabric OpenSSL::Crypto)
     add_executable(numerical_spmv_httpd src/numerical_spmv_httpd.cpp)

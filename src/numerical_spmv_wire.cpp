@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "numerical_spmv_wire.h"
 #include "sparse_eigen.h"
+#include "sparse_eigen_cuda.h"
 
 #include <openssl/evp.h>
 #include <algorithm>
@@ -38,10 +39,48 @@ void append_f64(std::vector<std::uint8_t>& out, double value) {
 bool nonzero(const std::uint8_t* p, std::size_t n) noexcept {
     return std::any_of(p, p + n, [](std::uint8_t b) { return b != 0; });
 }
+WireStatus run_spmv(SpmvBackend backend, sparse::CsrMatrixView matrix,
+                    const double* input, double* output) noexcept {
+    switch (backend) {
+    case SpmvBackend::cpu:
+        return sparse::csr_spmv(matrix, input, matrix.columns, output, matrix.rows)
+            == sparse::Status::ok ? WireStatus::ok : WireStatus::numeric_failure;
+    case SpmvBackend::cuda_fp64:
+        switch (sparse::csr_spmv_cuda(matrix, input, matrix.columns, output, matrix.rows)) {
+        case sparse::CudaStatus::ok: return WireStatus::ok;
+        case sparse::CudaStatus::unavailable: return WireStatus::backend_unavailable;
+        case sparse::CudaStatus::resource_limit:
+        case sparse::CudaStatus::runtime_error: return WireStatus::resource_failure;
+        default: return WireStatus::numeric_failure;
+        }
+    }
+    return WireStatus::backend_unavailable;
+}
 } // namespace
 
+const char* backend_name(SpmvBackend backend) noexcept {
+    switch (backend) {
+    case SpmvBackend::cpu: return "cpu-fp64";
+    case SpmvBackend::cuda_fp64: return "cuda-fp64";
+    }
+    return "unsupported";
+}
+
+bool qualify_backend(SpmvBackend backend) noexcept {
+    // A rectangular shard with an empty row and signed binary64 operands.
+    // Include a fractional value below FP32 precision to catch downcasting.
+    const std::size_t offsets[] = {0, 2, 2, 3};
+    const std::uint32_t indices[] = {0, 2, 1};
+    const double values[] = {2.0, -1.0, 1.0 + 0x1p-40};
+    const double input[] = {4.0, 1.0, 6.0, 8.0};
+    double output[] = {-1.0, -1.0, -1.0};
+    const sparse::CsrMatrixView matrix{offsets, indices, values, 3, 4, 3};
+    return run_spmv(backend, matrix, input, output) == WireStatus::ok
+        && output[0] == 2.0 && output[1] == 0.0 && output[2] == values[2];
+}
+
 WireStatus execute_spmv_frame(const std::uint8_t* bytes, std::size_t size,
-                              std::vector<std::uint8_t>& output) {
+                              std::vector<std::uint8_t>& output, SpmvBackend backend) {
     if (bytes == nullptr || size < kHeaderBytes || size > kMaxRequestBytes ||
         std::memcmp(bytes, "YSP1", 4) != 0 || bytes[4] != 1 ||
         bytes[5] || bytes[6] || bytes[7] || !nonzero(bytes + 8, 16) ||
@@ -75,8 +114,10 @@ WireStatus execute_spmv_frame(const std::uint8_t* bytes, std::size_t size,
         if (!std::all_of(input.begin(), input.end(),
                          [](double value) { return std::isfinite(value); }))
             return WireStatus::malformed;
-        if (sparse::csr_spmv(matrix, input.data(), input.size(),
-                            result.data(), result.size()) != sparse::Status::ok)
+        const auto status = run_spmv(backend, matrix, input.data(), result.data());
+        if (status != WireStatus::ok) return status;
+        if (!std::all_of(result.begin(), result.end(),
+                         [](double value) { return std::isfinite(value); }))
             return WireStatus::numeric_failure;
         std::array<unsigned char, 32> fingerprint{};
         unsigned int digest_size = 0;

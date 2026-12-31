@@ -43,3 +43,26 @@ jobs:
         run: |
           ctest --test-dir build --output-on-failure -R '^numerical_spmv_wire_test$'
           python3 tests/numerical_spmv_live_test.py build/numerical_spmv_httpd
+
+  numerical-worker-cuda:
+    # The toolkit-equipped build verifies the real CUDA linkage; the codec
+    # exercises device parity only if the runner actually exposes a GPU.
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    container:
+      image: nvidia/cuda:12.6.3-devel-ubuntu24.04
+    steps:
+      - name: Install build prerequisites
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake ninja-build g++ ca-certificates libboost-dev libssl-dev
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build CUDA-enabled numerical worker
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=75 -DENABLE_CUDA=ON -DENABLE_NUMERICAL_SPMV_HTTP=ON -DBUILD_BROKER=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=ON
+          cmake --build build --target numerical_spmv_wire_test numerical_spmv_httpd --parallel 2
+          grep -q 'NVLINK_SPARSE_HAS_CUDA=1' build/build.ninja
+      - name: Check CUDA wire parity or strict no-device rejection
+        run: ctest --test-dir build --verbose -R '^numerical_spmv_wire_test$'

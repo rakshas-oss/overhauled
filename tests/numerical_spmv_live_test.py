@@ -51,10 +51,10 @@ def certificates(directory):
     return hashlib.sha256(certificate).hexdigest()
 
 
-def start_worker(stack, executable, directory, node, fingerprint):
+def start_worker(stack, executable, directory, node, fingerprint, backend=None):
     proc = subprocess.Popen(
         [executable, "127.0.0.1", "0", node, "server.pem", "server.key", "ca.pem",
-         fingerprint], cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+         fingerprint] + ([backend] if backend else []), cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True,
     )
 
@@ -77,18 +77,23 @@ def start_worker(stack, executable, directory, node, fingerprint):
     return int(line.split()[1])
 
 
-def request(directory, port, node, body, cert_name):
+def request(directory, port, node, body, cert_name, backend=None, check_profile=False):
     context = ssl.create_default_context(cafile=str(directory / "ca.pem"))
     context.minimum_version = context.maximum_version = ssl.TLSVersion.TLSv1_3
     if cert_name:
         context.load_cert_chain(directory / f"{cert_name}.pem", directory / f"{cert_name}.key")
     conn = http.client.HTTPSConnection("localhost", port, context=context, timeout=5)
     try:
-        conn.request("POST", "/v1/numerical/spmv", body=body, headers={
+        headers = {
             "Content-Type": "application/octet-stream",
             "X-Yukki-Numerical-Node": node,
-        })
+        }
+        if backend is not None:
+            headers["X-Yukki-Numerical-Backend"] = backend
+        conn.request("POST", "/v1/numerical/spmv", body=body, headers=headers)
         response = conn.getresponse()
+        if check_profile:
+            assert response.headers.get_all("X-Yukki-Numerical-Backend") == [backend]
         return response.status, response.read(32 * 1024 + 113)
     finally:
         conn.close()
@@ -154,6 +159,17 @@ def main():
         body, expected = fixture()
         node, port = ports[0]
         assert request(directory, port, node, body, "client") == (200, expected)
+        assert request(directory, port, node, body, "client", "cpu-fp64", True) == (200, expected)
+        for profile in ("cuda-fp64", "npu-fp64", "unknown"):
+            try:
+                status, _ = request(directory, port, node, body, "client", profile)
+                assert status != 200
+            except (ssl.SSLError, OSError, http.client.HTTPException):
+                pass
+        denied = subprocess.run(
+            [worker, "127.0.0.1", "0", node, "server.pem", "server.key", "ca.pem",
+             fingerprint, "npu-fp64"], cwd=directory, capture_output=True, timeout=5)
+        assert denied.returncode != 0 and b"LISTEN" not in denied.stdout
         assert request(directory, port, node, body + b"\0", "client") == (400, b"")
         for wrong_node, cert in ((node, None), (node, "wrong"), ("wrong-node", "client")):
             try:
